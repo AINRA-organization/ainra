@@ -208,7 +208,7 @@ nav:not([class]) .brand .wm{font-size:18px;line-height:20px}
 @media (max-width:700px){nav:not([class]) .nav-in,.nav-float nav:not([class]) .nav-in{height:64px;min-height:64px;padding:0 20px}.nav-r{left:20px;right:20px;bottom:calc(20px + env(safe-area-inset-bottom))}nav:not([class]) .nav-r > .btn:first-child{min-width:0;height:40px;min-height:40px;margin:0 0 0 auto;padding:0 12px;font-size:16px}nav:not([class]) .nav-r .g-sq,nav:not([class]) .nav-r .g-menubtn{width:40px;height:40px;min-height:40px}}
 nav:not([class]) .nav-r .g-menubtn,nav:not([class]) .nav-r .g-sq{min-width:40px;max-width:40px;padding:0}
 @media (min-width:701px){nav:not([class]) .nav-in,html.nav-float nav:not([class]) .nav-in{max-width:1480px;margin-left:auto;margin-right:auto}}
-@media (max-width:800px){.g-side{display:none}}
+@media (max-width:800px){.g-side,.g-side__tab{display:none}}
 html.g-menu-open nav:not([class]){z-index:90}
 .g-menu{background:rgba(245,246,243,.96)}
 @media (max-width:700px){.g-menu{padding-bottom:96px}}

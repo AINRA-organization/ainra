@@ -180,7 +180,7 @@ for (const v of $$("[data-film]")) {
     lastMotion = m; sync(); decide();
   }).observe(html, { attributes: true, attributeFilter: ["data-motion"] });
   // the film is fetched only when it is about to play (decide → load), never just because it is on screen
-  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { onScreen = es[0].isIntersecting; decide(); }, { rootMargin: "200px 0px" }).observe(v);
+  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; decide(); }, { rootMargin: "200px 0px" }).observe(v);
   else { onScreen = true; decide(); }
   sync();
 }

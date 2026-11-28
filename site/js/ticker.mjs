@@ -25,7 +25,7 @@ function ticker(t, m) {
   set(); new ResizeObserver(set).observe(list);
   const btn = $("[data-ticker-pause]", t);
   btn?.addEventListener("click", () => { const p = btn.getAttribute("aria-pressed") !== "true"; btn.setAttribute("aria-pressed", String(p)); t.classList.toggle("is-paused", p); });
-  if ("IntersectionObserver" in window) new IntersectionObserver((es) => t.classList.toggle("is-off", !es[0].isIntersecting)).observe(t);
+  if ("IntersectionObserver" in window) new IntersectionObserver((es) => t.classList.toggle("is-off", !es[es.length - 1].isIntersecting)).observe(t);
 }
 
 

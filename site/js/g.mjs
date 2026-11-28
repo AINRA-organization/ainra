@@ -151,7 +151,7 @@ if (tabs) {
     chips[((pos % N) + N) % N].focus();
   });
   for (const [ev, v] of [["mouseenter", true], ["mouseleave", false], ["focusin", true], ["focusout", false]]) tabs.addEventListener(ev, () => { hold = v; run(); });
-  new IntersectionObserver((es) => { onScreen = es[0].isIntersecting; playOnly(); run(); }, { rootMargin: "100px 0px" }).observe(tabs);
+  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; playOnly(); run(); }, { rootMargin: "100px 0px" }).observe(tabs);
   new MutationObserver(() => { playOnly(); run(); }).observe(html, { attributes: true, attributeFilter: ["data-motion"] });
   addEventListener("resize", () => place(false));
   go(N, false);
@@ -228,7 +228,21 @@ if (side && sideTab) {
   let closedByReader = false, heroOn = true, ready = false;
   const set = (open) => { side.classList.toggle("is-open", open); sideTab.classList.toggle("is-shown", !open && heroOn); sideTab.setAttribute("aria-expanded", String(open)); };
   side.querySelector("[data-side-close]").addEventListener("click", () => { closedByReader = true; set(false); sideTab.focus(); });
-  sideTab.addEventListener("click", () => { closedByReader = false; set(true); side.querySelector("[data-side-close]").focus(); });
+  // Focus goes into the panel when it is opened from its tab, so Escape closes it. Under reduced motion the close
+  // button is still counted as hidden for some frames after the panel shows (the site's near-zero transition on
+  // visibility; how many frames depends on the mode and the machine), and a focus() made then is dropped. So it is
+  // tried at once and then on each of the next sixty frames until it holds, and only while the panel is open and
+  // the reader has not put focus anywhere else.
+  const focusClose = () => {
+    const x = side.querySelector("[data-side-close]"); let tries = 0;
+    const go = () => {
+      if (!side.classList.contains("is-open")) return;
+      const a = document.activeElement; if (a && a !== x && a !== document.body && a !== sideTab) return;
+      x.focus(); if (document.activeElement !== x && tries++ < 60) requestAnimationFrame(go);
+    };
+    go();
+  };
+  sideTab.addEventListener("click", () => { closedByReader = false; set(true); focusClose(); });
   side.addEventListener("keydown", (e) => { if (e.key === "Escape") { closedByReader = true; set(false); sideTab.focus(); } });
   // the film's drawings play on a stage in its upper right (data-stage-bottom: where that stage ends, as a fraction of
   // the 1920×1080 frame). On a short window the panel would cover the stage's lower right, and on a tall one
@@ -251,7 +265,7 @@ if (side && sideTab) {
   const apply = () => { const on = ratioOn && clear(); if (on === heroOn) return; heroOn = on;
     if (!heroOn) { side.classList.remove("is-open"); sideTab.classList.remove("is-shown"); sideTab.setAttribute("aria-expanded", "false"); }
     else if (ready) set(!closedByReader); };
-  if (heroBox && "IntersectionObserver" in window) new IntersectionObserver((es) => { ratioOn = es[0].intersectionRatio > 0.35; apply(); }, { threshold: [0, 0.35, 0.6] }).observe(heroBox);
+  if (heroBox && "IntersectionObserver" in window) new IntersectionObserver((es) => { ratioOn = es[es.length - 1].intersectionRatio > 0.35; apply(); }, { threshold: [0, 0.35, 0.6] }).observe(heroBox);   // the newest entry of a batch: a jump away and straight back delivers two
   if (fixedPanel) { addEventListener("scroll", apply, { passive: true }); addEventListener("resize", apply); }
 }
 

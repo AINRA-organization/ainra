@@ -194,7 +194,7 @@ function chain(fig, m) {
   const done = () => { if (mode === "once" && playB) { playB.hidden = false; } if (mode === "step" && nextB) nextB.textContent = "Next record →"; };
   if (mode === "loop") {
     const sync = () => { if (playB) { playB.setAttribute("aria-pressed", String(!active)); playB.textContent = active ? "Pause" : "Play"; } };
-    const io = new IntersectionObserver((es) => { if (es[0].isIntersecting && motionOn() && !fig.__started) { fig.__started = true; play([0]); sync(); } }, { threshold: 0.3 });
+    const io = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting && motionOn() && !fig.__started) { fig.__started = true; play([0]); sync(); } }, { threshold: 0.3 });
     io.observe(fig);
     if (playB && motionOn()) playB.hidden = false;
     playB?.addEventListener("click", () => { if (active) { active = false; } else { active = true; if (t === HOLD) t = 0; } sync(); });
@@ -203,7 +203,7 @@ function chain(fig, m) {
   } else if (mode === "once") {
     const valid = m.records.findIndex((r) => !r.revoked), revoked = m.records.findIndex((r) => r.revoked);
     const seq = [valid, revoked].filter((i) => i >= 0);
-    const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); if (motionOn()) play(seq); } }, { threshold: 0.4 });
+    const io = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) { io.disconnect(); if (motionOn()) play(seq); } }, { threshold: 0.4 });
     io.observe(fig);
     playB?.addEventListener("click", () => { playB.hidden = true; if (motionOn()) play(seq); else { ri = seq[seq.length - 1]; finish(); } });
   } else {
@@ -255,7 +255,7 @@ function statusGrid(fig, net) {
     L.msg.textContent = "Checked in this tab · " + L.msg.textContent;
     return true;
   }
-  const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect();
+  const io = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) { io.disconnect();
     lists.reduce((p, L) => p.then(async () => { let ok = false; try { ok = await check(L); } catch { ok = false; } if (!ok) { L.cv.hidden = true; L.msg.textContent = "Not drawn: the decode check did not pass in this tab."; } }), Promise.resolve()); } }, { rootMargin: "300px" });
   io.observe(fig);
 }

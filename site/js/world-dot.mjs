@@ -106,7 +106,7 @@ if (dot && cv) {
     clearTimeout(calm); calm = setTimeout(() => { away = false; place(); }, 380);   // or has stopped
     place();
   }, { passive: true });
-  if (hero && "IntersectionObserver" in window) new IntersectionObserver((es) => { later = es[0].intersectionRatio > 0.35; place(); }, { threshold: [0, 0.35, 1] }).observe(hero);
+  if (hero && "IntersectionObserver" in window) new IntersectionObserver((es) => { later = es[es.length - 1].intersectionRatio > 0.35; place(); }, { threshold: [0, 0.35, 1] }).observe(hero);   // the newest entry of a batch
   phone.addEventListener?.("change", place);
 
   // The Details panel opens in the same corner (by itself on a large screen; it is not shown at 800 px and narrower).

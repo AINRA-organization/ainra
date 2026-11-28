@@ -111,7 +111,7 @@ export function mark(canvas, opts = {}) {
   if (reduce) still(); else draw((opts.at ?? 0), 0.9);                 // a first frame at once, even off screen
   start();
   new ResizeObserver(() => { size(); if (reduce) still(); }).observe(canvas);
-  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { on = es[0].isIntersecting; if (on) start(); }).observe(canvas);
+  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { on = es[es.length - 1].isIntersecting; if (on) start(); }).observe(canvas);
   canvas.setAttribute("role", "img");
   if (!canvas.getAttribute("aria-label")) canvas.setAttribute("aria-label", opts.label || state);
 

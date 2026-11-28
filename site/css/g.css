@@ -690,7 +690,7 @@ nav:not([class]) .nav-r .g-menubtn,nav:not([class]) .nav-r .g-sq{min-width:40px;
 .g-car__card .g-tabs__label{transition:opacity .45s ease,transform .45s ease}
 .g-car__card.is-bp .g-tabs__label{opacity:0;transform:translateY(-10px);pointer-events:none}
 /* phones: the details panel is dropped too — the page below says the same, and on a small screen it covers it */
-@media (max-width:800px){.g-side{display:none}}
+@media (max-width:800px){.g-side,.g-side__tab{display:none}}
 
 /* ── G, seventh pass (2026-11-10, owner: "the headline static at the lower left of the hero while the video plays
    behind it"): the headline leaves the film and stands in the page again, ink on the film's own paper. The film's

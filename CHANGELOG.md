@@ -38,6 +38,17 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Fixed — keyboard and reduced-motion faults on the home page (site)
+
+- Under reduced motion, opening the Details panel from its tab by keyboard left focus on the page, so Escape did not
+  close it. Focus now reaches the panel's close button: it is tried at once and then on each of the next sixty
+  frames until it holds, while the panel is open and the reader has not put focus elsewhere. Escape then closes the
+  panel and returns focus to the tab.
+- Twelve observers in seven scripts, each watching one element, read only the oldest entry of a batch. They read
+  the newest now, so a jump away and straight back cannot leave the hero film paused, or the Details panel, the
+  World window, a ticker or a drawing in the state of a moment ago.
+- The Details tab is no longer offered between 701 and 800 px, where its panel is not shown.
+
 ### Docs — the landscape, re-checked 27 November 2026
 
 - `docs/LANDSCAPE.md` has a section for the weekly pass of 27 November 2026, each item read at its own source that

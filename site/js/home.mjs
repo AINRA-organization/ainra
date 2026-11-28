@@ -236,7 +236,7 @@ function statusGrid(m, net) {
     });
     L.cv.addEventListener("mouseleave", () => (tip.hidden = true));
   }
-  const io = new IntersectionObserver((es) => { if (es[0].isIntersecting) { io.disconnect(); lists.reduce((p, L) => p.then(() => run(L)), Promise.resolve()); } }, { rootMargin: "300px" });
+  const io = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) { io.disconnect(); lists.reduce((p, L) => p.then(() => run(L)), Promise.resolve()); } }, { rootMargin: "300px" });
   io.observe(fig);
   // the scan line: one cell per 94 ms along a row, one row per 6 s, on each list
   register({ el: fig, name: "status-grid", hz: 1000 / 94, step() {
@@ -256,7 +256,7 @@ function callouts() {
     for (const [ev, v] of [["mouseenter", true], ["mouseleave", false], ["focusin", true], ["focusout", false]]) e.addEventListener(ev, () => on(k, v));
   }
   const card = $("#passportCard");
-  if (card && "IntersectionObserver" in window) new IntersectionObserver((es) => card.classList.toggle("is-visible", es[0].isIntersecting)).observe(card);
+  if (card && "IntersectionObserver" in window) new IntersectionObserver((es) => card.classList.toggle("is-visible", es[es.length - 1].isIntersecting)).observe(card);
 }
 
 /* ── M04 rings: hovering a duty row lights the ring it governs ──────────────────────────────────────────────────── */
@@ -288,7 +288,7 @@ function settle() {
     const p = Math.max(0, Math.min(1, (0.9 - y) / 0.5));
     el.style.transform = `translateY(${(24 * (1 - p)).toFixed(1)}px)`; el.style.lineHeight = (1.12 - 0.12 * p).toFixed(3);
   };
-  new IntersectionObserver((es) => { vis = es[0].isIntersecting; if (vis) apply(); }).observe(el);
+  new IntersectionObserver((es) => { vis = es[es.length - 1].isIntersecting; if (vis) apply(); }).observe(el);
   addEventListener("scroll", () => { if (vis && !pend) { pend = true; requestAnimationFrame(apply); } }, { passive: true });
   addEventListener("ainra:motion", apply);
 }
