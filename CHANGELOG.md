@@ -38,6 +38,13 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Changed — the loading mark of AINRA World is liquid chrome (site)
+
+- While World loads, its mark is drawn as polished metal that moves slowly, in place of ink bands. It is still our
+  own shader with nothing fetched, about sixty lines in `site/js/world-mark.mjs`.
+- It still falls back to the plain mark under reduced motion, without WebGL2, and where a canvas cannot be blurred,
+  and it stops drawing once the loading screen has gone.
+
 ### Fixed — keyboard and reduced-motion faults on the home page (site)
 
 - Under reduced motion, opening the Details panel from its tab by keyboard left focus on the page, so Escape did not
