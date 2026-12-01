@@ -6,7 +6,9 @@ touches us, what we did, and how we proved the fix. `SECURITY.md` promises a pub
 this file is where the technical scoping lives, and the post-mortem links to it.
 
 Scoping an advisory is **not** the same as softening it. The scope decides how loudly we have to talk about
-exposure; it never decides whether we fix it. Every advisory below is fixed regardless of blast radius.
+exposure; it never decides whether we fix it. Every advisory below is fixed regardless of blast radius, with two
+exceptions that no release of ours can remove yet, each recorded with what would: RUSTSEC-2023-0089 (a notice) and
+RUSTSEC-2026-0620.
 
 ---
 
@@ -148,6 +150,45 @@ a scheduled run that fails tells no one. Two commits were then pushed onto a red
 run before pushing (`make preflight`) did not run `cargo audit`. Since 13 November it does (the "advisories" row),
 and CI now holds the incident log and the month's report on every push, which until then only that board did. Still
 open: a weekly run that fails should reach a person.
+
+---
+
+## RUSTSEC-2026-0620 — `curve25519-dalek` 4.1.3, AVX-512 backend (recorded, not fixed)
+
+| | |
+|---|---|
+| **Advisory** | [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620) · upstream [curve25519-dalek#934](https://github.com/dalek-cryptography/curve25519-dalek/issues/934) |
+| **Crate** | `curve25519-dalek`, under `ed25519-dalek` 2.2.0 (the verify path) and under `frost-ed25519` 3.0.0 (the ceremony) |
+| **Affected** | 1.1.0 to 5.0.0, only in the AVX-512 backend — we lock **4.1.3** |
+| **Fixed in** | `>= 5.1.0` — **we have not moved** (see below) |
+| **Published** | 2026-11-29 · **found by us** 2026-11-30, reading that day's advisories; `cargo audit` failed on it the same day |
+
+**What the defect is.** Scalar multiplication on a point an attacker chooses can come out wrong, only in the AVX-512
+backend. The advisory says `ed25519-dalek` "may" be affected, and that its worst case is a valid signature under an
+attacker-chosen public key appearing invalid: a wrong refusal, not a wrong acceptance. For other uses of the library,
+the ceremony's FROST code among them, it gives no such bound: outputs on attacker-chosen points can be wrong.
+
+**Where it touches us: nothing we ship.** In 4.1.3 the AVX-512 backend is compiled only by a nightly compiler: its
+`build.rs` sets the cfg `nightly` from the compiler's channel, and every AVX-512 use is behind it (read in the
+crate's source). The repository pins a stable toolchain, and no flag, target-cpu or backend override is set. The
+binaries of the local release build (the command line, the registrar, the witness) and the published Linux build of
+v0.10.1 contain no AVX-512 IFMA instruction (`vpmadd52`). It **is** compiled in the fuzz and miri builds, which run on
+nightly: a local fuzz target contains 277 of them. Those builds look for panics and undefined behaviour, are not
+shipped, and no one relies on their verdicts. We did not test the fault on a CPU that has these instructions; which
+CPU the hosted fuzz runs used is not recorded.
+
+**Who could be affected.** Someone who builds these crates with a nightly compiler and runs them on an x86_64 CPU
+with `avx512ifma` and `avx512vl`: a valid signature could be refused, and a ceremony run that way could compute a
+wrong result on a point an attacker chose. Two workarounds from the advisory: build on stable, or set
+`--cfg curve25519_dalek_backend="serial"`.
+
+**Why it is not fixed.** `frost-ed25519` 3.0.0 is the current release and requires exactly `=4.1.3`, so the ceremony
+code keeps it in the lockfile whatever else moves, and a fixed 4.x would not remove it either (none is published).
+The verify path alone can move, by `ed25519-dalek` 3, which resolves to 5.1.0; it changes the signature library and is
+being tried separately, with the whole corpus as its test.
+
+Recorded as one ID in [.cargo/audit.toml](.cargo/audit.toml) with its revisit conditions; any other finding still fails
+the gate.
 
 ---
 

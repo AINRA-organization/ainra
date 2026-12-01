@@ -38,6 +38,17 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Security — one advisory recorded with its reason (RUSTSEC-2026-0620)
+
+- An advisory of 29 November 2026 names `curve25519-dalek` up to 5.0.0, which is under our signature check at 4.1.3.
+  Its fault is in the AVX-512 code, and 4.1.3 compiles that code only on a nightly compiler. Everything we ship is
+  built on the pinned stable one, so it is not in anything we ship; our fuzz and miri test builds use nightly and do
+  contain it, and nobody relies on their verdicts. `SECURITY-ADVISORIES.md` has the scoping and `.cargo/audit.toml`
+  the exception, with who else could be affected and what reopens it.
+- Nothing is upgraded yet. The ceremony's FROST library requires exactly 4.1.3, so no lockfile without it exists
+  today. The verify path alone can move, with `ed25519-dalek` 3; that is separate work.
+- The preflight's "advisories" row now says what it checks: no advisory that is not recorded.
+
 ### Changed — the loading mark of AINRA World is liquid chrome (site)
 
 - While World loads, its mark is drawn as polished metal that moves slowly, in place of ink bands. It is still our

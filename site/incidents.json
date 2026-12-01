@@ -252,6 +252,13 @@
         "heading": "RUSTSEC-2026-0385"
       },
       "reason": "the same defect as INC-2026-006; this is its advisory scoping"
+    },
+    {
+      "record": {
+        "file": "SECURITY-ADVISORIES.md",
+        "heading": "RUSTSEC-2026-0620"
+      },
+      "reason": "the affected backend is compiled only by a nightly compiler and is not in anything we ship; recorded with its reach, in the fuzz and miri builds too, and not fixed until its ceremony dependency moves"
     }
   ]
 }
