@@ -67,6 +67,12 @@
 .rd-card--ink .rd-k{color:#8FD9B4}
 .rd-card--ink .btn{background:var(--paper);color:var(--ink);border-color:var(--paper)}
 .rd-mail{font-family:var(--mono);font-size:14px;user-select:all}
+.rd-card p.rd-note{font-size:14px}
+.rd-acts{display:flex;flex-wrap:wrap;gap:12px}
+.rd-card--ink .btn-ghost{background:transparent;color:var(--paper);border-color:var(--paper)}
+/* on the dark card the outline button wipes in paper, so a hover still shows; the text turns ink to stay readable */
+.rd-card--ink .btn-ghost::before{background:var(--paper)}
+.rd-card--ink .btn-ghost:hover,.rd-card--ink .btn-ghost:focus-visible{color:var(--ink)}
 @media (max-width:760px){.rd-grid{grid-template-columns:1fr}}
 </style>
 <script>/* reveal only when motion is on (the same decision as js/motion.mjs), set before first paint */
@@ -194,10 +200,13 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
     <div class="rd-grid">
       <article class="rd-card rd-card--ink">
         <span class="rd-k">Talk to us</span>
-        <h3>Request a&nbsp;demo</h3>
-        <p>Write a few lines: what you are building, and where agents meet your systems — payments, an API, an internal fleet. We answer from info@ainra.org and set a time.</p>
-        <a class="btn" href="mailto:info@ainra.org?subject=Demo%20request">Email info@ainra.org →</a>
-        <p class="rd-mail">info@ainra.org</p>
+        <h3>Book a&nbsp;demo</h3>
+        <p>Pick a <span class="nw">30-minute</span> call with the people building AINRA, at a time that suits you. Tell us what you are building and where agents meet your systems — payments, an API, an internal fleet.</p>
+        <div class="rd-acts">
+          <a class="btn" href="https://calendly.com/ainra-info/30min" rel="noopener">Book 30 minutes →</a>
+          <a class="btn btn-ghost" href="mailto:info@ainra.org?subject=Demo%20request">Email us →</a>
+        </div>
+        <p class="rd-note">Booking opens a separate site with its own cookies. Email goes to info@ainra.org.</p>
       </article>
       <article class="rd-card">
         <span class="rd-k">Try it yourself</span>
@@ -250,6 +259,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
       <div class="split"><h2 class="split__l">Other ways to reach&nbsp;us.</h2></div>
     </div>
     <ol class="index index--compact">
+      <li><a class="index-row" href="https://calendly.com/ainra-info/30min" rel="noopener"><span class="index-row__main"><span class="index-row__name">Book a call</span><span class="index-row__text">30 minutes with the people building AINRA, on a separate booking site with its own cookies.</span></span><span class="index-row__idx">↗</span></a></li>
       <li><a class="index-row" href="mailto:info@ainra.org"><span class="index-row__main"><span class="index-row__name">Email</span><span class="index-row__text">info@ainra.org — demos, partnerships, press, anything else.</span></span><span class="index-row__idx">↗</span></a></li>
       <li><a class="index-row" href="https://github.com/AINRA-organization/ainra/issues"><span class="index-row__main"><span class="index-row__name">Technical questions</span><span class="index-row__text">Open an issue on the public repository.</span></span><span class="index-row__idx">↗</span></a></li>
       <li><a class="index-row" href="foundation.html#access"><span class="index-row__main"><span class="index-row__name">Founding seats</span><span class="index-row__text">Registrars, custodians and witnesses: take a seat at the founding table.</span></span><span class="index-row__idx">→</span></a></li>

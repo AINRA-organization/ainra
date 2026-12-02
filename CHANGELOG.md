@@ -38,6 +38,17 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Changed — the demo page offers a 30-minute booking (site)
+
+- `request-demo.html` now leads with "Book 30 minutes", a plain link to the project's booking page, beside "Email
+  us". Both the card and the contact list say, before the click, that booking opens a separate site with its own
+  cookies.
+- The page still loads nothing from outside (measured in a browser). The link check, which reads pages as text,
+  allows exactly that one booking address where it reads it as the target of an `<a>` link, a third named exception
+  beside the source repository and the one video. It reads only double-quoted, lower-case `src=` and `href=`, and
+  deliberately malformed markup can pass it: for the booking address it catches mistakes in ordinary edits, not a
+  page written to fool it.
+
 ### Security — one advisory recorded with its reason (RUSTSEC-2026-0620)
 
 - An advisory of 29 November 2026 names `curve25519-dalek` up to 5.0.0, which is under our signature check at 4.1.3.

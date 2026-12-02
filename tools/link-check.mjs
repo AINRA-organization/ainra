@@ -26,8 +26,22 @@ for (const p of pages) {
   //         is a direct embed. Its two preconnect hints are matched as BARE ORIGINS only
   //         (href="https://www.youtube.com" exactly) — a deeper link to the video host still fails the gate. Any other external URL, including any other
   //         video, still fails this gate.
+  //      c. the project's one booking page, exactly the address below and only as the href of an <a> tag, added
+  //         on the maintainer's request of 2 Dec 2026. Nothing loads until a visitor clicks; the page says it is a
+  //         separate site with its own cookies. Tags are read with comments and the text of script-like elements
+  //         blanked first. This is a text scan, not a browser: it accepts the address where it reads it as the href
+  //         of an <a> tag, and deliberately malformed markup can still pass it. It guards against mistakes in
+  //         ordinary edits, not against a page written to fool it.
+  // Limit, for every rule here: only double-quoted, lower-case src= and href= are read. A single-quoted, unquoted or
+  // upper-case (SRC=) address is not seen at all; none of today's pages uses one.
+  const BOOKING = 'href="https://calendly.com/ainra-info/30min"';
+  // whole tags, read with quoted values skipped, after comments and script-like text are blanked (positions kept)
+  const masked = s.replace(/<!--[\s\S]*?-->/g, (x) => " ".repeat(x.length)).replace(/(<(script|style|textarea|title|template|noscript|xmp|iframe|noembed|noframes)\b[^>]*>)([\s\S]*?)(<\/\2\s*>)/gi, (x, a, n, body, z) => a + " ".repeat(body.length) + z);
+  const tags = [...masked.matchAll(/<([A-Za-z][^\s\/>]*)(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/g)]
+    .map((t) => ({ from: t.index, to: t.index + t[0].length, name: t[1].toLowerCase() }));
+  const inAnchor = (i) => tags.some((t) => t.from < i && i < t.to && t.name === "a");
   for (const m of s.matchAll(/(?:src|href)="(https?:)?\/\/[^"]+"/g))
-    if (!/(localhost|127\.|ainra\.org|ainra\.vercel\.app|schema\.org|github\.com\/(?:AINRA-organization|JacobJandon)\/ainra|youtube(?:-nocookie)?\.com\/embed\/ZlHlpMpu8ug|href="https:\/\/(www\.youtube|i\.ytimg)\.com")/.test(m[0])) bad(`${p}: external request ${m[0].slice(0, 80)}`);
+    if (m[0] === BOOKING ? !inAnchor(m.index) : !/(localhost|127\.|ainra\.org|ainra\.vercel\.app|schema\.org|github\.com\/(?:AINRA-organization|JacobJandon)\/ainra|youtube(?:-nocookie)?\.com\/embed\/ZlHlpMpu8ug|href="https:\/\/(www\.youtube|i\.ytimg)\.com")/.test(m[0])) bad(`${p}: external request ${m[0].slice(0, 80)}`);
   // 2. internal links resolve; anchors exist in the target file
   for (const m of s.matchAll(/href="([^"#][^"]*?)(?:#([^"]+))?"/g)) {
     const [, file, anchor] = m;
