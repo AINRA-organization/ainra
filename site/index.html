@@ -32,6 +32,7 @@
 <meta name="ainra-checkpoints" content="net/registrars/registrar-07/checkpoints/15.json net/registrars/registrar-11/checkpoints/4.json">
 <link rel="stylesheet" href="css/g.css">
 <link rel="stylesheet" href="css/signal.css">
+<link rel="stylesheet" href="css/hw.css">
 <script>/* reveal only when motion is on (the same decision as js/motion.mjs), set before first paint */
 try{var m=localStorage.getItem("ainra-motion");if(m!=="off"&&(m==="on"||!matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rv")}catch(e){if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("rv")}
 /* fail safe: if js/reveal.mjs never starts, show everything rather than leave the page hidden */
@@ -269,6 +270,23 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
   <a class="g-duplex__a" href="foundation.html#access"><b>Join the founding table</b><span class="g-duplex__go" aria-hidden="true">→</span></a>
   <a class="g-duplex__b" href="verify.html#try"><b>Try it live</b><span class="g-duplex__go" aria-hidden="true">→</span></a>
 </section>
+
+<section class="hw" aria-labelledby="hw-h">
+  <canvas class="hw__sky" aria-hidden="true"></canvas>
+  <div class="hw__grid" aria-hidden="true"></div>
+  <div class="hw__in">
+    <p class="hw__eye">AINRA World</p>
+    <h2 class="hw__h" id="hw-h">The whole network,<br>in one window.</h2>
+    <div class="hw__frame">
+      <canvas class="hw__globe" aria-hidden="true"></canvas>
+      <div class="hw__txt">
+        <p>Every part of the test network, from its published record. Each check runs in your browser.</p>
+        <a class="hw__act" href="world.html">Open World <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  </div>
+  <p class="hw__foot">A test network · nothing is uploaded</p>
+</section>
 </main>
 
 <footer class="g-foot">
@@ -354,6 +372,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
 <script type="module" src="js/motion.mjs"></script>
 <script type="module" src="js/reveal.mjs"></script>
 <script type="module" src="js/g.mjs"></script>
+<script type="module" src="js/hw.mjs"></script>
 <script>/* aria-current-marker: answer "where am I?" in the nav (§16 wayfinding) */
 (function(){var p=location.pathname.split("/").pop()||"index.html";
 document.querySelectorAll('nav a[href]').forEach(function(a){var h=a.getAttribute("href");

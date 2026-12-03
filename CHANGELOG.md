@@ -38,6 +38,23 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Added — a halftone band on the home page that opens AINRA World, and one article (site)
+
+- The home page has a new band above its footer: a sky of dots in one ink over the top of a globe, drawn by the page
+  itself, and a framed window with the words "The whole network, in one window." and a link that opens AINRA World.
+  The sky is drawn once. Only the globe of points in the window turns, on the page's one motion loop; with the Motion
+  switch off or under reduced motion it is one still picture. While the band is on screen the floating World button
+  steps aside, because both open the same page; a keyboard focus on it still shows it. Without scripts the band is
+  solid ink above and paper below, so its words can be read.
+- Measured with the band on screen: 0.41 ms of script a frame on average and 1.2 ms at the 95th percentile at
+  1440 px; with the processor slowed four times, 1.0 and 3.2 ms at 1440 px and 1.15 and 3.3 ms at 390 px. The budget
+  is 1.5 and 4 ms.
+- A new page, `five-questions.html`: "Five questions to ask before you let another company's agent in". It names the
+  problem (an agent whose key is stolen cannot be switched off outside its owner's walls), five questions to ask of
+  any answer, how AINRA answers them, and its limits today (among them: no outside witness yet). It shares the header
+  and footer of the other pages and is in the sitemap and the site's search.
+- Both load nothing from outside.
+
 ### Docs — numbers that had gone stale are corrected
 
 - `README.md`: the preflight board has 66 rows (it said 26), the compliance probe catches five dishonest registrars

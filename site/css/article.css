@@ -1,0 +1,13 @@
+/* SPDX-License-Identifier: Apache-2.0 OR MIT */
+/* An article: one column of text in the site's own type. Tokens come from css/ainra.css and are not redefined. */
+.gi-title.gi-title--art{font-size:clamp(34px,4.6vw,72px);line-height:1.04;letter-spacing:-.035em;max-width:20ch}
+.art{padding:clamp(32px,5vw,72px) 0 clamp(48px,6vw,96px)}
+.art__in{max-width:44rem}
+.art p{font-size:18px;line-height:1.6;margin:0 0 18px;max-width:38rem}
+.art p.art__k{font-family:var(--mono);font-size:11px;line-height:1.5;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 18px}
+.art p.art__lede{font-size:clamp(20px,1.8vw,26px);line-height:1.38;letter-spacing:-.015em;margin:0 0 20px}
+.art h2{font-size:clamp(22px,2vw,28px);font-weight:500;letter-spacing:-.02em;line-height:1.2;margin:40px 0 10px;max-width:34rem}
+.art h2 span{font-family:var(--mono);font-size:12px;font-weight:400;letter-spacing:.1em;color:var(--muted);display:block;margin-bottom:8px}
+.art__rule{border:0;border-top:1px solid var(--ink);margin:48px 0 28px}
+.art p.art__limits{border-left:2px solid var(--ink);padding-left:16px}
+.art__go{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
