@@ -38,6 +38,12 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Added — the home page says what the work is for, above its two ways in (site)
+
+- One new block on the home page, above "Join the founding table" and "Try it live": a small line, "Turning the
+  future into a working present", and under it, in the page's large statement style, "The future is something you
+  build. Not tomorrow. Today." The words are the maintainer's. Nothing else on the page changes.
+
 ### Added — a halftone band on the home page that opens AINRA World, and one article (site)
 
 - The home page has a new band above its footer: a sky of dots in one ink over the top of a globe, drawn by the page

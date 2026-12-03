@@ -914,3 +914,7 @@ nav:not([class]) .nav-links-d[data-nav-tabs] a[href$="index.html"],nav:not([clas
   .g-side{bottom:96px}
 }
 @media (max-width:359px){nav:not([class]) .nav-r > .btn:first-child{font-size:13px;padding:0 9px}}
+/* The statement above the two ways in (3 Dec 2026): the maintainer's own words, in the large statement style. */
+.g-today{padding:clamp(72px,10vw,160px) 0 clamp(8px,1vw,16px)}
+.g-today__k{font-family:var(--mono);font-size:11px;line-height:1.5;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center;margin:0 0 22px}
+.g-today__t{margin-top:0}
