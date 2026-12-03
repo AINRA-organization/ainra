@@ -38,6 +38,20 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - It runs on the page's one motion loop: about half a millisecond a frame, one still frame with motion off, asleep
   while the tab is hidden. Without scripts the still picture remains.
 
+### Docs — numbers that had gone stale are corrected
+
+- `README.md`: the preflight board has 66 rows (it said 26), the compliance probe catches five dishonest registrars
+  (the sample board said 4), and `make repro` rebuilds 1,232 files (it said 838).
+- `docs/STATUS.md`: `ml-dsa` is 0.1.1 (it said 0.0.4) and CI runs Node 22; the verifier has 21 verify reasons and a
+  22nd from a gate's own policy (it said 20 and a 21st); the middleware suite is 46 tests (it said 18); the published
+  artifacts are 1,232 files; "the rest of PLAN-M50" is gone from what is next, because that plan was finished on
+  3 November.
+- `ROADMAP.md`: the "Unreleased" row listed work that shipped in 0.7.0; it now lists what is on main since 0.10.1.
+- Two dates on the site say when what they date last changed: the foundation page's register and the production
+  record's figure on the Network page (both 25 November, when a link in each moved; both said 4 November).
+- The README's sample board gives the browser-verifier row as the board prints it.
+- Found by reading each document against the repository on 3 December 2026. No rule, vector or program changed.
+
 ### Changed — the demo page offers a 30-minute booking (site)
 
 - `request-demo.html` now leads with "Book 30 minutes", a plain link to the project's booking page, beside "Email

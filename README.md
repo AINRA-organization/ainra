@@ -108,7 +108,7 @@ make preflight        # from a cold clone: build+test, differential, genesis-loc
 Expected — a stranger sees this board go all-green in one command:
 
 ```
-AINRA preflight — clone-and-it-works board          (26 rows; a representative slice)
+AINRA preflight — clone-and-it-works board          (66 rows; a representative slice)
   [PASS] build + tests          release test suite
   [PASS] differential           4 impls agree over vectors
   [PASS] genesis-local          whole stack boots on 1 host
@@ -116,9 +116,9 @@ AINRA preflight — clone-and-it-works board          (26 rows; a representative
   [PASS] ceremony dry-run       witness-reproducible
   [PASS] soak instrument        measured p95, signed report
   [PASS] witness quorum         fork refused over HTTP
-  [PASS] compliance probe       honest passes, 4 dishonest caught
+  [PASS] compliance probe       honest passes, 5 dishonest caught
   [PASS] reason contract        docs name every reason impls return
-  [PASS] browser verifier       the corpus agrees in-browser
+  [PASS] browser verifier       whole corpus agrees in-browser
   [PASS] status honesty         README == STATUS claim
   [PASS] doc freeze             normative docs unchanged
   [PASS] reproducibility        artifacts rebuild byte-exact
@@ -138,7 +138,7 @@ make drill            # witness QUORUM catches an injected fork (5 witnesses, k=
 make drill-networked  # the same quorum over HTTP — independently-operated witnesses (kits/witness)
 make ceremony-dry-run # rehearse the 5-of-9 ceremony choreography; a witness recomputes the transcript hash
 make soak-smoke       # measure revocation propagation (p50/95/99) into a signed, tamper-evident report
-make repro            # rebuild every published artifact byte-for-byte from source (838 files)
+make repro            # rebuild every published artifact byte-for-byte from source (1,232 files)
 make verify-mirror MIRROR=<dir>   # any third party byte-verifies a mirror, root dark
 make probe-drill      # measure a registrar from OUTSIDE holding nothing it issued — and catch five dishonest ones
 make miri             # undefined behaviour in the byte-handling code (needs nightly + miri)
