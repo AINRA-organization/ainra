@@ -10,6 +10,24 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Changed — two small effects on the home page, one sentence less, and the Network page no longer ends in a wall (site)
+
+- The home page's film now arrives, once, as a grid of small dots that grow into large pixels and give way to the
+  film (about a second and a half, after the page's intro). Behind the statement above the two ways in there is a
+  fine wire grid bent toward one point, breathing slowly; the point follows the pointer where there is one.
+- Both run on the page's one motion loop. With the Motion switch off or under reduced motion the first does not run
+  and the second is one still picture; turning the switch off part-way fades to the film at once (0.6 s).
+- Measured many times with the processor slowed four times, at 390, 1440, 1920 and 3440 px wide: the script a frame
+  averaged between 0.4 and 1.3 ms in every run (budget 1.5). Its 95th percentile was between 1.1 and 3.1 ms (budget
+  4), except one run at 1920 px that read 4.1 ms. The figures move with what else the machine is doing.
+- The lead under the home page's film no longer ends with "An open standard, non-profit." The same sentence stays
+  further down the page, under "What every check asks of an agent".
+- The Network page, where no registrar can be reached (the published site), now says so in plain words and links
+  to what does work there: checking any passport in the record, the replayed switch-off in AINRA World, the
+  reference to run at home, and a demo. It used to give a developer's command and stop.
+- The menu's "Browse the record" goes straight to the record on the Network page; it used to pass through an old
+  address that redirects there.
+
 ### Added — AINRA World, a page that draws the test network from its record (site)
 
 - `site/world.html`: the root, the directory's orbit, each registrar as a globe of dots (its signed status list, one

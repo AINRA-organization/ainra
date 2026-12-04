@@ -49,13 +49,14 @@ async function boot() {
   if (!$("#get")) return;
   // No registrar configured — the ordinary case on a static host. This is architecture, not a missing feature:
   // issuance happens at a registrar, never at the root, so a published site has nothing to issue with. Say that
-  // plainly, point at the two things that DO work everywhere, and give the one command that makes minting local.
+  // plainly, and point at what DOES work on a published site: checking the record, the replayed switch-off, the
+  // reference to run at home, and a demo.
   if (!REG) return unavailable(
-    "<b>Issuance happens at a registrar, never at the root</b> — so this page has nothing to mint with until you " +
-    "point it at one. Everything that does not need a signing key works right here: <a href=\"#browse\">browse the " +
-    "record below</a>, and <a href=\"verify.html#try\">run the verifier</a> on real bundles. " +
-    "To mint: <code>make stage-all</code> in the repository, then reload — or pass <code>?reg=&lt;url&gt;</code> " +
-    "for a registrar you already run.");
+    "<b>Minting needs a registrar, and the test registrar is not open to the public internet yet.</b> What works " +
+    "here today: <a href=\"#browse\">check any passport in the record above</a>, on your own machine; " +
+    "<a href=\"world.html\">watch a real switch-off replayed</a>; or <a href=\"docs.html#install\">get the " +
+    "reference</a> and mint on your own machine. To see one minted live, <a href=\"request-demo.html\">book a " +
+    "demo</a>. With a registrar of your own, add <code>?reg=&lt;url&gt;</code> to this page's address.");
   // A registrar is CONFIGURED, so the flow below is the right thing to show — but it is not usable until the probe
   // comes back and the handlers are attached. An enabled button with no listener is a lie the page tells for as long
   // as the probe takes, so it stays disabled and says what it is doing.

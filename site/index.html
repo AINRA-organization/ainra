@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="css/g.css">
 <link rel="stylesheet" href="css/signal.css">
 <link rel="stylesheet" href="css/hw.css">
+<link rel="stylesheet" href="css/fx.css">
 <script>/* reveal only when motion is on (the same decision as js/motion.mjs), set before first paint */
 try{var m=localStorage.getItem("ainra-motion");if(m!=="off"&&(m==="on"||!matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rv")}catch(e){if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("rv")}
 /* fail safe: if js/reveal.mjs never starts, show everything rather than leave the page hidden */
@@ -148,7 +149,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
           <li><a href="https://github.com/AINRA-organization/ainra">Source on GitHub</a></li>
           <li><a href="news.html">News: releases, rules, security</a></li>
           <li><a href="standard.html">Read the Standard</a></li>
-          <li><a href="scan.html">Browse the record</a></li>
+          <li><a href="get.html#browse">Browse the record</a></li>
           <li><a href="RELEASE-VERIFY.md">Verify a release</a></li>
           <li><a href="llms.txt">For AI agents: llms.txt</a></li>
           <li><a href="mailto:info@ainra.org">info@ainra.org</a></li>
@@ -186,7 +187,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
 <section class="g-lead" aria-labelledby="g-h1">
   <div class="wrap g-lead__in">
     <div><p class="g-lead__k">The identity layer of the internet · a global network</p>
-      <p class="g-lead__t">Verifiable identity for AI agents, separate from the people and companies behind them. Registrars issue, anyone checks it offline. An open standard, <span class="nw">non-profit</span>.</p></div>
+      <p class="g-lead__t">Verifiable identity for AI agents, separate from the people and companies behind them. Registrars issue, anyone checks it offline.</p></div>
   </div>
 </section>
 
@@ -380,6 +381,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
 <script type="module" src="js/reveal.mjs"></script>
 <script type="module" src="js/g.mjs"></script>
 <script type="module" src="js/hw.mjs"></script>
+<script type="module" src="js/fx.mjs"></script>
 <script>/* aria-current-marker: answer "where am I?" in the nav (§16 wayfinding) */
 (function(){var p=location.pathname.split("/").pop()||"index.html";
 document.querySelectorAll('nav a[href]').forEach(function(a){var h=a.getAttribute("href");
