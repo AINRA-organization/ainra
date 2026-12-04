@@ -754,6 +754,71 @@ Agent Name Service and the Token Status List were re-read.
 - **Citation, unchanged.** The OAuth Token Status List (draft-21) is still in the RFC Editor queue, "In Progress
   (Second Edit)" since 18 November 2026: an RFC to be, not yet an RFC.
 
+## Re-checked 4 December 2026 (the weekly pass)
+
+A re-read at each party's own source on 4 December 2026, with items dated since the last pass. Not a sweep: the
+counts above stay the August floor, and items not named here were not re-read. Of the 27 November entries, the
+Agent Name Service, the OpenID working group, Trulioo's index and the Token Status List were re-read.
+
+- **Internet-Drafts on agent identity, searched by name: what this file had not read.** The 12 November section
+  counted drafts in the IETF index by "agent" in the name or title, but only those whose latest revision was dated
+  28 October to 2 November 2026; the passes of 20 and 27 November made no search by name. On 4 December a search of
+  the datatracker for names containing `agent-id` returned 28 Internet-Drafts (and two slide decks). This file
+  already described four of them: three by their full names, and the agent identity document in the 12 November
+  section by its name words. Two more are described below, from the parts quoted. The other 22 were not read on
+  this pass and are not described here. All 28 are individual drafts, not working-group documents and not RFCs.
+  <https://datatracker.ietf.org/api/v1/doc/document/?name__contains=agent-id&format=json&limit=60>
+  - `draft-sharif-agent-identity-framework-01` (26 August 2026; -00 is dated 6 April 2026), one author,
+    Informational: "An agent passport is designed to be verified offline by any party holding the issuing
+    authority's public key." and "This document does not mandate a single issuing authority model." It "does not
+    define a wire protocol".
+    <https://datatracker.ietf.org/doc/draft-sharif-agent-identity-framework/>
+  - `draft-ayoub-agis-agent-identity-system-00` (29 June 2026), one author, Informational: a DNS-backed profile
+    with "status and revocation documents"; among its goals, "Support deterministic offline verification." and
+    "Avoid requiring a global AgIS root authority."
+    <https://datatracker.ietf.org/doc/draft-ayoub-agis-agent-identity-system/>
+- **Agent passports and delegation receipts, re-read at its second version.** The 12 November section describes
+  version -00 of this draft. `draft-le-agent-passport-01` is dated 23 November 2026 (one author, intended Standards
+  Track; it is not one of the 28, its name has `agent-passport`). Unchanged: "An Agent Passport binds an agent's
+  public key to its accountable controller and to a digest of its build." Its list of changes since -00 says a
+  relying party that cannot obtain a valid status list "now treats the token as revoked by default"; the text is
+  that such a party, holding no cached copy within its time-to-live, "MUST treat the token as revoked" (§7).
+  Issuers "SHOULD append each passport they issue, and each revocation" to a public log, and "This document does
+  not require RPs to check log inclusion" (§8). Each issuer publishes its own keys; the draft names no shared
+  root, and the word "witness" does not occur in it.
+  <https://datatracker.ietf.org/doc/draft-le-agent-passport/>
+- **Agent Name Service, measured again.** The production checkpoint read at 13:54 UTC covered 468,297 entries (its
+  signed statement is stamped 13:50:37 UTC); both of its signatures verify under the log's own key, with no outside
+  witness. The list of registries and the status token were not re-read.
+  <https://transparency.ans.godaddy.com/v1/log/checkpoint>
+- **OpenID Foundation, Agent Auth (AAuth) Working Group: its first decisions.** The minutes of the 30 November
+  meeting were posted on 3 December: "Dick will serve as initial chair and editor. Selection of additional co-chairs
+  was deferred." "The proposed WG scope was adopted." "All the proposed drafts were adopted." (six; the list is in
+  the meeting record). Agent registration and discovery were raised and "left for further discussion". The words
+  "revoke" and "revocation" do not occur in the meeting record.
+  <https://lists.openid.net/pipermail/openid-specs-aauth/2026-December/000026.html>
+  <https://github.com/openid/aauth/blob/main/meetings/2026-11-30/README.md>
+- **OpenAI, HTTP Message Signatures directory, measured** (the party has a row above; the directory's contents
+  were not in this file before). Read at 13:54 UTC it listed three Ed25519 keys with `signature_agent`
+  "https://chatgpt.com": one valid from 1 January 2025 whose `exp` was seven days after the moment of reading; one
+  valid from 30 November to 9 December 2026; one valid from 4 December to 13 December 2026. The file has no field
+  that marks a key as withdrawn, and no date of its own.
+  <https://chatgpt.com/.well-known/http-message-signatures-directory>
+- **Microsoft, Entra Agent ID lifecycle policies** (the monthly "What's new" post, dated 3 December 2026):
+  "Microsoft Entra Agent ID lifecycle policies, introduced in public preview last month, are now generally
+  available. Set rules for sponsor reconfirmation, minimum sponsor counts and inactivity, so agent identities that
+  no longer have a clear owner or purpose are flagged to their sponsors and can be disabled or deleted
+  automatically." The post describes administration inside a tenant; it does not describe a way for another
+  organization to check that an agent was disabled.
+  <https://techcommunity.microsoft.com/blog/microsoft-entra-blog/whats-new-in-microsoft-entra-december-2026/4556459>
+- **Trulioo, Know Your Agent (KYA).** The index (`"updated": "2026-11-30"`) lists five agents and still states:
+  "Witnessing is self-cosigned, without independent witness quorum or split-view detection."
+  <https://agents.trulioo.com/.well-known/agents.json>
+- **Citation, changed.** The OAuth Token Status List (draft-21) is still in the RFC Editor queue. Its history
+  shows, on 2 December 2026, "RPC status changed to blocked: Final Approval Pending from In Progress (Second
+  Edit)". It is an RFC to be, not yet an RFC.
+  <https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/history/>
+
 ## Corrections applied before publishing
 
 An adversarial pass re-checked every claim against primary sources. Claims that did not survive were removed, not
@@ -770,6 +835,8 @@ surviving rows worth anything:
 ## Naming collisions worth knowing about
 
 There is no naming authority for any of this, and it shows. "Agent Passport" is claimed by several unrelated
-parties at once; "Know Your Agent" is in use by numerous unrelated parties. "Agent Name Service" is not a collision,
+parties at once; "Know Your Agent" is in use by numerous unrelated parties. Two Internet-Drafts by
+unrelated authors define an "agent passport" as well, the earlier dated 6 April 2026 (see "Re-checked 4 December
+2026"). "Agent Name Service" is not a collision,
 as this file once said: the 2025 OWASP paper and the 2026 Linux Foundation project are one lineage, the second
 building on the first (corrected 12 November 2026). Names in this file refer to the linked artifact and nothing else.

@@ -10,6 +10,21 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Docs — the landscape, re-checked 4 December 2026
+
+- `docs/LANDSCAPE.md` has a section for the weekly pass of 4 December 2026, each item read at its own source that
+  day: the Agent Name Service's log measured again, the first decisions of the OpenID Foundation's Agent Auth
+  working group, one AI lab's signature directory (three keys listed at once), one identity provider's lifecycle
+  policies for agent identities, one vendor's index of its own agents, and the Token Status List's new state in the
+  RFC Editor queue.
+- The pass searched the IETF datatracker by document name, which the passes of 20 and 27 November had not done
+  (the 12 November count covered only drafts revised between 28 October and 2 November). It returned 28
+  Internet-Drafts with `agent-id` in the name. The file already described four; two more are now described from
+  the parts read, one of which defines an "agent passport"; the other 22 are counted and not described. A draft
+  the file has carried since 12 November was re-read at its second version. The section on naming collisions
+  notes the two drafts that define an "agent passport".
+- Not a sweep: the counts stay the August floor.
+
 ### Changed — two small effects on the home page, one sentence less, and the Network page no longer ends in a wall (site)
 
 - The home page's film now arrives, once, as a grid of small dots that grow into large pixels and give way to the
