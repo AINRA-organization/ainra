@@ -918,3 +918,18 @@ nav:not([class]) .nav-links-d[data-nav-tabs] a[href$="index.html"],nav:not([clas
 .g-today{padding:clamp(72px,10vw,160px) 0 clamp(8px,1vw,16px)}
 .g-today__k{font-family:var(--mono);font-size:11px;line-height:1.5;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center;margin:0 0 22px}
 .g-today__t{margin-top:0}
+/* Questions people ask (home, 10 Dec 2026): native disclosure, no script */
+.g-faq{padding:clamp(56px,8vw,120px) 0 0}
+.g-faq__h{font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.14em;line-height:1.4;text-transform:uppercase;color:var(--signal-ink,var(--green-deep));margin:0 0 14px}
+.g-faq__t{font-size:clamp(26px,3.3vw,48px);font-weight:400;letter-spacing:-.03em;line-height:1.12;margin:0 0 32px;max-width:27ch;color:var(--ink)}
+.g-faq__list{border-top:var(--hair) solid var(--line);max-width:68rem}
+.g-faq details{border-bottom:var(--hair) solid var(--line)}
+.g-faq summary{display:flex;justify-content:space-between;align-items:center;gap:24px;min-height:44px;padding:18px 0;cursor:pointer;list-style:none;font-size:clamp(17px,1.4vw,20px);letter-spacing:-.01em;line-height:1.35;color:var(--ink)}
+.g-faq summary::-webkit-details-marker{display:none}
+.g-faq summary:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.g-faq summary svg{flex:none;width:16px;height:16px;transition:transform .2s var(--q)}
+.g-faq details[open] summary svg{transform:rotate(45deg)}
+.g-faq__a{padding:0 0 22px;max-width:62ch;color:var(--ink);font-size:17px;line-height:1.55}
+.g-faq__a p{margin:0 0 10px}
+.g-faq__a .soft{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.g-faq summary svg{transition:none}}

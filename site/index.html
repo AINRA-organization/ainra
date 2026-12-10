@@ -267,6 +267,51 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
   </div>
 </section>
 
+<section class="g-faq" id="questions" aria-labelledby="g-faq-h">
+  <div class="wrap">
+    <h2 class="g-faq__h" id="g-faq-h">Questions people ask</h2>
+    <p class="g-faq__t">Why check an agent this&nbsp;way, and what it does not do&nbsp;yet.</p>
+    <div class="g-faq__list">
+      <details>
+        <summary>Who issues a passport?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>An accredited registrar. It checks the operator behind the agent, issues the passport under one published rulebook, and writes it to a public log before it is valid. The root accredits registrars and issues nothing itself.</p></div>
+      </details>
+      <details>
+        <summary>Where are passports kept?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>With the agent. A passport is a signed file the agent presents. There is no central database of passports. Only two things are published: the log that proves a passport was issued, and the signed status list that says whether it is switched off. Neither holds personal data.</p></div>
+      </details>
+      <details>
+        <summary>Does a check cost anything, and does anyone see it?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>No, and no. A check runs on your own machine, free, with no call out during the request. Nothing is reported to the registrar or to the root, so nobody learns which agents visit you.</p></div>
+      </details>
+      <details>
+        <summary>My server is online. Why check “offline”?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>“Offline” means no call to anyone while a request is being answered. You check against a signed copy you already hold. That keeps each check fast, keeps you running when someone else is down, and tells no one who your partners are. The copy is refreshed in the background.</p></div>
+      </details>
+      <details>
+        <summary>How is an agent switched off, and how fast?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>Its owner or registrar flips one bit in the signed status list. Each checker refuses the agent within the freshness it chose: under 60 seconds at the strict class, measured on our reference setup; 5 minutes by default; a day for the slowest. A checker whose copy is too old refuses everyone, rather than letting a switched-off agent through.</p></div>
+      </details>
+      <details>
+        <summary>Can others see which company runs my agent?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>A checker sees which registrar vouched for the agent, what kind of authority it has, and how deeply its operator was checked. The registrar keeps the evidence about the company; the root never sees it. The agent’s name is public in the log, so choose one that reveals nothing you want kept private.</p></div>
+      </details>
+      <details>
+        <summary>Does it need a blockchain or a token?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>No. Signed files, an append-only public log, and independent witnesses who cosign it are enough to make history tamper-evident. It works over plain HTTP, with no token, no fees per check and no wallet.</p></div>
+      </details>
+      <details>
+        <summary>Is it ready for quantum computers?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>Every passport carries two signatures, a classical one and a post-quantum one, and both must check. Breaking one is not enough to forge a passport. <span class="soft">Two limits: an older key an agent links from elsewhere stays as strong as it was, and the log’s hash is not yet covered by a written plan to replace it.</span></p></div>
+      </details>
+      <details>
+        <summary>What is not done yet?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
+        <div class="g-faq__a"><p>It runs on a test network under a test root; the real root’s key ceremony has not happened. No witness outside the project cosigns the log yet, there has been no outside security audit, and the foundation is not yet registered. <a href="status.html">See the live record</a>.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
 <section class="g-today" aria-labelledby="g-today-h">
   <div class="wrap">
     <p class="g-today__k">Turning the future into a working present</p>
