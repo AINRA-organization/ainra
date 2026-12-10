@@ -14,9 +14,11 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 - **`serde_json` 1.0.150 → 1.0.157** (lockfile only). Unlike the earlier test-only bump, this crate is on the
   verify path: `ainra-core` parses a presented passport into a `Value`, the shape RUSTSEC-2026-0650 (a stack
-  overflow on untrusted input) describes. Every release up to v0.10.1 locked 1.0.150. The weekly `cargo-audit` job
-  went red on 9 December and was seen on 10 December. Scoping, and what was not tested, in
+  overflow on untrusted input) describes. Every release up to v0.10.1 locked 1.0.150. The scheduled `cargo-audit`
+  job went red on 9 December and was seen on 10 December. Scoping, and what was not tested, in
   [SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
+- **`ecdsa` 0.17.0 → 0.17.1** (lockfile only): 0.17.0 was yanked, which the CI gate's `cargo audit --deny warnings`
+  also refuses.
 
 ### Added — questions people ask, on the home page (site)
 

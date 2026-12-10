@@ -20,20 +20,29 @@ RUSTSEC-2026-0620.
 | **Crate** | `serde_json`, a normal dependency of `ainra-core`, `ainra-adapter`, `ainra-wasm`, `ainra-cli-rs`, `ainra-services`, `ainra-ceremony` and the vector generator |
 | **Affected** | `1.0.150` — locked by every release up to and including v0.10.1 |
 | **Fixed in** | `1.0.157` — on main 2026-12-10; not yet in a release |
-| **Published** | all three dated 2026-12-06 · **found by us**: the weekly `cargo-audit` job was green on 4 December and red on its run of 9 December; seen on 10 December |
+| **Published** | all three dated 2026-12-06 · **found by us**: the scheduled `cargo-audit` job was green on 3 December and red on 9 December; seen on 10 December |
 
 **Where it touches us: the verify path, so we treat it as reaching relying parties.** `ainra-core` parses a
-presented passport's bytes into a `Value` before it checks the schema (`crates/ainra-core/src/passport.rs`), and the
-adapter parses a presentation's decoded claims into a `Value` the same way (`crates/ainra-adapter/src/lib.rs`). That is the shape RUSTSEC-2026-0650 describes. The
-adapter's two `RawValue` fields (the currency-mode fresh head and delegate certificate) are read from the bundle's
-string, not from a `Map`, which is the path RUSTSEC-2026-0649 needs; we did not find a `RawValue` read through a
-`Value`, but we fixed it regardless. RUSTSEC-2026-0659 affects only the text of an error, which the verifier maps to
-`SchemaViolation` without reading it. We have not written a crash input against our own parser; the scope above is
-from reading the code, not from a drill.
+presented passport's bytes into a `Value` before it checks the schema (`crates/ainra-core/src/passport.rs`), and
+the adapter parses a presentation's decoded claims into a `Value` the same way (`crates/ainra-adapter/src/lib.rs`).
+That is the shape RUSTSEC-2026-0650 describes.
+
+RUSTSEC-2026-0649 needs a `RawValue` read out of a `Map`. The live gate (`gate_json`) reads the presentation, with
+its two `RawValue` fields (the currency-mode fresh head and delegate certificate), straight from the request's
+string, which is not that path. The two conformance-vector runners do take that path: `gate_vector_result` and
+`currency_vector_result` read the presentation out of a parsed vector with `from_value`, and the second is exposed
+to the browser build as `run_currency_vector`. Those runners read our own published vectors, not a stranger's
+request, but a relying party who feeds them other input was exposed.
+
+RUSTSEC-2026-0659 affects only the text of an error, which the verifier maps to `SchemaViolation` without reading
+it. We have not written a crash input against our own parser; the scope above is from reading the code, not from a
+drill.
 
 **What we did.** `cargo update -p serde_json` (1.0.150 → 1.0.157, lockfile only). `cargo audit` exits 0;
-`cargo test --release --workspace --locked` passes (291 tests). The next release carries the fix; until then, a
-relying party building from source gets it from main.
+`cargo test --release --workspace --locked` passes (291 tests). The CI gate runs `cargo audit --deny warnings`,
+which also refused a yanked `ecdsa` 0.17.0 in the same lockfile; it was moved to 0.17.1 the same day, and the
+strict audit exits 0. The next release carries both; until then, a relying party building from source gets them
+from main.
 
 ---
 
