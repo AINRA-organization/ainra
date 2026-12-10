@@ -31,7 +31,12 @@ WebAssembly builds (the site's browser verifier and the edge package). A workspa
 has it too. `Passport::parse_checked` (`crates/ainra-core/src/passport.rs`) parses a presented passport into a
 `Value` before any check. `crates/ainra-adapter/tests/inc_2026_015.rs` feeds it the advisory's own payload: on
 1.0.150 the thread overflows its stack and the process aborts; on 1.0.157 the passport is refused as
-`SchemaViolation`. Nothing wrong is accepted either way; the harm is a verifier that stops.
+`SchemaViolation`. Nothing wrong is accepted either way; the harm is a verifier that stops. How much input it
+takes depends on the build and the stack: on a 2 MB thread stack, about 48 KB for a release build.
+
+The test network's `registrar-box` and `witnessd` are built in one command with the CLI, so they have the feature
+too, and they read request bodies into a `Value`. They listen only on `127.0.0.1` (home node and local staging);
+the home node's binaries date from 23 November, before the fix.
 
 RUSTSEC-2026-0649 needs a `RawValue` deserialized from a `serde_json::Map`. The advisory states that reading a
 `RawValue` from JSON text, or from a `Value` with `from_value`, is not affected. Our two `RawValue` fields (the

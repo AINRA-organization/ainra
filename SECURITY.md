@@ -92,15 +92,22 @@ permanent, not just patched.
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key
 named `$serde_json::private::RawValue`; text there could nest without limit and overflow the stack while a `Value`
 was built (RUSTSEC-2026-0650). The Rust engine parses a presented passport into a `Value` before any check
-(`Passport::parse_checked`), and every build that links `ainra-adapter` has the feature the trick needs. About
-4.6 KB of input was enough to crash a thread with a 2 MB stack; a stack overflow aborts the whole process. Affected:
-every published `@ainra/edge` (its engine is this build), the browser verifier on the site, and the CLI, in every
-version up to 0.10.1. Not affected: `@ainra/sdk`, `@ainra/middleware` and `@ainra/mcp` (TypeScript), and the Python
-package `ainra`, which use their own JSON readers.
+(`Passport::parse_checked`), and every build that links `ainra-adapter` has the feature the trick needs. How much
+input it takes depends on the build and the stack: on a thread with a 2 MB stack, about 48 KB crashed a release
+build and about 4.6 KB a debug build. A stack overflow aborts the whole process. Affected: every published
+`@ainra/edge` (its engine is this build), the browser verifier on the site, and the CLI, in every version up to
+0.10.1. Not affected: `@ainra/sdk`, `@ainra/middleware` and `@ainra/mcp` (TypeScript), and the Python package
+`ainra`, which use their own JSON readers.
 
-**What was not wrong.** Nothing was ever wrongly accepted: the crash happens before any verdict, so the outcome is a
-verifier that stops, not one that lets an agent in. Two related advisories, RUSTSEC-2026-0649 and -0659, do not reach
-our code paths; the scoping is in [SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
+**The test network's own services.** `registrar-box` and `witnessd` are built in one command with the CLI, so they
+have the same feature, and they read request bodies into a `Value`; the registrar's demo door does so without a
+token. They listen only on `127.0.0.1`, on the home node and in local staging, so no one outside could reach them.
+The home node runs binaries built on 23 November, before the fix, until it is rebuilt. (`logd` reads its bodies the
+same way; no script or service of ours builds or runs it.)
+
+**What was not wrong.** Nothing was ever wrongly accepted: the crash happens before any verdict is reached. Two
+related advisories, RUSTSEC-2026-0649 and -0659, do not reach our code paths; the scoping is in
+[SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
 
 **How it was found.** By the scheduled `cargo-audit` job, which turned red on 9 December, three days after the
 advisories were published; we saw it on 10 December. On that day we first scoped the exposure by reading the code
@@ -113,8 +120,8 @@ requires `schema_violation`; on 1.0.150 the test process aborts. The site's brow
 crates. A yanked `ecdsa` 0.17.0 was moved to 0.17.1 at the same time.
 
 **What you should do.** If you run `@ainra/edge` or the CLI, upgrade when the next release is out, or build from
-main now. A request-size limit is not a defence here: the crashing input is smaller than an honest passport. Run the
-verifier where a crashed process is restarted.
+main now. A request-size limit is not a fix: how much input crashes the verifier depends on the build and on the
+size of the stack it runs on. Run the verifier where a crashed process is restarted.
 
 **The order, again.** D-106's and D-118's post-mortems both said a fix and its release belong in one step. This fix
 is on main before any package carries it, because the release is cut by hand and was not cut the same day. The

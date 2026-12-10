@@ -29,5 +29,8 @@ fn a_raw_value_envelope_cannot_overflow_the_passport_parser() {
         .stack_size(2 * 1024 * 1024)
         .spawn(|| Passport::parse_checked(payload(400).as_bytes()).err())
         .expect("spawn");
-    assert_eq!(worker.join().expect("the parser crashed"), Some(Reason::SchemaViolation));
+    assert_eq!(
+        worker.join().expect("the parser crashed"),
+        Some(Reason::SchemaViolation)
+    );
 }

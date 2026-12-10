@@ -77,8 +77,8 @@
 .nw-title a:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .nw-item--major .nw-title{font-size:clamp(24px,2.2vw,30px);line-height:1.15;letter-spacing:-.025em;font-weight:520}
 .nw-item p{margin:0 0 10px;font-size:16px;line-height:1.6;color:var(--ink-soft);text-wrap:pretty}
-.nw-item p.nw-proof{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
-.nw-proof a{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.nw-item p.nw-proof{margin:3px 0 -11px;display:flex;flex-wrap:wrap;gap:0 18px;font-size:14px}
+.nw-proof a{display:block;padding:11px 0;line-height:22px;color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .nw-proof a::after{content:" →"}
 .nw-item[hidden],.nw-month[hidden]{display:none}
 .nw-none{padding:32px 0;color:var(--muted)}
@@ -233,8 +233,8 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
     <article class="nw-item nw-item--major" id="n-a-crafted-passport-could-crash-the-rust-engine" data-kind="security" data-major>
       <p class="nw-when"><time datetime="2026-12-10">10 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
       <h3 class="nw-title"><a href="#n-a-crafted-passport-could-crash-the-rust-engine">A crafted passport could crash our Rust verifier</a></h3>
-      <p>Our Rust verifier reads a presented passport with a widely used JSON library. On 6 December that library published a fault: text placed under one special name could nest without limit and overflow the program's stack. Our verifier reads every passport that way before it checks anything, so about 4.6 KB of crafted text could stop it. An honest passport is several times larger, so a size limit does not help.</p>
-      <p>Nothing was ever wrongly let in: the crash comes before any verdict. It affects every release of @ainra/edge, the browser verifier on this site and the <span class="nw">command-line</span> tool, up to 0.10.1. The TypeScript and Python packages read JSON their own way and were never affected. Our scheduled dependency check flagged it on 9 December, and we tried the published attack against our own code on 10 December.</p>
+      <p>Our Rust verifier reads a presented passport with a widely used JSON library. On 6 December that library published a fault: text placed under one special name could nest without limit and overflow the program's stack. Our verifier reads every passport that way before it checks anything, so a crafted passport could stop it. How much text it takes depends on the build and the stack it runs on, so a size limit is not a fix.</p>
+      <p>Nothing was ever wrongly let in: the crash comes before any verdict. It affects every release of @ainra/edge, the browser verifier on this site and the <span class="nw">command-line</span> tool, up to 0.10.1, and the test network's own services, which listen only on their own machine. The TypeScript and Python packages read JSON their own way and were never affected. Our scheduled dependency check flagged it on 9 December, and we tried the published attack against our own code on 10 December.</p>
       <p>The fix is on main: the library's fixed version, and a test that sends the attack through our verifier and requires a refusal. The browser verifier on this site is rebuilt on it. If you run @ainra/edge or the <span class="nw">command-line</span> tool, build from main now or upgrade when the next release is out, and run the verifier where a crashed process is restarted.</p>
       <p class="nw-proof"><a href="https://github.com/JacobJandon/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-015</span></a><a href="https://github.com/JacobJandon/ainra/blob/main/SECURITY-ADVISORIES.md">The advisory scoping</a><a href="https://github.com/JacobJandon/ainra/blob/main/crates/ainra-adapter/tests/inc_2026_015.rs">The pinning test</a></p>
     </article>
