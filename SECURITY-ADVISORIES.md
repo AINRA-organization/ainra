@@ -12,6 +12,31 @@ RUSTSEC-2026-0620.
 
 ---
 
+## RUSTSEC-2026-0649, -0650, -0659 — `serde_json` 1.0.150, on the verify path
+
+| | |
+|---|---|
+| **Advisories** | [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650) — parsing a `Value` from untrusted input can overflow the stack · [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649) — deserializing a `RawValue` from a `Map` skips JSON validation · [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659) — a `bool` map key can produce a non-UTF-8 error message |
+| **Crate** | `serde_json`, a normal dependency of `ainra-core`, `ainra-adapter`, `ainra-wasm`, `ainra-cli-rs`, `ainra-services`, `ainra-ceremony` and the vector generator |
+| **Affected** | `1.0.150` — locked by every release up to and including v0.10.1 |
+| **Fixed in** | `1.0.157` — on main 2026-12-10; not yet in a release |
+| **Published** | all three dated 2026-12-06 · **found by us**: the weekly `cargo-audit` job was green on 4 December and red on its run of 9 December; seen on 10 December |
+
+**Where it touches us: the verify path, so we treat it as reaching relying parties.** `ainra-core` parses a
+presented passport's bytes into a `Value` before it checks the schema (`crates/ainra-core/src/passport.rs`), and the
+adapter parses a presentation's decoded claims into a `Value` the same way (`crates/ainra-adapter/src/lib.rs`). That is the shape RUSTSEC-2026-0650 describes. The
+adapter's two `RawValue` fields (the currency-mode fresh head and delegate certificate) are read from the bundle's
+string, not from a `Map`, which is the path RUSTSEC-2026-0649 needs; we did not find a `RawValue` read through a
+`Value`, but we fixed it regardless. RUSTSEC-2026-0659 affects only the text of an error, which the verifier maps to
+`SchemaViolation` without reading it. We have not written a crash input against our own parser; the scope above is
+from reading the code, not from a drill.
+
+**What we did.** `cargo update -p serde_json` (1.0.150 → 1.0.157, lockfile only). `cargo audit` exits 0;
+`cargo test --release --workspace --locked` passes (291 tests). The next release carries the fix; until then, a
+relying party building from source gets it from main.
+
+---
+
 ## RUSTSEC-2025-0144 — timing side-channel in ML-DSA decomposition
 
 | | |

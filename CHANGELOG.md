@@ -10,6 +10,22 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Security — three `serde_json` advisories on the verify path (RUSTSEC-2026-0649, -0650, -0659)
+
+- **`serde_json` 1.0.150 → 1.0.157** (lockfile only). Unlike the earlier test-only bump, this crate is on the
+  verify path: `ainra-core` parses a presented passport into a `Value`, the shape RUSTSEC-2026-0650 (a stack
+  overflow on untrusted input) describes. Every release up to v0.10.1 locked 1.0.150. The weekly `cargo-audit` job
+  went red on 9 December and was seen on 10 December. Scoping, and what was not tested, in
+  [SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
+
+### Added — questions people ask, on the home page (site)
+
+- Nine short questions on the home page, just before the "today" section: who issues a passport, where passports are
+  kept, whether a check costs anything or is seen, why "offline", how an agent is switched off and how fast (under
+  60 seconds at the strict class F1, by `make soak-smoke`), what others can see, why no blockchain or token, the
+  post-quantum signatures, and what is not done yet, which links to the live record. Each answer says only what
+  the code and the Standard say today; the witness answer says no outside witness cosigns the log yet.
+
 ### Docs — the landscape, re-checked 4 December 2026
 
 - `docs/LANDSCAPE.md` has a section for the weekly pass of 4 December 2026, each item read at its own source that

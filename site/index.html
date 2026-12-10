@@ -269,7 +269,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
 
 <section class="g-faq" id="questions" aria-labelledby="g-faq-h">
   <div class="wrap">
-    <h2 class="g-faq__h" id="g-faq-h">Questions people ask</h2>
+    <h2 class="g-faq__h" id="g-faq-h">Questions people&nbsp;ask</h2>
     <p class="g-faq__t">Why check an agent this&nbsp;way, and what it does not do&nbsp;yet.</p>
     <div class="g-faq__list">
       <details>
@@ -290,7 +290,7 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
       </details>
       <details>
         <summary>How is an agent switched off, and how fast?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
-        <div class="g-faq__a"><p>Its owner or registrar flips one bit in the signed status list. Each checker refuses the agent within the freshness it chose: under 60 seconds at the strict class, measured on our reference setup; 5 minutes by default; a day for the slowest. A checker whose copy is too old refuses everyone, rather than letting a switched-off agent through.</p></div>
+        <div class="g-faq__a"><p>The registrar that issued its passport flips one bit in the signed status list. Each checker refuses the agent within the freshness it chose: under 60 seconds at the strict class (F1), measured by the soak drill (<span class="nw"><code>make soak-smoke</code></span>); 5 minutes by default; a day for the slowest. A checker whose copy is too old refuses everyone, rather than letting a <span class="nw">switched-off</span> agent through.</p></div>
       </details>
       <details>
         <summary>Can others see which company runs my agent?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
@@ -298,15 +298,15 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
       </details>
       <details>
         <summary>Does it need a blockchain or a token?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
-        <div class="g-faq__a"><p>No. Signed files, an append-only public log, and independent witnesses who cosign it are enough to make history tamper-evident. It works over plain HTTP, with no token, no fees per check and no wallet.</p></div>
+        <div class="g-faq__a"><p>No. Signed files and an <span class="nw">append-only</span> public log that anyone can copy and check. Independent witnesses who cosign the log are what will make a quiet rewrite of history detectable; none outside the project does so yet. It works over plain HTTP, with no token, no fees per check and no wallet.</p></div>
       </details>
       <details>
         <summary>Is it ready for quantum computers?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
-        <div class="g-faq__a"><p>Every passport carries two signatures, a classical one and a post-quantum one, and both must check. Breaking one is not enough to forge a passport. <span class="soft">Two limits: an older key an agent links from elsewhere stays as strong as it was, and the log’s hash is not yet covered by a written plan to replace it.</span></p></div>
+        <div class="g-faq__a"><p>Every passport carries two signatures, a classical one and a <span class="nw">post-quantum</span> one, and both must check. Breaking one is not enough to forge a passport.</p></div>
       </details>
       <details>
         <summary>What is not done yet?<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary>
-        <div class="g-faq__a"><p>It runs on a test network under a test root; the real root’s key ceremony has not happened. No witness outside the project cosigns the log yet, there has been no outside security audit, and the foundation is not yet registered. <a href="status.html">See the live record</a>.</p></div>
+        <div class="g-faq__a"><p>It runs on a test network under a test root; the real root’s key ceremony has not happened. No witness outside the project cosigns the log yet, there has been no outside security audit, and the foundation is not yet registered. <a class="g-faq__link" href="status.html">See the live record</a>.</p></div>
       </details>
     </div>
   </div>
