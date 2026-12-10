@@ -931,6 +931,6 @@ nav:not([class]) .nav-links-d[data-nav-tabs] a[href$="index.html"],nav:not([clas
 .g-faq details[open] summary svg{transform:rotate(45deg)}
 .g-faq__a{padding:0 0 22px;max-width:62ch;color:var(--ink);font-size:17px;line-height:1.55}
 .g-faq__a p{margin:0 0 10px}
-.g-faq__link{display:inline-flex;align-items:center;min-height:44px}
+.g-faq__link{display:inline-block;padding:12px 0;margin:-12px 0}
 .g-faq__a code{font-family:var(--mono,ui-monospace,monospace);font-size:.88em}
 @media (prefers-reduced-motion:reduce){.g-faq summary svg{transition:none}}
