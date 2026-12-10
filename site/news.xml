@@ -5,8 +5,17 @@
   <link href="https://ainra.org/news.xml" rel="self"/>
   <link href="https://ainra.org/news.html"/>
   <id>https://ainra.org/news.html</id>
-  <updated>2026-11-26T12:00:00Z</updated>
+  <updated>2026-12-10T12:00:00Z</updated>
   <author><name>AINRA</name></author>
+  <entry>
+    <title>A crafted passport could crash our Rust verifier</title>
+    <link href="https://ainra.org/news.html#n-a-crafted-passport-could-crash-the-rust-engine"/>
+    <id>https://ainra.org/news.html#n-a-crafted-passport-could-crash-the-rust-engine</id>
+    <updated>2026-12-10T12:00:00Z</updated>
+    <category term="security"/>
+    <category term="major"/>
+    <content type="html">&lt;p&gt;Our Rust verifier reads a presented passport with a widely used JSON library. On 6 December that library published a fault: text placed under one special name could nest without limit and overflow the program's stack. Our verifier reads every passport that way before it checks anything, so about 4.6 KB of crafted text could stop it. An honest passport is several times larger, so a size limit does not help.&lt;/p&gt;&lt;p&gt;Nothing was ever wrongly let in: the crash comes before any verdict. It affects every release of @ainra/edge, the browser verifier on this site and the command-line tool, up to 0.10.1. The TypeScript and Python packages read JSON their own way and were never affected. Our scheduled dependency check flagged it on 9 December, and we tried the published attack against our own code on 10 December.&lt;/p&gt;&lt;p&gt;The fix is on main: the library's fixed version, and a test that sends the attack through our verifier and requires a refusal. The browser verifier on this site is rebuilt on it. If you run @ainra/edge or the command-line tool, build from main now or upgrade when the next release is out, and run the verifier where a crashed process is restarted.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/JacobJandon/ainra/blob/main/SECURITY.md&quot;&gt;The post-mortem&lt;/a&gt; · &lt;a href=&quot;https://ainra.org/incidents.json&quot;&gt;Incident INC-2026-015&lt;/a&gt; · &lt;a href=&quot;https://github.com/JacobJandon/ainra/blob/main/SECURITY-ADVISORIES.md&quot;&gt;The advisory scoping&lt;/a&gt; · &lt;a href=&quot;https://github.com/JacobJandon/ainra/blob/main/crates/ainra-adapter/tests/inc_2026_015.rs&quot;&gt;The pinning test&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>See the test network live</title>
     <link href="https://ainra.org/news.html#n-world"/>

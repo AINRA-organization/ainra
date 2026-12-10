@@ -9,6 +9,41 @@
   },
   "entries": [
     {
+      "id": "a-crafted-passport-could-crash-the-rust-engine",
+      "date": "2026-12-10",
+      "kind": "security",
+      "major": true,
+      "title": "A crafted passport could crash our Rust verifier",
+      "body": [
+        "Our Rust verifier reads a presented passport with a widely used JSON library. On 6 December that library published a fault: text placed under one special name could nest without limit and overflow the program's stack. Our verifier reads every passport that way before it checks anything, so about 4.6 KB of crafted text could stop it. An honest passport is several times larger, so a size limit does not help.",
+        "Nothing was ever wrongly let in: the crash comes before any verdict. It affects every release of @ainra/edge, the browser verifier on this site and the command-line tool, up to 0.10.1. The TypeScript and Python packages read JSON their own way and were never affected. Our scheduled dependency check flagged it on 9 December, and we tried the published attack against our own code on 10 December.",
+        "The fix is on main: the library's fixed version, and a test that sends the attack through our verifier and requires a refusal. The browser verifier on this site is rebuilt on it. If you run @ainra/edge or the command-line tool, build from main now or upgrade when the next release is out, and run the verifier where a crashed process is restarted."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortem",
+          "href": "https://github.com/JacobJandon/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incident INC-2026-015",
+          "href": "incidents.json"
+        },
+        {
+          "label": "The advisory scoping",
+          "href": "https://github.com/JacobJandon/ainra/blob/main/SECURITY-ADVISORIES.md"
+        },
+        {
+          "label": "The pinning test",
+          "href": "https://github.com/JacobJandon/ainra/blob/main/crates/ainra-adapter/tests/inc_2026_015.rs"
+        }
+      ],
+      "covers": {
+        "incidents": [
+          "INC-2026-015"
+        ]
+      }
+    },
+    {
       "id": "world",
       "date": "2026-11-26",
       "kind": "network",

@@ -15,8 +15,13 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - **`serde_json` 1.0.150 → 1.0.157** (lockfile only). Unlike the earlier test-only bump, this crate is on the
   verify path: `ainra-core` parses a presented passport into a `Value`, the shape RUSTSEC-2026-0650 (a stack
   overflow on untrusted input) describes. Every release up to v0.10.1 locked 1.0.150. The scheduled `cargo-audit`
-  job went red on 9 December and was seen on 10 December. Scoping, and what was not tested, in
-  [SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
+  job went red on 9 December and was seen on 10 December. RUSTSEC-2026-0650 reaches us, shown by a test: the
+  advisory's payload, about 4.6 KB, aborts a 2 MB-stack thread on 1.0.150 and is refused on 1.0.157. Incident
+  INC-2026-015 (MEDIUM); post-mortem in [SECURITY.md](SECURITY.md). The other two advisories do not reach our code
+  paths; scoping in [SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
+- **A pinning test**, `crates/ainra-adapter/tests/inc_2026_015.rs`: sends that payload through
+  `Passport::parse_checked` and requires `schema_violation`. The site's browser verifier is rebuilt on the fixed
+  crates; `@ainra/edge` carries the fix from its next release.
 - **`ecdsa` 0.17.0 → 0.17.1** (lockfile only): 0.17.0 was yanked, which the CI gate's `cargo audit --deny warnings`
   also refuses.
 

@@ -87,6 +87,39 @@ The historical examples in "Our posture" above are exactly that record: each one
 decision in the log. That is the standard your report will be held to — and the reason a good report here is
 permanent, not just patched.
 
+## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
+
+**What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key
+named `$serde_json::private::RawValue`; text there could nest without limit and overflow the stack while a `Value`
+was built (RUSTSEC-2026-0650). The Rust engine parses a presented passport into a `Value` before any check
+(`Passport::parse_checked`), and every build that links `ainra-adapter` has the feature the trick needs. About
+4.6 KB of input was enough to crash a thread with a 2 MB stack; a stack overflow aborts the whole process. Affected:
+every published `@ainra/edge` (its engine is this build), the browser verifier on the site, and the CLI, in every
+version up to 0.10.1. Not affected: `@ainra/sdk`, `@ainra/middleware` and `@ainra/mcp` (TypeScript), and the Python
+package `ainra`, which use their own JSON readers.
+
+**What was not wrong.** Nothing was ever wrongly accepted: the crash happens before any verdict, so the outcome is a
+verifier that stops, not one that lets an agent in. Two related advisories, RUSTSEC-2026-0649 and -0659, do not reach
+our code paths; the scoping is in [SECURITY-ADVISORIES.md](SECURITY-ADVISORIES.md).
+
+**How it was found.** By the scheduled `cargo-audit` job, which turned red on 9 December, three days after the
+advisories were published; we saw it on 10 December. On that day we first scoped the exposure by reading the code
+and wrote that we had not tried a crash input. We then ran the advisory's payload through our own parser: on
+1.0.150 it aborts, on 1.0.157 it is refused.
+
+**The fix.** `serde_json` 1.0.157 (lockfile only), and a test that pins it:
+`crates/ainra-adapter/tests/inc_2026_015.rs` sends the advisory's payload through `Passport::parse_checked` and
+requires `schema_violation`; on 1.0.150 the test process aborts. The site's browser verifier is rebuilt on the fixed
+crates. A yanked `ecdsa` 0.17.0 was moved to 0.17.1 at the same time.
+
+**What you should do.** If you run `@ainra/edge` or the CLI, upgrade when the next release is out, or build from
+main now. A request-size limit is not a defence here: the crashing input is smaller than an honest passport. Run the
+verifier where a crashed process is restarted.
+
+**The order, again.** D-106's and D-118's post-mortems both said a fix and its release belong in one step. This fix
+is on main before any package carries it, because the release is cut by hand and was not cut the same day. The
+incident log keeps the clock: the runbook gives a MEDIUM incident 30 days for a published fix.
+
 ## Post-mortem: a passport that repeated a key could be read two ways (D-118, fixed in 0.10.1 and 0.9.1)
 
 **What was wrong.** A passport is checked from the bytes its registrar signed. A link's and a decision record's bytes

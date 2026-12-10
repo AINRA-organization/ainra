@@ -228,6 +228,17 @@ setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.cla
     </div>
     <div data-news-list>
   <!--news:start-->
+  <section class="nw-month" aria-label="December 2026">
+    <h2 class="nw-month__h">December 2026</h2>
+    <article class="nw-item nw-item--major" id="n-a-crafted-passport-could-crash-the-rust-engine" data-kind="security" data-major>
+      <p class="nw-when"><time datetime="2026-12-10">10 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
+      <h3 class="nw-title"><a href="#n-a-crafted-passport-could-crash-the-rust-engine">A crafted passport could crash our Rust verifier</a></h3>
+      <p>Our Rust verifier reads a presented passport with a widely used JSON library. On 6 December that library published a fault: text placed under one special name could nest without limit and overflow the program's stack. Our verifier reads every passport that way before it checks anything, so about 4.6 KB of crafted text could stop it. An honest passport is several times larger, so a size limit does not help.</p>
+      <p>Nothing was ever wrongly let in: the crash comes before any verdict. It affects every release of @ainra/edge, the browser verifier on this site and the <span class="nw">command-line</span> tool, up to 0.10.1. The TypeScript and Python packages read JSON their own way and were never affected. Our scheduled dependency check flagged it on 9 December, and we tried the published attack against our own code on 10 December.</p>
+      <p>The fix is on main: the library's fixed version, and a test that sends the attack through our verifier and requires a refusal. The browser verifier on this site is rebuilt on it. If you run @ainra/edge or the <span class="nw">command-line</span> tool, build from main now or upgrade when the next release is out, and run the verifier where a crashed process is restarted.</p>
+      <p class="nw-proof"><a href="https://github.com/JacobJandon/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-015</span></a><a href="https://github.com/JacobJandon/ainra/blob/main/SECURITY-ADVISORIES.md">The advisory scoping</a><a href="https://github.com/JacobJandon/ainra/blob/main/crates/ainra-adapter/tests/inc_2026_015.rs">The pinning test</a></p>
+    </article>
+  </section>
   <section class="nw-month" aria-label="November 2026">
     <h2 class="nw-month__h">November 2026</h2>
     <article class="nw-item" id="n-world" data-kind="network">

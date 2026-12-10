@@ -22,28 +22,31 @@ RUSTSEC-2026-0620.
 | **Fixed in** | `1.0.157` — on main 2026-12-10; not yet in a release |
 | **Published** | all three dated 2026-12-06 · **found by us**: the scheduled `cargo-audit` job was green on 3 December and red on 9 December; seen on 10 December |
 
-**Where it touches us: the verify path, so we treat it as reaching relying parties.** `ainra-core` parses a
-presented passport's bytes into a `Value` before it checks the schema (`crates/ainra-core/src/passport.rs`), and
-the adapter parses a presentation's decoded claims into a `Value` the same way (`crates/ainra-adapter/src/lib.rs`).
-That is the shape RUSTSEC-2026-0650 describes.
+**Where it touches us: RUSTSEC-2026-0650 reaches the verify path, shown by a test; the other two do not.**
 
-RUSTSEC-2026-0649 needs a `RawValue` read out of a `Map`. The live gate (`gate_json`) reads the presentation, with
-its two `RawValue` fields (the currency-mode fresh head and delegate certificate), straight from the request's
-string, which is not that path. The two conformance-vector runners do take that path: `gate_vector_result` and
-`currency_vector_result` read the presentation out of a parsed vector with `from_value`. Both are exported, as
-`run_gate_vector` and `run_currency_vector`, by the edge build (the `edge` feature, `packages/edge/wasm`); the
-browser build on the site exports neither. Those runners read our own published vectors, not a stranger's
-request, but a relying party who feeds them other input was exposed.
+RUSTSEC-2026-0650 is a stack overflow while building a `Value`: a key named `$serde_json::private::RawValue` let
+nested text slip past the parser's depth limit of 128. The trick needs `serde_json`'s `raw_value` feature, which
+`ainra-adapter` turns on, so every build that links the adapter has it: the CLI, the vector generator and both
+WebAssembly builds (the site's browser verifier and the edge package). A workspace build unifies features, so it
+has it too. `Passport::parse_checked` (`crates/ainra-core/src/passport.rs`) parses a presented passport into a
+`Value` before any check. `crates/ainra-adapter/tests/inc_2026_015.rs` feeds it the advisory's own payload: on
+1.0.150 the thread overflows its stack and the process aborts; on 1.0.157 the passport is refused as
+`SchemaViolation`. Nothing wrong is accepted either way; the harm is a verifier that stops.
 
-RUSTSEC-2026-0659 affects only the text of an error, which the verifier maps to `SchemaViolation` without reading
-it. We have not written a crash input against our own parser; the scope above is from reading the code, not from a
-drill.
+RUSTSEC-2026-0649 needs a `RawValue` deserialized from a `serde_json::Map`. The advisory states that reading a
+`RawValue` from JSON text, or from a `Value` with `from_value`, is not affected. Our two `RawValue` fields (the
+currency-mode fresh head and delegate certificate) are read from text by the live gate (`gate_json`) and through
+`from_value` by the two conformance-vector runners (`gate_vector_result`, `currency_vector_result`, exported by the
+edge build as `run_gate_vector` and `run_currency_vector`). Neither is the affected path.
 
-**What we did.** `cargo update -p serde_json` (1.0.150 → 1.0.157, lockfile only). `cargo audit` exits 0;
-`cargo test --release --workspace --locked` passes (291 tests). The CI gate runs `cargo audit --deny warnings`,
-which also refused a yanked `ecdsa` 0.17.0 in the same lockfile; it was moved to 0.17.1 the same day, and the
-strict audit exits 0. The next release carries both; until then, a relying party building from source gets them
-from main.
+RUSTSEC-2026-0659 needs a map with `bool` keys deserialized from text; we have none.
+
+**What we did.** `cargo update -p serde_json` (1.0.150 → 1.0.157, lockfile only), and the pinning test above.
+`cargo audit` exits 0 and the workspace tests pass. The CI gate runs `cargo audit --deny warnings`, which also
+refused a yanked `ecdsa` 0.17.0 in the same lockfile; it was moved to 0.17.1 the same day, and the strict audit
+exits 0. The site's browser verifier was rebuilt on the fixed crates. The next release carries the fix to the
+packages; until then, a relying party building from source gets it from main. Incident INC-2026-015; post-mortem
+in `SECURITY.md`.
 
 ---
 
