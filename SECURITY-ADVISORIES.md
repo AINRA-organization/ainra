@@ -34,9 +34,11 @@ has it too. `Passport::parse_checked` (`crates/ainra-core/src/passport.rs`) pars
 `SchemaViolation`. Nothing wrong is accepted either way; the harm is a verifier that stops. How much input it
 takes depends on the build and the stack: on a 2 MB thread stack, about 48 KB for a release build.
 
-The test network's `registrar-box` and `witnessd` are built in one command with the CLI, so they have the feature
-too, and they read request bodies into a `Value`. They listen only on `127.0.0.1` (home node and local staging);
-the home node's binaries date from 23 November, before the fix.
+`registrar-box` and `witnessd` read request bodies into a `Value`, and when built in one command with the CLI, as
+the registrar kit, the managed hand-over, the home node and staging do, they have the feature. A registrar's
+`POST /decision-head` and transfer doors take a body without a token in every mode. No registrar outside the
+project runs one yet; ours listen only on `127.0.0.1`, and the home node's binaries date from 23 November, before
+the fix. The services image builds `ainra-services` alone, without the feature, and is not affected.
 
 RUSTSEC-2026-0649 needs a `RawValue` deserialized from a `serde_json::Map`. The advisory states that reading a
 `RawValue` from JSON text, or from a `Value` with `from_value`, is not affected. Our two `RawValue` fields (the

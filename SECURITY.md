@@ -99,11 +99,16 @@ build and about 4.6 KB a debug build. A stack overflow aborts the whole process.
 0.10.1. Not affected: `@ainra/sdk`, `@ainra/middleware` and `@ainra/mcp` (TypeScript), and the Python package
 `ainra`, which use their own JSON readers.
 
-**The test network's own services.** `registrar-box` and `witnessd` are built in one command with the CLI, so they
-have the same feature, and they read request bodies into a `Value`; the registrar's demo door does so without a
-token. They listen only on `127.0.0.1`, on the home node and in local staging, so no one outside could reach them.
-The home node runs binaries built on 23 November, before the fix, until it is rebuilt. (`logd` reads its bodies the
-same way; no script or service of ours builds or runs it.)
+**Registrars and witnesses.** `registrar-box` and `witnessd` read request bodies into a `Value`. Built in one
+command with the CLI, as the registrar kit (`kits/registrar/README.md`), the managed hand-over
+(`tools/managed-registrar.sh`), the home node and local staging all do, they have the same feature. Several of a
+registrar's doors take a body without a token in every mode: `POST /decision-head` and the transfer doors
+(`/transfer-in`, `/transfer-consent`, `/transfer-contest`, `/transfer-out`) are only rate limited, and staging adds
+the demo door. A registrar run from the kit behind a public address could have been crashed by anyone; no
+registrar outside the project runs one yet. Ours listen only on `127.0.0.1`, on the home node and in local
+staging; the home node runs binaries built on 23 November, before the fix, until it is rebuilt. The services image
+(`deploy/Dockerfile.services`) builds `ainra-services` alone, without the feature, so its `registrar-box`, `logd`,
+`statusd` and `witnessd` are not affected.
 
 **What was not wrong.** Nothing was ever wrongly accepted: the crash happens before any verdict is reached. Two
 related advisories, RUSTSEC-2026-0649 and -0659, do not reach our code paths; the scoping is in
@@ -120,8 +125,9 @@ requires `schema_violation`; on 1.0.150 the test process aborts. The site's brow
 crates. A yanked `ecdsa` 0.17.0 was moved to 0.17.1 at the same time.
 
 **What you should do.** If you run `@ainra/edge` or the CLI, upgrade when the next release is out, or build from
-main now. A request-size limit is not a fix: how much input crashes the verifier depends on the build and on the
-size of the stack it runs on. Run the verifier where a crashed process is restarted.
+main now. If you run a registrar or a witness built from the kit, rebuild it from main. A request-size limit is not
+a fix: how much input crashes the program depends on the build and on the size of the stack it runs on. Run it where
+a crashed process is restarted.
 
 **The order, again.** D-106's and D-118's post-mortems both said a fix and its release belong in one step. This fix
 is on main before any package carries it, because the release is cut by hand and was not cut the same day. The
