@@ -233,7 +233,7 @@
     {
       "id": "INC-2026-015",
       "class": "MEDIUM",
-      "surface": "the Rust engine in every release up to v0.10.1: @ainra/edge, the site's browser verifier, the CLI; and registrar and witness programs built with the CLI, as the registrar kit says (ours listen only on loopback; no outside registrar runs one yet)",
+      "surface": "the Rust engine in every release up to v0.10.1: @ainra/edge, the site's browser verifier, the CLI; and a registrar built from the registrar kit; our own registrar and witness builds, which listen only on loopback. No outside registrar runs one yet",
       "title": "RUSTSEC-2026-0649, -0650, -0659: serde_json 1.0.150, a stack overflow on untrusted input among them",
       "opened": "2026-12-09",
       "disclosed": "2026-12-10",

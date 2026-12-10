@@ -99,14 +99,16 @@ build and about 4.6 KB a debug build. A stack overflow aborts the whole process.
 0.10.1. Not affected: `@ainra/sdk`, `@ainra/middleware` and `@ainra/mcp` (TypeScript), and the Python package
 `ainra`, which use their own JSON readers.
 
-**Registrars and witnesses.** `registrar-box` and `witnessd` read request bodies into a `Value`. Built in one
-command with the CLI, as the registrar kit (`kits/registrar/README.md`), the managed hand-over
-(`tools/managed-registrar.sh`), the home node and local staging all do, they have the same feature. Several of a
-registrar's doors take a body without a token in every mode: `POST /decision-head` and the transfer doors
-(`/transfer-in`, `/transfer-consent`, `/transfer-contest`, `/transfer-out`) are only rate limited, and staging adds
-the demo door. A registrar run from the kit behind a public address could have been crashed by anyone; no
-registrar outside the project runs one yet. Ours listen only on `127.0.0.1`, on the home node and in local
-staging; the home node runs binaries built on 23 November, before the fix, until it is rebuilt. The services image
+**Registrars and witnesses.** `registrar-box` and `witnessd` read request bodies into a `Value`; built in one
+command with the CLI, they have the same feature. The registrar kit (`kits/registrar/README.md`) and the managed
+hand-over (`tools/managed-registrar.sh`) build `registrar-box` that way. Several of a registrar's doors take a body
+without a token in every mode, and are only rate limited: `POST /decision-head`, the transfer doors
+(`/transfer-in`, `/transfer-consent`, `/transfer-contest`, `/transfer-out`) and the ownership doors
+(`/ownership-open`, `/ownership-contest`); staging adds the demo door. A registrar run from the kit behind a public
+address could have been crashed by anyone; no registrar outside the project runs one yet. `witnessd` has the
+feature only in our own builds for the home node and local staging; the witness kit builds it alone, without the
+feature, so a witness built from the kit is not affected. Ours listen only on `127.0.0.1`; the home node runs
+binaries built on 23 November, before the fix, until it is rebuilt. The services image
 (`deploy/Dockerfile.services`) builds `ainra-services` alone, without the feature, so its `registrar-box`, `logd`,
 `statusd` and `witnessd` are not affected.
 
@@ -125,7 +127,7 @@ requires `schema_violation`; on 1.0.150 the test process aborts. The site's brow
 crates. A yanked `ecdsa` 0.17.0 was moved to 0.17.1 at the same time.
 
 **What you should do.** If you run `@ainra/edge` or the CLI, upgrade when the next release is out, or build from
-main now. If you run a registrar or a witness built from the kit, rebuild it from main. A request-size limit is not
+main now. If you run a registrar built from the registrar kit, rebuild it from main. A request-size limit is not
 a fix: how much input crashes the program depends on the build and on the size of the stack it runs on. Run it where
 a crashed process is restarted.
 
