@@ -30,9 +30,9 @@ That is the shape RUSTSEC-2026-0650 describes.
 RUSTSEC-2026-0649 needs a `RawValue` read out of a `Map`. The live gate (`gate_json`) reads the presentation, with
 its two `RawValue` fields (the currency-mode fresh head and delegate certificate), straight from the request's
 string, which is not that path. The two conformance-vector runners do take that path: `gate_vector_result` and
-`currency_vector_result` read the presentation out of a parsed vector with `from_value`, and the second is exposed
-to the browser build as `run_currency_vector`. Those runners read our own published vectors, not a stranger's
-request, but a relying party who feeds them other input was exposed.
+`currency_vector_result` read the presentation out of a parsed vector with `from_value`, and both are exposed to
+the browser build, as `run_gate_vector` (with the `edge` feature) and `run_currency_vector`. Those runners read
+our own published vectors, not a stranger's request, but a relying party who feeds them other input was exposed.
 
 RUSTSEC-2026-0659 affects only the text of an error, which the verifier maps to `SchemaViolation` without reading
 it. We have not written a crash input against our own parser; the scope above is from reading the code, not from a
