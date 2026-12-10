@@ -229,6 +229,20 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: a passport that repeated a key could be read two ways"
       }
+    },
+    {
+      "id": "INC-2026-015",
+      "class": "MEDIUM",
+      "surface": "verify path in every release up to v0.10.1 (passport parsing; the edge build's conformance-vector runners)",
+      "title": "RUSTSEC-2026-0649, -0650, -0659: serde_json 1.0.150, a stack overflow on untrusted input among them",
+      "opened": "2026-12-09",
+      "disclosed": "2026-12-10",
+      "fixed": "2026-12-10",
+      "released": null,
+      "record": {
+        "file": "SECURITY-ADVISORIES.md",
+        "heading": "RUSTSEC-2026-0649, -0650, -0659"
+      }
     }
   ],
   "not_incidents": [
