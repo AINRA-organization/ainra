@@ -10,6 +10,16 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Changed — the home page's questions are its row of cards (site)
+
+- The nine questions people ask are no longer a separate list further down the home page. They take the place of the
+  row of six cards higher up the page, which is now headed "Questions people ask": one card a question, with its
+  icon, the question and the same answer word for word. The six cards they replace (who the agent is, who stands
+  behind it, what it may do, whether it is still trusted, whether it was logged, whether this request is its own)
+  are gone from the home page.
+- Each question is a heading, so the site's search finds it; a result for a card off to the side of the row brings
+  that card into view before it takes focus. The row keeps its arrows and sideways scroll on every width.
+
 ### Fixed — a search result on the site lands on its heading (site)
 
 - The site's search linked a heading that has no id of its own to the nearest id above it, often another part of

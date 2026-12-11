@@ -305,6 +305,9 @@ function landOn(t) {
   // a heading inside a closed disclosure is opened to; one in a disclosure's own summary takes focus on that summary
   for (let d = h.closest("details"); d; d = d.parentElement?.closest("details")) if (!d.querySelector(":scope > summary")?.contains(h)) d.open = true;
   const target = h.closest("summary") || h;
+  // a heading on a card in a sideways row: bring that card to the row's start first
+  const card = h.closest(".g-ask"), row = card?.closest(".g-asks__track");
+  if (row) row.scrollLeft += card.getBoundingClientRect().left - row.getBoundingClientRect().left - (parseFloat(getComputedStyle(row).scrollPaddingInlineStart) || 0);
   const bar = document.querySelector("nav")?.getBoundingClientRect().bottom ?? 0;
   scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + scrollY - Math.max(0, bar) - 24), behavior: "auto" });
   if (target === h && !h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
