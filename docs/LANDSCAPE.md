@@ -819,6 +819,64 @@ Agent Name Service, the OpenID working group, Trulioo's index and the Token Stat
   Edit)". It is an RFC to be, not yet an RFC.
   <https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/history/>
 
+## Re-checked 11 December 2026 (the weekly pass)
+
+A re-read at each party's own source on 11 December 2026, between 11:50 and 12:30 UTC, with items dated since the
+last pass. Not a sweep: the counts above stay the August floor, and items not named here were not re-read. Of the
+4 December entries, the agent passport draft, the Agent Name Service and the Token Status List were re-read.
+
+- **A delegation profile that fails closed when its status is too old.**
+  `draft-ezell-wimse-delegation-interop-profile-00` (11 December 2026, one author, Informational, an individual draft).
+  Verifiers caching revocation status "MUST enforce a configured max_status_age. If cached status metadata is older than
+  max_status_age and cannot be refreshed from the status endpoint, the verifier MUST treat the grant's revocation state
+  as indeterminate and fail closed with an availability error (503)." Status "MUST cover every revocable token in the
+  chain"; "Revocation of any ancestor invalidates all descendants." Its root signer is a trusted issuer "explicitly
+  configured by local policy to sign root delegation grants"; the draft names no shared root.
+  <https://datatracker.ietf.org/doc/draft-ezell-wimse-delegation-interop-profile/>
+- **A signed receipt for a revocation request.** `draft-garg-oauth-revocation-acknowledgement-00` (10 December 2026,
+  one author, Informational): "A party that asks an OAuth authorization server to revoke a token receives a bare
+  status code. It holds nothing it can later show to a third party to establish that it asked, or when." The
+  acknowledgement it asks for "attests only that a revocation request naming a given token was received at a given
+  time. It does not attest that the token was valid or that revocation has taken effect."
+  <https://datatracker.ietf.org/doc/draft-garg-oauth-revocation-acknowledgement/>
+- **An agent identity SDK that accepted expired delegations.** GitHub advisory GHSA-m735-6r63-9h7q (severity high;
+  added to GitHub's database 11 December 2026, to the NVD 9 December): "OpenA2A AIM: Delegation verification does
+  not enforce the signed expiry window (expired delegations verify as valid)", in `@opena2a/aim-sdk` from 1.0.0
+  below 1.0.3, fixed in 1.0.3. The same name is on an Internet-Draft, `draft-fane-opena2a-aip-04` (6 October 2026,
+  one author, intended Standards Track), "an open standard for creating, managing, and verifying" agent identities,
+  whose "Registry / Root Authority" is "A trust authority that issues ATX credentials, maintains a transparency log
+  [RFC9162]". Whether the SDK in the advisory implements the draft was not checked.
+  <https://github.com/advisories/GHSA-m735-6r63-9h7q>
+  <https://datatracker.ietf.org/doc/draft-fane-opena2a-aip/>
+- **Agent passports and delegation receipts, at its fourth version.** `draft-le-agent-passport-03` is dated
+  5 December 2026 (the 4 December pass read -01). Since -01, a fixed per-relying-party limit became a "budget line"
+  that "can now be shared by any number of RPs ... without a running total held anywhere" (Appendix C.2). Unchanged:
+  a party with no valid status list "MUST treat the token as revoked"; issuers "SHOULD append each passport they
+  issue, and each revocation" to a public log, and "This document does not require RPs to check log inclusion". The
+  word "witness" still does not occur in it.
+  <https://datatracker.ietf.org/doc/draft-le-agent-passport/>
+- **A third Internet-Draft that defines an "agent passport".** `draft-pidlisnyi-aps-05` (8 December 2026, one author,
+  Informational), the Agent Passport System, which has a row above as a repository: "An APS Agent Passport is a
+  self-signed cryptographic identity record." Only its front matter and its §3.1 were read.
+  <https://datatracker.ietf.org/doc/draft-pidlisnyi-aps/>
+- **DigiCert, AI Agent Passport** (the product page; the entry under "Revocation and attribution" is its launch of 15
+  September). The page, which carries no date: "Register agents in a private or public registry, capturing metadata for
+  identity, policy, and control."; "Publish select agents to DigiCert's public agent registry"; "Bind agent identity,
+  metadata, policies, capabilities, and authorized human ownership to the AI Agent Passport—a cryptographically
+  verifiable trust artifact."; "Set criteria for automatic passport revocation based on agent actions, connections, and
+  trust conditions". The page does not say how a party outside the customer checks that a passport was revoked.
+  <https://www.digicert.com/ai-trust-manager/agent-trust>
+- **Agent Name Service: its log's signatures, asked about by an outsider.** Issue #124 on the specification
+  repository, "ANS-4: algorithm agility for TL signatures (post-quantum)", opened 8 December by an outside account
+  and assigned to an operator account the same day, no comments when read: "Every TL signature (checkpoints,
+  receipts, event attestations, status tokens) and the DPoP proof is fixed to ES256, and I found no way in the spec
+  to introduce another algorithm." The production checkpoint read at about 11:53 UTC covered 471,898 entries
+  (468,297 on 4 December), with two ES256 signatures; they were not verified on this pass.
+  <https://github.com/agentnameservice/ans-spec/issues/124>
+  <https://transparency.ans.godaddy.com/v1/log/checkpoint>
+- **Citation, unchanged.** The OAuth Token Status List is still draft-21 (dated 3 December 2026) and not yet an RFC.
+  <https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/>
+
 ## Corrections applied before publishing
 
 An adversarial pass re-checked every claim against primary sources. Claims that did not survive were removed, not
@@ -835,8 +893,8 @@ surviving rows worth anything:
 ## Naming collisions worth knowing about
 
 There is no naming authority for any of this, and it shows. "Agent Passport" is claimed by several unrelated
-parties at once; "Know Your Agent" is in use by numerous unrelated parties. Two Internet-Drafts by
-unrelated authors define an "agent passport" as well, the earlier dated 6 April 2026 (see "Re-checked 4 December
-2026"). "Agent Name Service" is not a collision,
+parties at once; "Know Your Agent" is in use by numerous unrelated parties. Three Internet-Drafts by
+unrelated authors define an "agent passport" as well (see "Re-checked 4 December 2026" and "Re-checked 11 December
+2026"), and one certificate authority names a product "AI Agent Passport". "Agent Name Service" is not a collision,
 as this file once said: the 2025 OWASP paper and the 2026 Linux Foundation project are one lineage, the second
 building on the first (corrected 12 November 2026). Names in this file refer to the linked artifact and nothing else.

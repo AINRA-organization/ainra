@@ -10,6 +10,16 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Docs — the landscape, re-checked 11 December 2026
+
+- `docs/LANDSCAPE.md` has a section for the weekly pass of 11 December 2026, each item read at its own source that
+  day: a delegation profile that fails closed when its status is too old, a draft for a signed receipt of a
+  revocation request, an agent identity SDK whose advisory says it accepted expired delegations, the agent passport
+  draft at its fourth version, a third Internet-Draft that defines an "agent passport", one certificate authority's
+  agent passport product page, and an outside question about the Agent Name Service's signature algorithm. The
+  section on naming collisions counts three drafts and the product.
+- Not a sweep: the counts stay the August floor.
+
 ### Security — three `serde_json` advisories on the verify path (RUSTSEC-2026-0649, -0650, -0659)
 
 - **`serde_json` 1.0.150 → 1.0.157** (lockfile only). Unlike the earlier test-only bump, this crate is on the
