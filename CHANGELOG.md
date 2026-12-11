@@ -10,6 +10,29 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.10.2] — 2026-12-14
+
+The release commit; its board is `docs/releases/v0.10.2-board.md`. A security release (incident INC-2026-015,
+MEDIUM), published to npm and PyPI from the tag on the operator's instruction:
+- **a crafted passport can no longer crash the Rust engine**: `serde_json` 1.0.150 → 1.0.157 (RUSTSEC-2026-0650).
+  It reaches `@ainra/edge`, the CLI and a registrar built from the registrar kit. Upgrade `@ainra/edge` to 0.10.2
+  and rebuild the CLI or the registrar from this tag. The TypeScript and Python packages never parsed with this
+  library; they move to 0.10.2 only to keep the five versions together. The post-mortem is in `SECURITY.md`.
+- Everything else here changes no verify rule, and the TypeScript and Python verifiers are the same code as in
+  0.10.1: a registrar the network does not run (D-120), logs any public witness can cosign (D-121, a CLI command),
+  the test network keeps real time (D-122, D-123, D-125), a registrar handed over to its organisation (D-124), the
+  repository's home in the organisation (D-126), the counterfeit drill, and AINRA World and the questions on the site.
+
+Versions 0.10.1 → 0.10.2 in the five packages.
+
+### Changed — the MCP registry name is AINRA's own
+
+- `@ainra/mcp` now names itself `org.ainra/ainra` (`mcpName`), in place of a name under a personal account. The
+  registry proves this one with a DNS record on `ainra.org`. The package was never listed under the earlier name.
+- `packages/mcp/server.json` is written to the registry's current schema. Before, it named version 0.3.0 and its
+  description was longer than the registry accepts; a new test holds its name, version and lengths to the package.
+- `docs/MCP-REGISTRY.md` gives the DNS record and the publishing commands, from the registry's own documentation.
+
 ### Security — three `serde_json` advisories on the verify path (RUSTSEC-2026-0649, -0650, -0659)
 
 - **`serde_json` 1.0.150 → 1.0.157** (lockfile only). Unlike the earlier test-only bump, this crate is on the
@@ -193,8 +216,7 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - The repositories move from a personal account to the `AINRA-organization` organisation. The old URLs redirect.
 - Every current link points there: the site, `security.txt`, `SECURITY.md` (including the private advisory form),
   the issue templates, the deploy units, the docs, and the `repository` field of every package (at the next release).
-- **Unchanged until the next release:** the MCP registry name `io.github.JacobJandon/ainra`. The trusted-publisher
-  settings at npm and PyPI change when the maintainer re-points them, before the next release.
+- The trusted-publisher settings at npm and PyPI change when the maintainer re-points them, before the next release.
 - `tools/org-rename.sh` moves the repository links for any later move and regenerates the site and the month's
   operator report; the link check keeps accepting every earlier owner. The organisation named in `MAINTAINERS.md`
   is edited by hand.
@@ -1810,7 +1832,8 @@ A recorded 5-of-9 ceremony · ≥3 independent external verifiers · a 14-day/3-
 witnesses on separate infra. The machinery for all four is built and smoke-proven; `make genesis-status` shows the
 honest count (**7/11** today). See `GENESIS-CHECKLIST.md` and `outreach/`.
 
-[Unreleased]: https://github.com/AINRA-organization/ainra/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/AINRA-organization/ainra/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/AINRA-organization/ainra/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/JacobJandon/ainra/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/JacobJandon/ainra/compare/v0.9.0...v0.10.0
 [0.9.1]: https://github.com/JacobJandon/ainra/compare/v0.9.0...v0.9.1

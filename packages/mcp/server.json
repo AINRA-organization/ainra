@@ -1,14 +1,20 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
-  "name": "io.github.JacobJandon/ainra",
-  "description": "Verify an AI agent's identity offline: run the real AINRA verifier over a presentation bundle and get a verdict plus a named reason. Read-only tools need no credentials; write tools require explicit confirmation and a registrar you control.",
-  "repository": { "url": "https://github.com/AINRA-organization/ainra", "source": "github" },
-  "version": "0.3.0",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "org.ainra/ainra",
+  "title": "AINRA",
+  "description": "Check an AI agent's passport offline: a verdict and its reason. Reading needs no credentials.",
+  "websiteUrl": "https://ainra.org/",
+  "repository": {
+    "url": "https://github.com/AINRA-organization/ainra",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "0.10.2",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ainra/mcp",
-      "version": "0.3.0",
+      "version": "0.10.2",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         {

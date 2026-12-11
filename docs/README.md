@@ -102,5 +102,6 @@ Every document in this folder, grouped by what you would open it for. Where two 
 | [PUBLISHING.md](PUBLISHING.md) | Publishing to npm and PyPI with provenance |
 | [conformance/PROGRAMME.md](conformance/PROGRAMME.md) | The conformance programme |
 | [BEST-PRACTICES.md](BEST-PRACTICES.md) | OpenSSF Best Practices answers |
-| [MCP-REGISTRY.md](MCP-REGISTRY.md) · [WASM-DEMO.md](WASM-DEMO.md) | Parked and shipped surfaces |
+| [MCP-REGISTRY.md](MCP-REGISTRY.md) | Listing `@ainra/mcp` in the MCP registry: the name, the DNS record, the commands |
+| [WASM-DEMO.md](WASM-DEMO.md) | The demo that runs a verifier in a browser, with nothing to install |
 | [runbooks/](runbooks/) | Operating runbooks |
