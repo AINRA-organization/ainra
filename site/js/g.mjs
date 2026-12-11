@@ -294,6 +294,35 @@ for (const box of document.querySelectorAll("[data-yt]")) box.querySelector("[da
   const t = box.querySelector("template"); if (!t) return; box.replaceChildren(t.content.cloneNode(true)); box.querySelector("iframe")?.focus();
 });
 
+// ── landing on a search result's heading. The index links each heading to the nearest id that encloses it, which can
+// be a whole section; the result also carries the heading's text, and the page it opens scrolls to that heading.
+const samePath = (a, b) => { const n = (p) => p.replace(/\.html$/, "").replace(/\/index$/, "/") || "/"; return n(a) === n(b); };
+function landOn(t) {
+  if (!t) return;
+  const flat = (s) => s.replace(/\s+/g, "");
+  const want = flat(t), h = [...document.querySelectorAll("h1,h2,h3")].find((x) => flat(x.textContent) === want);
+  if (!h) return;
+  // a heading inside a closed disclosure is opened to; one in a disclosure's own summary takes focus on that summary
+  for (let d = h.closest("details"); d; d = d.parentElement?.closest("details")) if (!d.querySelector(":scope > summary")?.contains(h)) d.open = true;
+  const target = h.closest("summary") || h;
+  const bar = document.querySelector("nav")?.getBoundingClientRect().bottom ?? 0;
+  scrollTo({ top: Math.max(0, h.getBoundingClientRect().top + scrollY - Math.max(0, bar) - 24), behavior: "auto" });
+  if (target === h && !h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
+  // focus can miss while the page settles under a closing panel: try again each frame, a while
+  let tries = 0; const focus = () => { target.focus({ preventScroll: true }); if (document.activeElement !== target && tries++ < 60) requestAnimationFrame(focus); };
+  focus();
+}
+try {
+  // the next page in this tab that runs this script removes a landing, and uses it only if it is that page and
+  // within ten seconds of the click; so a result opened in a new tab, or a visit long after, never jumps
+  const land = JSON.parse(sessionStorage.getItem("g-land") || "null");
+  sessionStorage.removeItem("g-land");
+  if (land && Date.now() - land.at < 10000 && samePath(land.path, location.pathname)) {
+    const go = () => setTimeout(() => landOn(land.t), 60);
+    document.readyState === "complete" ? go() : addEventListener("load", go, { once: true });
+  }
+} catch { /* storage off: the anchor alone */ }
+
 // ── search, the way the reference does it: the header's search button opens a full-screen panel; the field waits
 // mid-screen with popular searches under it; typing lifts it under the header and lists matching parts of the site,
 // read from one static index (search-index.json) — nothing typed ever leaves the browser. Esc or the button closes it.
@@ -315,7 +344,7 @@ if (sBtn) {
       const pl = e.p.toLowerCase(), xl = e.x.toLowerCase();
       return { e, s: toks.reduce((n, k) => n + (tl.includes(k) || pl.includes(k) ? 3 : xl.includes(k) ? 1 : 0.4), 0) + (tl.startsWith(q) ? 5 : 0) }; })
       .filter(Boolean).sort((a, b) => b.s - a.s).slice(0, 12);
-    list.innerHTML = hits.length ? hits.map(({ e }) => `<li><a href="/${esc(e.u)}"><span class="g-search__p">${esc(e.p)}</span><span class="g-search__t">${mark(e.t, toks)}</span><span class="g-search__x">${mark(e.x, toks)}</span></a></li>`).join("")
+    list.innerHTML = hits.length ? hits.map(({ e }) => `<li><a href="/${esc(e.u)}" data-t="${esc(e.t)}"><span class="g-search__p">${esc(e.p)}</span><span class="g-search__t">${mark(e.t, toks)}</span><span class="g-search__x">${mark(e.x, toks)}</span></a></li>`).join("")
       : `<li class="g-search__none">No results found</li>`;
   };
   const build = () => {
@@ -329,7 +358,21 @@ if (sBtn) {
     input.addEventListener("input", () => { clearTimeout(t); t = setTimeout(render, 70); });
     clear.addEventListener("click", () => { input.value = ""; render(); input.focus(); });
     ov.querySelector(".g-search__pop").addEventListener("click", (e) => { const b = e.target.closest("[data-q]"); if (!b) return; input.value = b.dataset.q; render(); input.focus(); });
-    ov.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); const a = list.querySelector("a"); if (a) location.href = a.href; });
+    // opening a result by a plain click or Enter: remember which heading was asked for, for the next page that runs
+    // this script (it never leaves the browser); a result on this same page is scrolled to at once. A new tab or a
+    // modified click follows the link alone.
+    const go = (a, e) => {
+      if (e && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return false;
+      const u = new URL(a.href, location.href);
+      if (samePath(u.pathname, location.pathname)) {
+        e?.preventDefault(); close(); history.replaceState(history.state, "", location.pathname + location.search + u.hash);
+        setTimeout(() => landOn(a.dataset.t), 320); return true;
+      }
+      try { sessionStorage.setItem("g-land", JSON.stringify({ path: u.pathname, t: a.dataset.t, at: Date.now() })); } catch { /* the anchor alone */ }
+      return false;
+    };
+    list.addEventListener("click", (e) => { const a = e.target.closest("a[data-t]"); if (a) go(a, e); });
+    ov.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); const a = list.querySelector("a"); if (a && !go(a)) location.href = a.href; });
     ov.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { e.preventDefault(); close(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

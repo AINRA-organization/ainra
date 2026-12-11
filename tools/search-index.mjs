@@ -17,6 +17,22 @@ const ent = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ", mdas
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/&(#?\w+);/g, (m, e) => ent[e] ?? (e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1)) : m)).replace(/\s+/g, " ").trim();
 
 const out = [];
+// The id of the innermost element still open at the end of `html`, or undefined. Void elements and self-closed
+// tags never open; a closing tag closes back to the nearest open element of its name (so the void tags of the
+// document's head need no listing: </head> closes them).
+const VOID = new Set(["area", "br", "col", "embed", "hr", "img", "input", "source", "track", "wbr"]);
+function enclosingId(html) {
+  const stack = [];
+  for (const t of html.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g)) {
+    const name = t[2].toLowerCase();
+    if (t[1]) { const i = stack.map((e) => e.name).lastIndexOf(name); if (i >= 0) stack.length = i; continue; }
+    if (VOID.has(name) || /\/\s*$/.test(t[3])) continue;
+    stack.push({ name, id: (t[3].match(/\bid="([^"]+)"/) || [])[1] });
+  }
+  for (let i = stack.length - 1; i >= 0; i--) if (stack[i].id) return stack[i].id;
+  return undefined;
+}
+
 for (const [file, label] of PAGES) {
   let h = readFileSync(join(SITE, file), "utf8");
   // tools/nobreak.mjs wraps short hyphenated words so they stay whole across a line break. The wrap is unwrapped
@@ -30,14 +46,15 @@ for (const [file, label] of PAGES) {
        .replace(/<h2[^>]*>\s*PART IV\b[\s\S]*?(?=<h2[^>]*>\s*PART V\b)/, " ");
   const title = text((h.match(/<title>([\s\S]*?)<\/title>/) || [, label])[1]);
   out.push({ p: label, t: title.replace(/\s*[—·|]\s*AINRA$/, ""), u: file, x: text((h.match(/<meta name="description" content="([^"]*)"/) || [, ""])[1]).slice(0, 220), k: words(`${label} ${title}`) });
-  // every heading, linked to the nearest id at or before it
+  // every heading, linked to its own id, else to the nearest element with an id that ENCLOSES it, else to the page.
+  // Never to an earlier sibling's id: that sent "November 2026" to the December entry on the news page, and two
+  // headings on the verify page to a hidden button and a note far above them (found by the separate checker).
   const re = /<(h[1-3])\b([^>]*)>([\s\S]*?)<\/\1>/g; let m;
   while ((m = re.exec(h))) {
     if (/\bgi-title\b/.test(m[2])) continue;   // the page's one-word title, set letter by letter: the page entry above already names it
     const head = text(m[3]); if (head.length < 3) continue;
-    const before = h.slice(0, m.index + m[0].length);
     const own = (m[2].match(/\bid="([^"]+)"/) || [])[1];
-    const near = own || [...before.matchAll(/\bid="([^"]+)"/g)].pop()?.[1];
+    const near = own || enclosingId(h.slice(0, m.index));
     const rest = h.slice(m.index + m[0].length), next = rest.search(/<h[1-3]\b/);
     const after = text(rest.slice(0, 1600)).slice(0, 220);
     out.push({ p: label, t: head, u: near ? `${file}#${near}` : file, x: after, k: words(text(rest.slice(0, next < 0 ? 6000 : Math.min(next, 6000)))) });

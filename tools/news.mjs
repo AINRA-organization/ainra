@@ -68,7 +68,7 @@ export function render(news) {
   const E = news.entries, out = [];
   let m = "";
   for (const e of E) {
-    if (month(e.date) !== m) { if (m) out.push("  </section>"); m = month(e.date); out.push(`  <section class="nw-month" aria-label="${esc(m)}">\n    <h2 class="nw-month__h">${esc(m)}</h2>`); }
+    if (month(e.date) !== m) { if (m) out.push("  </section>"); m = month(e.date); out.push(`  <section class="nw-month" id="m-${esc(e.date.slice(0, 7))}" aria-label="${esc(m)}">\n    <h2 class="nw-month__h">${esc(m)}</h2>`); }
     out.push(item(e, news.kinds, e.major));
   }
   if (m) out.push("  </section>");

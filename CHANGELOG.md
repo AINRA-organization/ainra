@@ -10,6 +10,23 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Fixed — a search result on the site lands on its heading (site)
+
+- The site's search linked a heading that has no id of its own to the nearest id above it, often another part of
+  the page: on the news page "November 2026" opened the December entry, on the verify page "The verdict" left its
+  heading out of sight and "Or paste your own bundle" pointed at a hidden button. A result now links to the
+  heading's own id, else to the part of the page that holds it.
+- Opening a result by a plain click or Enter also scrolls to its heading and moves keyboard focus to it, opening a
+  closed disclosure that holds it; a result on the same page is scrolled to at once. Which heading was asked for is
+  kept in the tab's session storage and used only within ten seconds of the click: the next page that runs the site's
+  script removes it, using it only if it is that page; the World view does not run that script, so the entry waits
+  there until the next page that does. It never leaves the browser. A result opened in a new tab, and any page without
+  scripts, follows the link alone.
+- Measured at 1440x900 and 390x844: 145 of the 150 results that point into a page land with their heading on
+  screen and focused; the other five are two steps of the get page's flow that are not shown yet, two headings of
+  AINRA World's side panel, and one entry that is not a heading.
+- Each month on the news page has its own anchor (`m-YYYY-MM`).
+
 ### Docs — the landscape, re-checked 11 December 2026
 
 - `docs/LANDSCAPE.md` has a section for the weekly pass of 11 December 2026, each item read at its own source that
