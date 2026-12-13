@@ -13,15 +13,17 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 ### Added — switch an agent off, on your own machine (examples)
 
 - `make switch-off` runs [`examples/switch-off.mjs`](examples/switch-off.mjs). A registrar starts on loopback under
-  a test root made for the run and issues a passport. `@ainra/edge` accepts it, holding only the signed directory
-  and the two root keys. The registrar revokes it, the gate refuses the next copy as `revoked`, and the time from
-  the revoke to the refusal is measured and printed.
+  a test root made from 32 random bytes for this run only, and issues a passport. `@ainra/edge` accepts it, holding
+  only the signed directory and the two root keys. The registrar revokes it, the gate refuses the next copy as
+  `revoked`, and the time from the revoke to the refusal is measured and printed.
 - It then shows what a copy kept from before the revoke still does, and checks each line instead of stating it: the
   same gate accepts it now, refuses it as `stale_status` once the five-minute freshness window has passed, and a
-  gate with currency on refuses it at once. A control shows that a currency gate which never saw the revocation
-  still accepts that copy, so the refusal comes from the newer head it remembered.
-- Nothing leaves the machine and the registrar is deleted at the end. The run exits 1, saying why, unless the
-  passport was accepted before the revoke and refused as `revoked` after it. Nothing in the protocol changed.
+  gate with currency on refuses it at once. A printed control shows that a currency gate which never saw the
+  revocation still accepts that copy, so the refusal comes from the newer head it remembered. If a run is slow
+  enough for the copy's 30-second head to age out, the currency line says so instead of being judged.
+- Nothing leaves the machine, and the registrar and its files are deleted at the end, Ctrl-C included. The run exits
+  1, saying why, unless the passport was accepted before the revoke and refused as `revoked` after it. Nothing in the
+  protocol changed.
 
 ### Added — a gate test for status from the wrong registrar (vectors)
 

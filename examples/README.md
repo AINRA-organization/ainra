@@ -34,6 +34,7 @@ revoked passport       → HTTP 403 · {"error":"denied","reason":"revoked"}
    this gate, now:                  still ACCEPTED
    this gate, 5 minutes later:      REFUSED · stale_status
    a gate with currency on, now:    REFUSED · stale_status
+   control: one that never saw it:  ACCEPTED (so the refusal above is the newer head)
 ```
 
 Bundles are presented in the request **body** (`ainra_passport`), not the header — AINRA bundles are tens of KB

@@ -20,6 +20,7 @@
 // after it; anything else exits 1 and says why.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ let boxErr = "";
 box.stderr.on("data", (d) => { boxErr += d; });
 const cleanup = () => { try { box.kill(); } catch { /* already gone */ } rmSync(WORK, { recursive: true, force: true }); };
 process.on("exit", cleanup);
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { cleanup(); process.exit(130); }); // Ctrl-C leaves nothing
 
 const get = async (path) => { const r = await fetch(URL_ + path); if (!r.ok) fail(`GET ${path} → ${r.status}`); return r.json(); };
 const post = async (path, body) => {
@@ -79,7 +81,12 @@ try {
   const acc = await get("/accreditation");
   const accFile = join(WORK, "accreditation.json");
   writeFileSync(accFile, JSON.stringify(acc));
-  execFileSync(BIN("accredit"), [WORK, accFile], { stdio: "ignore" }); // writes directory.json + roots.json
+  // The root: 32 fresh random bytes for this run only (without a seed file, accredit uses a PUBLIC fixed seed that
+  // anyone can recompute). It is still a TEST root: one process holds all of it, where a real ceremony splits it.
+  const seedFile = join(WORK, "root.seed");
+  writeFileSync(seedFile, randomBytes(32), { mode: 0o600 });
+  execFileSync(BIN("accredit"), [WORK, accFile], { // writes directory.json + roots.json
+    env: { ...process.env, AINRA_ROOT_SEED_FILE: seedFile }, stdio: ["ignore", "ignore", "pipe"] });
   const directory = readFileSync(join(WORK, "directory.json"), "utf8");
   const roots = readFileSync(join(WORK, "roots.json"), "utf8");
   console.log(`1. a registrar is running on ${URL_}, accredited under a test root made just now`);
@@ -134,22 +141,31 @@ try {
   // 6. honesty: the copy the agent fetched BEFORE the revoke. Each line below is checked, not asserted.
   console.log("6. the copy the agent kept from before the revoke:");
   const stale = await check(gate, before);
-  console.log(`   this gate, now:                  ${stale.ok ? "still ACCEPTED" : red(`REFUSED · ${stale.reason}`)}`);
+  if (!stale.ok) fail(`inside its 5-minute window the stale copy was refused (${stale.reason}); expected it accepted`);
+  console.log("   this gate, now:                  still ACCEPTED");
   // The same gate a moment past its freshness window (F2 = 300 s after the copy's status list was signed).
   const later = before.status_issued_at + 301;
   const lateGate = await createAinraEdgeGate({ directory, roots, audience: AUDIENCE, now: () => later });
   const late = await check(lateGate, before);
   if (late.ok || late.reason !== "stale_status") fail(`past the 5-minute window the stale copy gave ${late.ok ? "ACCEPTED" : late.reason}, not stale_status`);
   console.log(`   this gate, 5 minutes later:      ${red(`REFUSED · ${late.reason}`)}`);
-  const cur = await check(strict, before);
-  if (cur.ok) fail("the currency gate, having seen the revocation, still accepted the copy from before it");
-  console.log(`   a gate with currency on, now:    ${red(`REFUSED · ${cur.reason}`)}`);
-  // Control: a currency gate that never saw the newer head still accepts the copy while its head is under 30 s old,
-  // so the refusal above comes from the head it remembered, not from the copy being malformed.
-  const blind = await createAinraEdgeGate({ directory, roots, audience: AUDIENCE, currency: true });
-  const control = await check(blind, before);
-  if (!control.ok && Math.floor(Date.now() / 1000) - before.fresh_head.ts < 25)
-    fail(`control: a currency gate that never saw the revocation refused the old copy (${control.reason})`);
+  // Currency mode, judged only while the copy's 30-second head is young enough that age cannot be the reason.
+  const headAge = Math.floor(Date.now() / 1000) - before.fresh_head.ts;
+  if (headAge < 25) {
+    const cur = await check(strict, before);
+    if (cur.ok || cur.reason !== "stale_status")
+      fail(`the currency gate, having seen the revocation, gave ${cur.ok ? "ACCEPTED" : cur.reason} for the old copy`);
+    console.log(`   a gate with currency on, now:    ${red(`REFUSED · ${cur.reason}`)}`);
+    // Control: a currency gate that never saw the newer head, at the same moment, still accepts the old copy. So the
+    // refusal above comes from the head that gate remembered, not from the copy's age or shape.
+    const blind = await createAinraEdgeGate({ directory, roots, audience: AUDIENCE, currency: true });
+    const control = await check(blind, before);
+    if (!control.ok) fail(`control: a currency gate that never saw the revocation refused the old copy (${control.reason})`);
+    console.log(`   ${dim("control: one that never saw it:")}  ${dim("ACCEPTED (so the refusal above is the newer head)")}`);
+  } else {
+    console.log(`   a gate with currency on:         ${dim(`not shown: this run took ${headAge} s and the copy's 30-second`)}`);
+    console.log(`                                    ${dim("head has aged out, so age alone would refuse it. Run again.")}`);
+  }
   console.log(dim("   A copy carries its own signed status list, trusted for the gate's freshness window (F2: 5 minutes)."));
   console.log(dim("   Currency mode also requires the registrar's 30-second head and remembers the newest it has seen."));
   console.log();
