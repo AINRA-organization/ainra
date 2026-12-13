@@ -10,6 +10,18 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Added — a gate test for status from the wrong registrar (vectors)
+
+- `vectors/v1-gate` 43 → 45; every earlier vector is byte-identical. `g44` gives a gate a directory with two
+  accredited registrars. A presenter takes the first registrar's revoked passport and staples to it the second
+  registrar's all-clear list: genuinely signed by the second registrar's own status key, under its own published
+  URI. The answer is `stale_status`, because a status answer counts only when it comes from the registrar the
+  passport names. `g45` is the control: the same two-registrar directory with the passport's own signed list says
+  `revoked`.
+- No verifier changed. The Rust gate, `@ainra/sdk`, `@ainra/edge` and the Python SDK already refused this; until
+  now only its two halves were pinned (`g10`, another URI; `g12`, a key the directory does not publish). All
+  implementations agree on all 45.
+
 ### Changed — the home page's questions are its row of cards (site)
 
 - The nine questions people ask are no longer a separate list further down the home page. They take the place of the

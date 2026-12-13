@@ -4957,6 +4957,63 @@ fn gate_vectors() -> Vec<Value> {
             out.push(v);
         }
     }
+
+    // ── another registrar's genuine all-clear list (13 Dec 2026) ─────────────────────────────────────────────────
+    //
+    // g10 moves only the URI and g12 signs with a key the directory does not publish. Neither is the whole case: a
+    // SECOND accredited registrar, whose status key and URI the directory really does publish, honestly signs an
+    // all-clear list, and a presenter staples it to the FIRST registrar's revoked passport. A verifier that took
+    // status from any accredited registrar would read "not revoked". The status authority must be the one the
+    // passport's own `iss` names (its key, its URI), so the answer is `stale_status`. A fresh seed of its own, so
+    // every earlier vector stays byte-identical.
+    {
+        let mut rng2 = ChaCha20Rng::seed_from_u64(0x4741_5445_0000_0044); // "GATE" · g44 — a public TEST seed
+        let other_issuer = crypto::HybridKeypair::generate(&mut rng2);
+        let other_status = crypto::HybridKeypair::generate(&mut rng2);
+        let other_id = "registrar-02".to_string();
+        assert_ne!(other_id, clear.registrar, "the second registrar must be a different one");
+        let other_uri = format!("status://{other_id}/1");
+        let other = ainra_core::directory::DirectoryEntry {
+            registrar: other_id,
+            issuer_ed25519: b64::encode(&other_issuer.public().ed25519),
+            issuer_mldsa65: b64::encode(&other_issuer.public().mldsa65),
+            log_root_slh: b64::encode(&clear.root_pub),
+            status_ed25519: b64::encode(&other_status.public().ed25519),
+            status_mldsa65: b64::encode(&other_status.public().mldsa65),
+            status_uri: other_uri.clone(),
+            distrust_from_leaf: None,
+            distrust_root: None,
+            chains_bound_from_leaf: None,
+        };
+        let two = dir(vec![entry(Some(&status_key)), other], vec![]);
+        // g45 is the control: with both registrars in the directory, the honest revoked bundle is still `revoked`, so
+        // the second entry changes nothing by itself and g44 refuses for the splice alone.
+        let mut p = bad.clone();
+        p.status_list = good.status_list.clone(); // the all-clear bits
+        p.status_issued_at = now;
+        gate_sign_status(&mut p, &other_uri, &other_status); // genuinely signed, by the OTHER registrar
+        let spliced: Vec<(&str, &str, Value, &str)> = vec![
+            ("g44-status-from-another-accredited-registrar",
+             "the revoked passport with a second accredited registrar's genuine all-clear list, under that registrar's own URI and status key: status comes only from the passport's own registrar",
+             val(&p), "stale_status"),
+            ("g45-two-registrars-honest-revoked",
+             "control for g44: the same two-registrar directory and the passport's own signed publication: revoked",
+             val(&bad), "revoked"),
+        ];
+        for (name, what, bundle, want) in spliced {
+            let mut v = json!({
+                "name": name, "description": what, "directory": two, "roots": roots, "bundle": bundle,
+                "now": now, "audience": "", "freshness": "F2",
+            });
+            let got = ainra_adapter::gate_vector_result(&v);
+            if got["reason"] != json!(want) {
+                eprintln!("GATE VECTOR {name} exists to test `{want}` but the core says {got}");
+                std::process::exit(1);
+            }
+            v["expect"] = got;
+            out.push(v);
+        }
+    }
     out
 }
 
