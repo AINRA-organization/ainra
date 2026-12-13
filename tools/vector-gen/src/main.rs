@@ -4971,7 +4971,10 @@ fn gate_vectors() -> Vec<Value> {
         let other_issuer = crypto::HybridKeypair::generate(&mut rng2);
         let other_status = crypto::HybridKeypair::generate(&mut rng2);
         let other_id = "registrar-02".to_string();
-        assert_ne!(other_id, clear.registrar, "the second registrar must be a different one");
+        assert_ne!(
+            other_id, clear.registrar,
+            "the second registrar must be a different one"
+        );
         let other_uri = format!("status://{other_id}/1");
         let other = ainra_core::directory::DirectoryEntry {
             registrar: other_id,
