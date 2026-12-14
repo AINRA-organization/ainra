@@ -197,10 +197,22 @@ if (h1 && html.classList.contains("rv")) {
   walk(h1);
 }
 const heroEl = document.querySelector(".g-hero");
+// Where the browser can carry one page into the next (living.css, "Between pages"), that is the switch: the band
+// neither covers a click nor meets the page that arrives. The band still opens the first page of a visit, and it
+// still makes the switch in a browser without that ability. The page's head marks an arrival made that way
+// (html.vt-in) before the first picture; this module may start before or after that moment, so it asks both ways.
+const carries = "CSSViewTransitionRule" in window;
+let carried = html.classList.contains("vt-in");
+const onCarried = [];
+if (carries && !carried) addEventListener("pagereveal", (e) => { if (!e.viewTransition) return; carried = true; html.classList.add("vt-in"); for (const f of onCarried.splice(0)) f(); }, { once: true });
+// run `fn` once the band has gone: after `ms` when the band plays, after `quick` when the page was carried in
+const afterBand = (fn, ms, quick = 0) => { if (carried) return void setTimeout(fn, quick); const t = setTimeout(fn, ms); onCarried.push(() => { clearTimeout(t); setTimeout(fn, quick); }); };
 if (intro && html.classList.contains("rv")) {
   heroEl?.classList.remove("is-in");
   html.classList.add("g-intro-hold");
-  const done = () => { intro.classList.add("is-done"); html.classList.remove("g-intro-hold"); setTimeout(() => heroEl?.classList.add("is-in"), 250); };
+  let over = false;
+  const done = () => { if (over) return; over = true; intro.classList.add("is-done"); html.classList.remove("g-intro-hold"); setTimeout(() => heroEl?.classList.add("is-in"), carried ? 0 : 250); };
+  if (carried) done(); else onCarried.push(done);
   // the full intro plays once, on the first page of a visit; after that the switch between pages is brief (a review
   // measured about two seconds from a click to a readable page with no network time at all)
   let seen = false; try { seen = sessionStorage.getItem("ainra-intro") === "1"; sessionStorage.setItem("ainra-intro", "1"); } catch { /* storage may be blocked: play it in full */ }
@@ -212,6 +224,7 @@ if (intro && html.classList.contains("rv")) {
     if (a.target && a.target !== "_self") return; if (a.hasAttribute("download")) return;
     const url = new URL(a.href, location.href); if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) return;
     if (html.dataset.motion === "off" || !html.classList.contains("rv")) return;
+    if (carries) return;   // the browser makes the switch itself
     e.preventDefault(); intro.classList.remove("is-done"); intro.classList.add("is-leaving");
     requestAnimationFrame(() => requestAnimationFrame(() => intro.classList.add("is-cover")));
     setTimeout(() => { location.href = url.href; }, 280);
@@ -255,7 +268,7 @@ if (side && sideTab) {
     return r.top + scrollY + (r.height - 1080 * k) * py + +v.dataset.stageBottom * 1080 * k > side.getBoundingClientRect().top - 4;
   };
   const introMs = document.getElementById("gIntro") && html.classList.contains("rv") ? 1150 : 300;
-  setTimeout(() => { ready = true; if (overStage()) closedByReader = true; if (heroOn) set(!closedByReader); }, introMs);
+  afterBand(() => { ready = true; if (overStage()) closedByReader = true; if (heroOn) set(!closedByReader); }, introMs, 300);
   // a panel fixed to the window (the home page's) may sit only over the hero: once the hero's lower edge has risen
   // past the panel's, the page's own text and buttons would be under it (a review found "Read the standard" fully
   // covered through the first scroll), so it steps away at once and returns at the top
@@ -271,7 +284,7 @@ if (side && sideTab) {
 
 // inner pages: the title settles once the intro has wiped away (or at once without it)
 const gi = document.querySelector(".gi-hero");
-if (gi) setTimeout(() => gi.classList.add("is-in"), document.getElementById("gIntro") && html.classList.contains("rv") ? 950 : 0);
+if (gi) afterBand(() => gi.classList.add("is-in"), document.getElementById("gIntro") && html.classList.contains("rv") ? 950 : 0);
 
 // the header's call to action stays quiet (an outline) while the hero film is under it, and turns solid once the hero
 // has scrolled out from under the header. The film no longer opens on a dark title shot — the headline is the page's

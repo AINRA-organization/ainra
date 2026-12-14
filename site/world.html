@@ -16,6 +16,10 @@
 <link rel="preload" href="fonts/noto-sans-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/world.css">
+<script>/* movement between pages only when motion is on (the same decision as js/world.mjs), set before the first picture */
+try{var m=localStorage.getItem("ainra-motion");if(m!=="off"&&(m==="on"||!matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rv")}catch(e){if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("rv")}
+/* carried in from the page before: js/world.mjs starts its drawing when that short change has ended */
+addEventListener("pagereveal",function(e){if(e.viewTransition)window.ainraCarried=e.viewTransition.finished})</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

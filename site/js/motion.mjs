@@ -117,7 +117,7 @@ if (dbg) { dbg.className = "motion-debug"; document.addEventListener("DOMContent
 // the browser's :active can arrive late or not at all; this marks the control the moment the finger lands, and the
 // mark goes the moment it lifts or the gesture becomes a scroll. The look of the press lives in living.css.
 document.addEventListener("pointerdown", (e) => {
-  const el = e.target.closest?.("a, button, [role=tab], summary");
+  const el = e.target.closest?.("a, button, [role=tab], summary, .g-ask");   // and the home page's question cards
   if (el && !el.disabled && el.getAttribute("aria-disabled") !== "true") el.classList.add("is-down");
 }, { passive: true });
 const lift = () => { for (const el of document.querySelectorAll(".is-down")) el.classList.remove("is-down"); };

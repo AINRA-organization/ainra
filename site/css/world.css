@@ -286,6 +286,23 @@ body.detail .caption,body.touring .feed{display:none}
   .detail .time,.detail .tools,.detail #regSeg{display:none}
 }
 @keyframes capInS{from{opacity:0;transform:translateX(-10px)}}
+/* Between pages (see css/living.css): the page fades in and rises 8 px, a quarter of a second. Coming from the home
+   page by its round window, that window is carried to the middle of the loading screen and becomes its mark. The
+   home page's header has no place here and leaves with its page. Only with motion on (html.rv, set in this page's
+   head); otherwise the change is instant. */
+@view-transition{navigation:auto}
+.boot__mark{view-transition-name:world-mark}
+.boot.done .boot__mark{view-transition-name:none}
+html:not(.rv)::view-transition-group(*),html:not(.rv)::view-transition-old(*),html:not(.rv)::view-transition-new(*){animation:none!important}
+html.rv::view-transition-group(*){animation-duration:.26s;animation-timing-function:var(--ease)}
+html.rv::view-transition-old(root){animation:page-out .09s linear both;mix-blend-mode:normal}
+html.rv::view-transition-new(root){animation:page-in .2s var(--ease) .07s both;mix-blend-mode:normal}
+html.rv::view-transition-group(world-mark){animation-duration:.36s}
+::view-transition-old(world-mark),::view-transition-new(world-mark){height:100%;object-fit:contain}
+html.rv::view-transition-old(site-bar),html.rv::view-transition-old(site-tabs){animation-duration:.09s}
+html.rv::view-transition-new(world-mark):only-child{animation:page-in .2s var(--ease) .07s both}
+@keyframes page-out{to{opacity:0}}
+@keyframes page-in{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 html[data-motion="off"] *,html[data-motion="off"] *::before{animation:none!important;transition:none!important}
 .nojs{position:fixed;inset:auto 20px 20px;z-index:60;background:var(--paper);border:1px solid var(--ink);border-radius:14px;padding:12px 14px}

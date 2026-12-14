@@ -133,3 +133,13 @@ if (dot && cv) {
   }
   if (side) { new MutationObserver(beside).observe(side, { attributes: true, attributeFilter: ["class"] }); addEventListener("resize", beside); beside(); }
 }
+
+// The way in is carried into World (css/world.css, "Between pages"): the round window travels to the middle of World's
+// loading screen and becomes its mark. The name that ties the two is given at the moment the page is left, and only
+// when this window was the link that was pressed, then taken off again if the reader comes back. Any other link to
+// World, a browser that cannot do this, or motion off: the page simply changes.
+{ let door = null;
+  document.addEventListener("click", (e) => { const a = e.target.closest?.('a[href="world.html"]'); door = a && a.classList.contains("world-dot") ? a.querySelector(".world-dot__view") : null; }, true);
+  addEventListener("pageswap", (e) => { if (door && e.viewTransition && /\/world\.html$/.test(e.activation?.entry?.url?.split(/[?#]/)[0] || "")) door.style.viewTransitionName = "world-mark"; });
+  addEventListener("pageshow", () => { if (door) door.style.viewTransitionName = ""; door = null; });
+}

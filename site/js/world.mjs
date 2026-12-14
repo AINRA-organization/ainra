@@ -724,4 +724,8 @@ async function toggleListFallback() {
   $(".find").hidden = true; $(".about__view").hidden = true;
   $("#listX").hidden = true; listOpen = false; toggleList(true); openHash(); addEventListener("hashchange", openHash);
 }
-start().catch((e) => { console.error(e); bootFail(e.message || String(e)); });
+// Carried in from the home page (css/world.css, "Between pages"), the start waits for that short change to end, so the
+// drawing engine does not wake while the window is still travelling. The page's head keeps the moment it ends; it is
+// known by the first frame. A tab opened in the background, or any other arrival, starts at once as before.
+const begin = () => start().catch((e) => { console.error(e); bootFail(e.message || String(e)); });
+if (document.hidden) begin(); else requestAnimationFrame(() => (window.ainraCarried || Promise.resolve()).then(begin, begin));

@@ -37,6 +37,21 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   now only its two halves were pinned (`g10`, another URI; `g12`, a key the directory does not publish). All
   implementations agree on all 45.
 
+### Changed — pages change under a header that stays in place, and four details on the home page (site)
+
+- **Between pages:** in a browser that supports view transitions between pages, the old page fades and the new one
+  rises 8 px into place, with the header and the phone's tab bar carried across. The band that used to cover the
+  screen no longer plays there. It still opens the first page of a visit, and it still makes the change in a browser
+  without that support. Measured in headless Chromium from a click until the change is over and the new
+  page is fully in view, at 1440 and 390 wide: about 1240 ms before, about 380 ms now (median of five). The new
+  page's own entrance, its title and first blocks, ends later in both cases.
+- **AINRA World:** opened from the round window on the home page, that window moves to the middle of World's loading
+  screen and becomes its mark. World starts drawing when the movement ends, up to 0.36 s later than before.
+- **Home page:** the blue band's top edge is eight rows of dots that rise with the scroll; a question card shows its
+  blue edge on a press as well as under a pointer; the two drawings are uncovered as their row arrives, and come 2.5%
+  nearer under a mouse.
+- With Motion off, or a system set to reduce motion, none of this moves. No visible word changed.
+
 ### Changed — the home page's questions are its row of cards (site)
 
 - The nine questions people ask are no longer a separate list further down the home page. They take the place of the

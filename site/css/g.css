@@ -926,3 +926,43 @@ nav:not([class]) .nav-links-d[data-nav-tabs] a[href$="index.html"],nav:not([clas
 .g-ask__a code{font-family:var(--mono,ui-monospace,monospace);font-size:.88em}
 .g-ask__link{display:inline-block;padding:12px 0;margin:-12px 0;color:var(--ink)}
 @media (max-width:700px){.g-ask--q{flex-basis:84vw;min-height:0}}
+
+/* ── A section change (14 Dec 2026): paper into the blue band ────────────────────────────────────────────────────
+   The band is a print in dots and ended in a straight cut, the hardest edge on the page. Its upper edge is now dots
+   too: eight rows that grow from a point to solid blue, in the same cell as the band's sky (6 px, 5 px on a phone).
+   As the band comes up the screen the rows rise one at a time: a paper cover over them steps away with the scroll
+   itself (a view timeline; only its transform moves; no script). Without that ability, with scripts off, under
+   reduced motion or with Motion off, the rows are simply there. The strip sits in the space that was already
+   between the two sections, so nothing on the page moves to make room for it. It is cut with overflow:clip because
+   overflow:hidden would make the strip its own scroller, and the timeline would then follow the strip, not the page. */
+.g-edge{--c:6px;position:relative;height:calc(var(--c)*8);margin-top:calc(var(--c)*-8);overflow:clip;pointer-events:none}
+@media (max-width:639.98px){.g-edge{--c:5px}}
+.g-edge::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.11 - .35px),transparent calc(var(--c)*0.11 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*0)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.18 - .35px),transparent calc(var(--c)*0.18 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*1)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.25 - .35px),transparent calc(var(--c)*0.25 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*2)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.32 - .35px),transparent calc(var(--c)*0.32 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*3)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.40 - .35px),transparent calc(var(--c)*0.40 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*4)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.48 - .35px),transparent calc(var(--c)*0.48 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*5)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.58 - .35px),transparent calc(var(--c)*0.58 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*6)/var(--c) var(--c) repeat-x,
+    radial-gradient(circle,#2346D8 calc(var(--c)*0.80 - .35px),transparent calc(var(--c)*0.80 + .35px)) calc(50% + var(--c)/2) calc(var(--c)*7)/var(--c) var(--c) repeat-x}
+@supports (animation-timeline:view()){
+  html.rv .g-edge::after{content:"";position:absolute;inset:0;background:var(--paper);animation:edge-rise steps(8,end) both;animation-timeline:view();animation-range:cover 2% cover 42%}
+}
+@keyframes edge-rise{to{transform:translateY(-100%)}}
+
+/* ── The two drawings answer, and arrive (14 Dec 2026) ───────────────────────────────────────────────────────────
+   Under the pointer a drawing comes 2.5% nearer inside its own frame (a fine pointer only; nothing to click moves).
+   Their entrance: when the row arrives (js/reveal.mjs marks it), a sheet of paper slides off the drawing to the
+   right while the drawing settles from 6% large. The sheet exists only once that script has taken the row, so
+   scripts off, reduced motion and Motion off all show the drawing as it is. Only transform moves.
+   (The question cards' answer to the pointer, and now to a press, is with their colour in css/signal.css.) */
+.g-duo__img{position:relative}
+.g-duo__img img{transition:scale .8s var(--q)}
+@media (hover:hover) and (pointer:fine){.g-duo__img:hover img{scale:1.025}}
+.rv .g-duo__row[data-rv] .g-duo__img::after{content:"";position:absolute;inset:0;background:var(--paper);transition:transform .8s var(--io) calc(var(--d,0ms) + .1s)}
+.rv .g-duo__row[data-rv].is-in .g-duo__img::after{transform:translateX(101%)}
+.rv .g-duo__row[data-rv] .g-duo__img img{transform:scale(1.06);transition:transform 1.2s var(--q) calc(var(--d,0ms) + .1s),scale .8s var(--q)}
+.rv .g-duo__row[data-rv].is-in .g-duo__img img{transform:none}
+html[data-motion="off"] .g-duo__img img{transition:none;scale:none}
+@media (prefers-reduced-motion:reduce){html:not([data-motion="on"]) .g-duo__img img{transition:none;scale:none}}

@@ -78,7 +78,9 @@
 <script>/* reveal only when motion is on (the same decision as js/motion.mjs), set before first paint */
 try{var m=localStorage.getItem("ainra-motion");if(m!=="off"&&(m==="on"||!matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rv")}catch(e){if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("rv")}
 /* fail safe: if js/reveal.mjs never starts, show everything rather than leave the page hidden */
-setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.classList.remove("rv")},2500)</script>
+setTimeout(function(){var h=document.documentElement;if(!h.dataset.rvReady)h.classList.remove("rv")},2500)
+/* a page the browser carried in from the one before is marked before its first picture (css/living.css, "Between pages") */
+addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentElement.classList.add("vt-in")})</script>
 </head>
 <body class="gi-page" id="top">
 <div class="g-intro" id="gIntro" aria-hidden="true"><div class="g-intro__panel"><svg class="g-intro__mark" viewBox="0 0 112 112">

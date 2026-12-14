@@ -445,3 +445,24 @@ html.g-menu-open .world-dot,html.g-search-open .world-dot{opacity:0;pointer-even
 /* reached by keyboard it is always shown, wherever the page stands (after the rules above, so that it outranks them) */
 a.world-dot:focus-visible{opacity:1;transform:none;pointer-events:auto;outline:2px solid var(--ink);outline-offset:6px;border-radius:50%}
 html[data-motion="off"] .world-dot,html[data-motion="off"] .world-dot *{transition:none}
+
+/* ── Between pages (14 Dec 2026): the page changes under a header that stays still ───────────────────────────────
+   Where the browser can carry one page into the next, a click no longer waits behind the covering band: the old
+   page fades, the new one rises 8 px into place, about a quarter of a second, and the header (with the phone's tab
+   bar) is held as one object across both pages, so only the mark for "where am I" changes on it.
+   No script runs it. A browser without it changes page as before. It moves only with motion on: every rule that
+   animates sits under html.rv, the class the page's head sets when the Motion switch (or, failing a choice, the
+   system's setting) allows movement; without that class the change is instant. */
+@view-transition{navigation:auto}
+nav:not([class]) .nav-in{view-transition-name:site-bar}
+@media (max-width:700px){nav:not([class]) .nav-links-d[data-nav-tabs]{view-transition-name:site-tabs}}
+html:not(.rv)::view-transition-group(*),html:not(.rv)::view-transition-old(*),html:not(.rv)::view-transition-new(*){animation:none!important}
+html.rv::view-transition-group(*){animation-duration:.26s;animation-timing-function:var(--ease-out)}
+html.rv::view-transition-old(root){animation:page-out .09s linear both;mix-blend-mode:normal}
+html.rv::view-transition-new(root){animation:page-in .2s var(--ease-out) .07s both;mix-blend-mode:normal}
+/* a header with no header before it (the page before had none): it arrives with its page */
+html.rv::view-transition-new(site-bar):only-child,html.rv::view-transition-new(site-tabs):only-child{animation:page-in .2s var(--ease-out) .07s both}
+@keyframes page-out{to{opacity:0}}
+@keyframes page-in{from{opacity:0;transform:translateY(8px)}}
+/* the page that arrived this way is already there: no band over it (the class is set in the page's head) */
+html.vt-in .g-intro{display:none}
