@@ -25,7 +25,7 @@ shape* — unincorporated, non-commercial, open. Several exclude commercial enti
 | **OpenSSF Scorecard + Best Practices Badge** | 23 automated checks and a free self-certification. For a project whose entire pitch is trust infrastructure, a third-party-legible score is cheap credibility — and the badge feeds Scorecard's own check, so it double-counts. Wired in this repo. | ossf/scorecard · bestpractices.dev |
 | **GitHub, for public repos** | Actions, **immutable releases** (GA Oct 2025 — assets and tags can no longer be altered after publish), CodeQL **with Rust support**, secret scanning + push protection, and Artifact Attestations that use the **public-good Sigstore instance** for public repos. Mostly already paid for and switched off. | docs.github.com |
 | **Registry provenance** | crates.io Trusted Publishing (OIDC, and owners can now *enforce* it), npm `--provenance`, PyPI attestations (PEP 740). **Provenance cannot be retrofitted onto a published version** — wire it in the same pass that publishes. | see `RELEASING.md` |
-| **MCP Registry** | Free, self-serve, no approval: our name is `org.ainra/ainra`, proven by a DNS record and the package's `mcpName` field. The most concrete free channel to actual developers we have — and `packages/mcp` already exists. Publish npm first. Registry is in preview. | registry.modelcontextprotocol.io |
+| **MCP Registry** | Free, self-serve, no approval: our name is `org.ainra/ainra`, proven by a DNS record and the package's `mcpName` field. The most concrete free channel to actual developers we have — and `packages/mcp` already exists. Listed since 15 Dec 2026 (0.10.2); publish npm first for each version. Registry is in preview. | registry.modelcontextprotocol.io |
 | **Standards rooms, one email each** | OpenID Foundation **AI Identity Management CG** (*"open to the public, including… individuals"*), **W3C Credentials CG** (611 participants, anyone may join — where status-list and revocation semantics are argued), **OpenSSF WGs** (*"open to everyone"*). | — |
 | **ClusterFuzzLite** | Continuous fuzzing on Actions, supports Rust, **no eligibility bar**. The natural upgrade from our three cargo-fuzz targets. | google.github.io/clusterfuzzlite |
 | **Sundries** | JetBrains OSS licence (individual contributor, no entity) · docs.rs (automatic on publish) · a major edge provider's OSS programme, gated on *"operate solely on a non-profit basis"* — a behaviour test we pass · Anthropic Claude for OSS (*"a natural person, not a corporation"*). | — |
@@ -63,10 +63,13 @@ irremovably into a public log. (Rekor v1 is **not** sunset; v2 instances shard a
 
 ## The distribution critical path — one blocker, then five free listings
 
-The traction gap is developers, and this is the cheapest chain to them. It is **blocked on one thing**: the npm publish.
+The traction gap is developers, and this is the cheapest chain to them. It was **blocked on one thing**, the npm
+publish; that is done, and so is the registry listing. Step 3 follows on its own; steps 4 and 5 remain.
 
-1. **Publish `@ainra/mcp` to npm** — with trusted publishing + provenance (see `RELEASING.md`).
-2. **Official MCP Registry** — free, self-serve, no entity. It hosts *metadata only*, which is why npm comes first.
+1. **Publish `@ainra/mcp` to npm** — with trusted publishing + provenance (see `RELEASING.md`). **Done**: on npm
+   since 0.4.1; 0.10.2, the first version carrying the registry name, on 15 Dec 2026.
+2. **Official MCP Registry** — **done**: `org.ainra/ainra` 0.10.2 listed 15 Dec 2026. Free, self-serve, no entity.
+   It hosts *metadata only*, which is why npm comes first.
    Prefer **DNS verification** on the domain over GitHub-handle auth, so the namespace reads as a neutral root
    (`org.ainra/…`) rather than a personal account.
 3. **PulseMCP ingests the registry daily** — free rider, no separate submission.

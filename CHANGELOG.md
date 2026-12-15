@@ -10,13 +10,20 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Added — `@ainra/mcp` is listed on the MCP registry (docs)
+
+- `@ainra/mcp` is listed on the official MCP registry as `org.ainra/ainra` 0.10.2 (15 December 2026, UTC).
+  `docs/MCP-REGISTRY.md` says so, how each later release is listed, and that its shell blocks, which now hold no
+  comments, paste into sh, bash or zsh.
+- The trusted publishers on npm and PyPI name the organisation since 15 December 2026; `docs/PUBLISHING.md`,
+  `publish.yml` and `docs/ORG-MOVE.md` say so, and the dated records keep the owner of their day.
+
 ### Fixed — the site's count of releases is checked past nine (tools)
 
 - `tools/status-consistency.mjs` compares every "N signed releases" on the site with the number of release boards.
   Its pattern knew the words one to nine only, so from the tenth release on the count was never compared, and
   "sixteen" stood unchecked. It now knows every word its number map has, which reaches twenty-five, and it reads a
   claim with inline markup inside it: the foundation page's sentence still said sixteen releases and v0.10.1.
-- `docs/MCP-REGISTRY.md`: the shell blocks hold no comments, so they paste into zsh as well as bash.
 
 ### Added — switch an agent off, on your own machine (examples)
 

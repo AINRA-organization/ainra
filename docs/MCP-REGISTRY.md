@@ -1,13 +1,19 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# MCP registry — ready to publish with v0.10.2
+# MCP registry — listed as `org.ainra/ainra`
 
-**State: prepared, not listed.** The listing is `packages/mcp/server.json`, under AINRA's own name, `org.ainra/ainra`.
-It can be published once two things are true:
+**State: listed.** `org.ainra/ainra` 0.10.2 was published to the official MCP registry on 15 December 2026 (UTC) and is
+active. The listing is `packages/mcp/server.json`, under AINRA's own name. It was published once two things were true:
 
-1. the DNS record below is on `ainra.org` (done, seen 16 December 2026);
-2. `@ainra/mcp` 0.10.2 is on npm (done, 15 December 2026). The registry reads `mcpName` from the published package
-   and refuses a listing whose name differs. 0.10.1 carries the earlier personal name, so it cannot be listed under
-   this one.
+1. the DNS record below is on `ainra.org`;
+2. `@ainra/mcp` 0.10.2 is on npm. The registry reads `mcpName` from the published package and refuses a listing whose
+   name differs. 0.10.1 carries the earlier personal name, so it cannot be listed under this one.
+
+Each later release is listed the same way: bump both versions in `server.json` with the package, publish the package,
+then run the publishing commands below. To check what is listed:
+
+```sh
+curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=org.ainra"
+```
 
 The registry is free, self-serve, needs no legal entity and no approval. It hosts **metadata only**: the package
 itself lives on npm.
@@ -29,7 +35,7 @@ package it ships with.
 
 The registry checks a signature made with an Ed25519 key whose public half is published in DNS. The private half stays
 with the maintainer, outside every repository: `KEY` below may be any path outside every repository. The last line
-prints the public key for the record below. The blocks hold no comments, so they paste into any shell.
+prints the public key for the record below. The blocks hold no comments, so they paste into sh, bash or zsh.
 
 ```sh
 KEY="$HOME/mcp-registry.key.pem"
@@ -61,10 +67,10 @@ mcp-publisher publish
 
 A published version cannot be erased, only marked deleted, so read `server.json` once more first.
 
-## What happens once it is live
+## What follows from the listing
 
-- A curated directory **ingests the registry daily** — no separate submission, no extra task.
-- Two further listings need a submission each and take about 25 minutes combined: a tool-level index (via its
+- A curated directory **ingests the registry daily**, so it picks the listing up with no submission and no extra task.
+- Two further listings are not done yet. Each needs a submission, about 25 minutes combined: a tool-level index (via its
   account-auth flow) and a large community list (fork → alphabetical entry → pull request).
 - The tool-level index withholds distribution from servers whose inferred container build fails, so a working
   `Dockerfile` and a `LICENSE` are the real bar there, not the form.
@@ -78,4 +84,5 @@ A published version cannot be erased, only marked deleted, so read `server.json`
 - The upstream "servers" list in the protocol repository is **retired** in favour of the registry — the most common
   stale advice in MCP distribution guides. Do not submit there.
 - The container catalog is **LATER**: it is a reasonable channel, but its licence gate accepts permissive licences
-  and rejects copyleft, and every submission is human-reviewed. Revisit after the registry entry is live.
+  and rejects copyleft, and every submission is human-reviewed. The registry entry is live, so it can be revisited;
+  not started.

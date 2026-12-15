@@ -12,14 +12,14 @@
 #
 # BEFORE THE FIRST RUN, one-time setup the maintainer performs (each binds to an exact owner/repo + workflow):
 #   PyPI  pypi.org/manage/account/publishing → "pending publisher" works for a project that does NOT exist yet:
-#         project `ainra` · owner JacobJandon · repo ainra · workflow publish.yml · environment pypi.
+#         project `ainra` · owner AINRA-organization · repo ainra · workflow publish.yml · environment pypi.
 #         So PyPI is token-free from the very first version.
 #   npm   has NO equivalent. docs.npmjs.com/cli/v11/commands/npm-trust: "Package must exist: The package you're
 #         configuring must already exist on the npm registry." A brand-new package therefore CANNOT be published
 #         by OIDC — the first version needs an automation token in NPM_TOKEN. It still gets full provenance,
 #         because this workflow runs on a GitHub-hosted runner with id-token: write. Configure the Trusted
 #         Publisher immediately AFTER the first publish (npmjs.com → package settings → Trusted Publisher →
-#         Organization or user: JacobJandon · Repository: ainra · Workflow filename: publish.yml · Environment:
+#         Organization or user: AINRA-organization · Repository: ainra · Workflow filename: publish.yml · Environment:
 #         blank), then delete the token so every later release is token-free.
 #   crates.io the FIRST version must be published manually; afterwards link the repo and (recommended) enable
 #             owner-enforced trusted publishing so token auth is disabled entirely.

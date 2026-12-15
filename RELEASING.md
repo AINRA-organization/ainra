@@ -129,8 +129,8 @@ Publish order matters: **`@ainra/sdk` first** (the other two resolve it by name)
       three the read-only tools still work against a URL target; only the local-dir and write paths need a binary,
       and they say so by name. Proven by packing the tarball and running the installed server outside the repo.
       `publish.yml` has an `npm-mcp` target, which is how it went out. The MCP
-      *registry* listing follows the first npm release that carries its name, `org.ainra/ainra` (0.10.2):
-      [`docs/MCP-REGISTRY.md`](docs/MCP-REGISTRY.md).
+      *registry* lists it as `org.ainra/ainra` since 0.10.2; after each npm release, publish the new version there
+      too: [`docs/MCP-REGISTRY.md`](docs/MCP-REGISTRY.md).
 - [ ] **Build fresh, from a clean tree:** `cd packages/sdk-ts && npm ci && npm run build` (and the same for
       `middleware`); `@ainra/mcp` has no build step.
 - [ ] **Publish each, public scope, with provenance:**

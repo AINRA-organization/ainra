@@ -72,8 +72,6 @@ does not touch.
   not a record, and their old URLs still resolve through the redirect.
 - **The maintainer's own handle** in `MAINTAINERS.md`: a person, not the repository's home.
 - **The transfer source,** in the click-path above.
-- **The trusted-publisher settings** described in `.github/workflows/publish.yml` and `docs/PUBLISHING.md`. They
-  describe what npm and PyPI hold today; they change when the maintainer re-points them there.
 - **The link check** accepts every owner the repository has had, while their URLs redirect.
 
 ## After the move — the checklist
@@ -85,6 +83,7 @@ does not touch.
 - [ ] `make site && make site-check` green; the CI badge in `README.md` resolves
 - [ ] branch protection on `main` restored
 - [ ] Actions enabled; secrets present
-- [ ] trusted-publishing configs re-pointed on **every** registry before the next publish
+- [x] trusted-publishing configs re-pointed on **every** registry before the next publish (npm and PyPI, 15 Dec 2026;
+      0.10.2 was the first publish from them, and `publish.yml` and `docs/PUBLISHING.md` name the organisation)
 - [ ] `tools/export-site.sh` still pushes the website repo (it names the repo explicitly)
 - [ ] the site's own GitHub links resolve (`make site-check` covers the internal ones; check the external one by hand)
