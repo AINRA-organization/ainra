@@ -1,64 +1,62 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# MCP registry — prepared, and honestly parked
+# MCP registry — ready to publish with v0.10.2
 
-**State: PARKED on two blockers, neither of them ours to remove today.** Everything that can be prepared is
-prepared: `packages/mcp/server.json` is written and valid, and `packages/mcp/package.json` carries the `mcpName`
-field the registry uses to verify ownership.
+**State: prepared, not listed.** The listing is `packages/mcp/server.json`, under AINRA's own name, `org.ainra/ainra`.
+It can be published once two things are true:
 
-The registry is free, self-serve, needs no legal entity and no approval. It also hosts **metadata only** — the
-package itself must live on a package registry first. That was blocker one, and it is now cleared.
+1. the DNS record below is on `ainra.org`;
+2. `@ainra/mcp` 0.10.2 is on npm. The registry reads `mcpName` from the published package and refuses a listing whose
+   name differs. 0.10.1 carries the earlier personal name, so it cannot be listed under this one.
 
-## Blocker 1 — CLEARED, 2026-09-19
+The registry is free, self-serve, needs no legal entity and no approval. It hosts **metadata only**: the package
+itself lives on npm.
 
-`@ainra/mcp` is live on npm with a Sigstore provenance statement (first at 0.4.1; 0.6.0 now). `npm install
-@ainra/mcp` in an empty directory, followed by speaking JSON-RPC to `node_modules/@ainra/mcp/src/server.mjs`, answers
-`tools/list` with every tool it ships — the package is installable, not merely publishable.
-
-Its first publish also found the fifth npm failure mode: the run went **red** on `confirm the attestation is on
-the registry` while the package was live with provenance, because that step resolved the version through
-`npm view` and a brand-new packument 404s. See [`PUBLISHING.md`](PUBLISHING.md); the step now reads the version
-from the manifest it published.
-
-## Blocker 2 — the namespace, and why we are not taking the easy one
-
-Two namespace routes:
+## The name
 
 | Route | Namespace | Verification |
 |---|---|---|
 | Account auth | `io.github.<user>/ainra` | sign in as that account |
-| **DNS auth** | **`org.ainra/ainra`** | a TXT record on the domain |
+| **DNS auth, the one we use** | **`org.ainra/ainra`** | a TXT record on `ainra.org` |
 
-The account route works today and reads as **one person's project**. For a neutral root that is the same optics
-problem the organization move exists to fix (see [`ORG-MOVE.md`](ORG-MOVE.md)) — and a namespace is far harder to
-change after adopters have wired it into configuration files.
+The account route reads as one person's project, and a namespace is hard to change once adopters have wired it into
+configuration files. The listing waited for the domain and then for a release that carries the name.
 
-**The domain exists now.** `ainra.org` was registered by the owner and serves the site (checked 2026-10-12: it
-answers over HTTPS with the same bytes as the previous address). So the DNS route is available; what remains is the
-owner adding the TXT record below and publishing. When this section was first written the domain did not resolve,
-and the decision was:
+`packages/mcp/test/registry.test.mjs` holds the name, the version and the length limits of `server.json` to the
+package it ships with.
 
-**Decision: park rather than fall back.** Taking the personal namespace now would trade a permanent identifier for
-a few weeks of listing, on the one project whose entire proposition is that it is not a personal project.
+## The key and the DNS record
 
-### When the domain exists — the exact record
+The registry checks a signature made with an Ed25519 key whose public half is published in DNS. The private half stays
+with the maintainer, outside every repository.
+
+```sh
+KEY="$HOME/mcp-registry.key.pem"          # any path outside every repository
+(umask 077; openssl genpkey -algorithm Ed25519 -out "$KEY")
+openssl pkey -in "$KEY" -pubout -outform DER | tail -c 32 | base64      # the public key, for the record below
+```
 
 ```
 Type   TXT
-Name   _mcp-registry.<domain>          (some flows use the apex; the publisher prints which)
-Value  <the token `mcp-publisher` prints>
-TTL    300
+Name   ainra.org          (the domain itself; some DNS panels write this as @)
+Value  v=MCPv1; k=ed25519; p=<the public key printed above>
 ```
 
-Then:
+It is added beside the domain's other TXT records and replaces none of them. When the key changes, remove the old
+record.
+
+## Publishing
+
+`mcp-publisher` is a release binary of the registry project; check its published checksum before the first run.
 
 ```sh
-npm install -g @modelcontextprotocol/mcp-publisher   # or the release binary
-mcp-publisher login dns --domain <domain>            # prints the TXT value to add, then verifies
-mcp-publisher publish                                # reads packages/mcp/server.json
+KEY="$HOME/mcp-registry.key.pem"
+cd packages/mcp
+MCP_PRIVATE_KEY="$(openssl pkey -in "$KEY" -noout -text | sed -n '/priv:/,/pub:/p' | sed '1d;$d' | tr -d ' :\n')" \
+  mcp-publisher login dns --domain ainra.org
+mcp-publisher publish                                                    # reads ./server.json
 ```
 
-Update `name` in `server.json` and `mcpName` in `packages/mcp/package.json` to the `org.<domain>/ainra` form in the
-same commit — they must match, or ownership verification fails.
+A published version cannot be erased, only marked deleted, so read `server.json` once more first.
 
 ## What happens once it is live
 

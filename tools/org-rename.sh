@@ -13,8 +13,9 @@
 # `[Unreleased]:` compare link of CHANGELOG.md, and with --apply it adds the new owner to the link check's accepted
 # owners (every earlier owner stays accepted: the records it leaves alone still link to them). It leaves alone what
 # "What keeps the old owner" in docs/ORG-MOVE.md lists: the historical records (and the published news entries inside
-# site/news.html), the trusted-publisher settings, and the MCP registry name `io.github.<old>/…`. <old> is the current
-# owner, read from the CI badge on README.md (which this tool moves, so it never goes stale); AINRA_OLD_OWNER overrides.
+# site/news.html) and the trusted-publisher settings. It also leaves any `io.github.<old>/…` name alone: a registry
+# name is not a repository URL. <old> is the current owner, read from the CI badge on README.md (which this tool
+# moves, so it never goes stale); AINRA_OLD_OWNER overrides.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BADGE_OWNER=$(sed -nE 's#.*\(https://github\.com/([A-Za-z0-9-]+)/ainra/actions/workflows/ci\.yml/badge\.svg\).*#\1#p' README.md | head -1)
@@ -29,7 +30,7 @@ echo "owner: $OLD → $NEW · $([ "$APPLY" = "--apply" ] && echo APPLY || echo '
 OLD="$OLD" NEW="$NEW" APPLY="$APPLY" python3 - "${cand[@]}" <<'PY'
 import os, re, sys
 old, new, apply = os.environ["OLD"], os.environ["NEW"], os.environ["APPLY"] == "--apply"
-pat = re.compile(r"(?<!io\.github\.)" + re.escape(old) + r"/ainra")   # the MCP registry name is not a URL to move
+pat = re.compile(r"(?<!io\.github\.)" + re.escape(old) + r"/ainra")   # a registry name is not a URL to move
 sub = lambda t: pat.sub(new + "/ainra", t)
 total = 0
 for f in sys.argv[1:]:
@@ -47,7 +48,7 @@ for f in sys.argv[1:]:
     if n:
         total += 1; print(f"  {f} ({n})")
         if apply: open(f, "w", encoding="utf-8").write(out)
-print(f"  {total} file(s); historical records, the published news entries, trusted-publisher settings and the MCP registry name left alone")
+print(f"  {total} file(s); historical records, the published news entries, trusted-publisher settings and registry names left alone")
 PY
 [ "$APPLY" = "--apply" ] || exit 0
 # The link check accepts every owner the repository has had (their URLs redirect, and the records above keep them):

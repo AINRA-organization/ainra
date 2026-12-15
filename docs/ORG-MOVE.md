@@ -74,8 +74,6 @@ does not touch.
 - **The transfer source,** in the click-path above.
 - **The trusted-publisher settings** described in `.github/workflows/publish.yml` and `docs/PUBLISHING.md`. They
   describe what npm and PyPI hold today; they change when the maintainer re-points them there.
-- **The MCP registry name** `io.github.JacobJandon/ainra` (`packages/mcp/package.json`, `server.json`). It must match
-  the namespace the publisher is authorised for, and it moves at the next release.
 - **The link check** accepts every owner the repository has had, while their URLs redirect.
 
 ## After the move — the checklist
