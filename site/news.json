@@ -17,7 +17,7 @@
       "body": [
         "Our Rust verifier reads a presented passport with a widely used JSON library. On 6 December that library published a fault: text placed under one special name could nest without limit and overflow the program's stack. Our verifier reads every passport that way before it checks anything, so a crafted passport could stop it. How much text it takes depends on the build and the stack it runs on, so a size limit is not a fix.",
         "Nothing was ever wrongly let in: the crash comes before any verdict. It affects every release of @ainra/edge, the browser verifier on this site and the command-line tool, up to 0.10.1, and a registrar built from our registrar kit. Our own registrar and witness listen only on their own machine, and no registrar outside the project runs one yet. The TypeScript and Python packages read JSON their own way and were never affected. Our scheduled dependency check flagged it on 9 December, and we tried the published attack against our own code on 10 December.",
-        "The fix is on main: the library's fixed version, and a test that sends the attack through our verifier and requires a refusal. The browser verifier on this site is rebuilt on it. If you run @ainra/edge, the command-line tool, or a registrar from the kit, build from main now or upgrade when the next release is out, and run the verifier where a crashed process is restarted."
+        "The fix is on main: the library's fixed version, and a test that sends the attack through our verifier and requires a refusal. The browser verifier on this site is rebuilt on it. If you run @ainra/edge, the command-line tool, or a registrar from the kit, upgrade to 0.10.2, released on 15 December, or rebuild from its tag, and run the verifier where a crashed process is restarted."
       ],
       "proof": [
         {
@@ -38,6 +38,9 @@
         }
       ],
       "covers": {
+        "releases": [
+          "0.10.2"
+        ],
         "incidents": [
           "INC-2026-015"
         ]

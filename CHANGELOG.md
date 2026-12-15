@@ -10,6 +10,14 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Fixed — the site's count of releases is checked past nine (tools)
+
+- `tools/status-consistency.mjs` compares every "N signed releases" on the site with the number of release boards.
+  Its pattern knew the words one to nine only, so from the tenth release on the count was never compared, and
+  "sixteen" stood unchecked. It now knows every word its number map has, which reaches twenty-five, and it reads a
+  claim with inline markup inside it: the foundation page's sentence still said sixteen releases and v0.10.1.
+- `docs/MCP-REGISTRY.md`: the shell blocks hold no comments, so they paste into zsh as well as bash.
+
 ### Added — switch an agent off, on your own machine (examples)
 
 - `make switch-off` runs [`examples/switch-off.mjs`](examples/switch-off.mjs). A registrar starts on loopback under

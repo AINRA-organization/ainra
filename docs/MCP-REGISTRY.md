@@ -4,9 +4,10 @@
 **State: prepared, not listed.** The listing is `packages/mcp/server.json`, under AINRA's own name, `org.ainra/ainra`.
 It can be published once two things are true:
 
-1. the DNS record below is on `ainra.org`;
-2. `@ainra/mcp` 0.10.2 is on npm. The registry reads `mcpName` from the published package and refuses a listing whose
-   name differs. 0.10.1 carries the earlier personal name, so it cannot be listed under this one.
+1. the DNS record below is on `ainra.org` (done, seen 16 December 2026);
+2. `@ainra/mcp` 0.10.2 is on npm (done, 15 December 2026). The registry reads `mcpName` from the published package
+   and refuses a listing whose name differs. 0.10.1 carries the earlier personal name, so it cannot be listed under
+   this one.
 
 The registry is free, self-serve, needs no legal entity and no approval. It hosts **metadata only**: the package
 itself lives on npm.
@@ -27,12 +28,13 @@ package it ships with.
 ## The key and the DNS record
 
 The registry checks a signature made with an Ed25519 key whose public half is published in DNS. The private half stays
-with the maintainer, outside every repository.
+with the maintainer, outside every repository: `KEY` below may be any path outside every repository. The last line
+prints the public key for the record below. The blocks hold no comments, so they paste into any shell.
 
 ```sh
-KEY="$HOME/mcp-registry.key.pem"          # any path outside every repository
+KEY="$HOME/mcp-registry.key.pem"
 (umask 077; openssl genpkey -algorithm Ed25519 -out "$KEY")
-openssl pkey -in "$KEY" -pubout -outform DER | tail -c 32 | base64      # the public key, for the record below
+openssl pkey -in "$KEY" -pubout -outform DER | tail -c 32 | base64
 ```
 
 ```
@@ -47,13 +49,14 @@ record.
 ## Publishing
 
 `mcp-publisher` is a release binary of the registry project; check its published checksum before the first run.
+`publish` reads `./server.json`.
 
 ```sh
 KEY="$HOME/mcp-registry.key.pem"
 cd packages/mcp
 MCP_PRIVATE_KEY="$(openssl pkey -in "$KEY" -noout -text | sed -n '/priv:/,/pub:/p' | sed '1d;$d' | tr -d ' :\n')" \
   mcp-publisher login dns --domain ainra.org
-mcp-publisher publish                                                    # reads ./server.json
+mcp-publisher publish
 ```
 
 A published version cannot be erased, only marked deleted, so read `server.json` once more first.

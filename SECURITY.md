@@ -126,10 +126,10 @@ and wrote that we had not tried a crash input. We then ran the advisory's payloa
 requires `schema_violation`; on 1.0.150 the test process aborts. The site's browser verifier is rebuilt on the fixed
 crates. A yanked `ecdsa` 0.17.0 was moved to 0.17.1 at the same time.
 
-**What you should do.** If you run `@ainra/edge` or the CLI, upgrade when the next release is out, or build from
-main now. If you run a registrar built from the registrar kit, rebuild it from main. A request-size limit is not
-a fix: how much input crashes the program depends on the build and on the size of the stack it runs on. Run it where
-a crashed process is restarted.
+**What you should do.** If you run `@ainra/edge`, upgrade to 0.10.2 (published 15 December 2026). If you run the CLI
+or a registrar built from the registrar kit, rebuild it from the tag `v0.10.2`. A request-size limit is not a fix:
+how much input crashes the program depends on the build and on the size of the stack it runs on. Run it where a
+crashed process is restarted.
 
 **The order, again.** D-106's and D-118's post-mortems both said a fix and its release belong in one step. This fix
 is on main before any package carries it, because the release is cut by hand and was not cut the same day. The
