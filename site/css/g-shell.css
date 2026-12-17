@@ -269,3 +269,14 @@ nav:not([class]) .nav-links-d[data-nav-tabs] a[href$="index.html"],nav:not([clas
 /* inner pages: a little less air under each section head, so a short heading beside a long lede leaves no hole */
 .gi-page .section .sec-head{margin-bottom:32px}
 @media (min-width:900px){.gi-page .sec-head .split__l{grid-column:1 / 8}.gi-page .sec-head .split__r{grid-column:8 / 13}}
+
+/* footer close: one line, one action, one wordmark (17 Dec) */
+.g-foot__end{max-width:1440px;margin:0 auto 88px;padding:0 30px 72px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:40px;align-items:end}
+.g-foot__line{grid-column:1;margin:0;font-size:clamp(32px,4.2vw,64px);line-height:1;letter-spacing:-.035em;font-weight:500;color:var(--ink);max-width:16ch}
+.g-foot__sub{grid-column:1;margin:18px 0 0;font-size:16px;line-height:24px;color:var(--ink-soft);max-width:46ch}
+.g-foot__cta{grid-column:2;grid-row:1 / span 2;align-self:end;display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 26px;border-radius:24px;background:var(--ink);color:var(--paper);border:1px solid var(--ink);font-size:16px;text-decoration:none;white-space:nowrap;transition:background .2s ease-out,color .2s ease-out}
+.g-foot__cta:hover{background:var(--paper);color:var(--ink)}
+.g-foot__cta:active{transform:scale(.97)}
+.g-foot__cta:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.g-foot__mark{display:block;width:calc(100% - 60px);max-width:1380px;height:auto;margin:64px auto 0;fill:#E2E5DF;font-family:inherit;font-weight:600;letter-spacing:0}
+@media (max-width:700px){.g-foot__end{grid-template-columns:1fr;row-gap:24px;padding:0 16px 48px;margin-bottom:56px}.g-foot__cta{grid-column:1;grid-row:auto;justify-self:start}.g-foot__mark{width:calc(100% - 32px);margin-top:40px}}

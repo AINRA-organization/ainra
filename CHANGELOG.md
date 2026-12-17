@@ -10,6 +10,20 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Changed — footers close on one action; the home page says who authorized an agent (site)
+
+- The footer of the home page, the ten content pages and the 404 page now opens with one line and one action:
+  "Verify an agent. Then try to forge one." with the button "Try it, 20 seconds" to `verify.html#try`, the Verify
+  page's own words. It ends on a large light-grey AINRA wordmark. The shared footer is `site/_includes/footer.html`;
+  the home page and the 404 page carry the same block.
+- The home page has a new question, "Who authorized an agent, what may it do, and until when?". It describes what a
+  passport already does (Standard §6 A3, MTS F5, `chain.rs`): every hand-over of authority is signed by both sides,
+  authority only narrows, and once an agent is switched off new requests are refused within the freshness window,
+  while a stream or connection already open is not cut.
+- "Is it ready for quantum computers?" adds: "When an algorithm weakens, a new one is added beside it and passports
+  are reissued with their history intact." That is the procedure in `docs/CRYPTO-AGILITY.md`, drilled in
+  SUITE-MIGRATION-01.
+
 ### Changed — the site says who pays and who earns, who founded AINRA, and that agents keep their keys (site)
 
 - A reader took "non-profit" to mean that nobody earns. The home page now answers "Who pays, and who earns?":
