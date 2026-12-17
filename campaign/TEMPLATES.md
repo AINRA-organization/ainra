@@ -31,8 +31,8 @@ message carries no attachment and asks only a question; the material travels onl
 > *<Two sentences: why them. Their conformance work, their log, their tooling, the paper.>*
 >
 > I've built AINRA — an identity layer for AI agents: passports an agent can prove, revocation that fails
-> closed, all verifiable offline with no call home, on a neutral, non-profit root (registrars sell passports and keep what
-> they earn; checking is free). The code and the whole record are public:
+> closed, all verifiable offline with no call home, on a neutral, non-profit root (registrars sell passports
+> and keep what they earn; checking is free). The code and the whole record are public:
 > https://github.com/AINRA-organization/ainra
 >
 > What it cannot give itself is independent verification. Would you be willing to run the verifier kit and tell me
@@ -119,9 +119,10 @@ framework in the jurisdiction you chose. This is strategy, not compliance: they 
 governance problem this project has in code.
 
 > **What it is.** The identity layer of the internet for AI agents, on a neutral, non-profit root that registrars
-> pay a small capped fee (registrars sell passports and keep what they earn; checking is free): an agent carries a passport it can prove, a
-> relying party verifies it offline in milliseconds, and revocation fails closed. No account with us, no telemetry,
-> no per-verification fee — the verification path is public specification plus open-source code.
+> pay a small capped fee (registrars sell passports and keep what they earn; checking is free): an agent carries
+> a passport it can prove, a relying party verifies it offline in milliseconds, and revocation fails closed. No
+> account with us, no telemetry, no per-verification fee —
+> the verification path is public specification plus open-source code.
 >
 > **The analogy.** Your framework certifies identity-service providers against published rules and publishes who is
 > certified, so a relying party can trust a credential without trusting its issuer personally. AINRA needs exactly

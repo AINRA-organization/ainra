@@ -16,8 +16,9 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   companies buy passports from registrars, registrars are companies that set their own prices and keep what they
   earn, registrars pay the root a flat accreditation fee and at most 10 cents per agent per year (a fee that can
   only stay or fall), grants cover the start, checking is free, and nothing is charged before the real root exists.
-  This is the model the Standard and D-077 already set; the foundation page's economics section, the docs answer
-  "Is AINRA a company?", the five-questions page, `llms.txt` and the README say it in the same plain words.
+  This is the model the Standard and D-077 already set; the foundation page's economics section, the docs answers
+  "Is AINRA a company?" and "What does it cost?" (a passport costs what its registrar sets), the five-questions
+  page, `llms.txt` and the README say it in the same plain words.
 - The home page's short descriptions say "registrars sell passports … checking is free" instead of ending on
   "non-profit".
 - A second new card answers "Do I have to replace the keys my agents already use?": no, a passport ties the key an
