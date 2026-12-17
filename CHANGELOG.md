@@ -10,7 +10,7 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
-### Changed — the site says who pays and who earns, who founded AINRA, and what it works beside (site)
+### Changed — the site says who pays and who earns, who founded AINRA, and that agents keep their keys (site)
 
 - A reader took "non-profit" to mean that nobody earns. The home page now answers "Who pays, and who earns?":
   companies buy passports from registrars, registrars are companies that set their own prices and keep what they
@@ -20,8 +20,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   "Is AINRA a company?", the five-questions page, `llms.txt` and the README say it in the same plain words.
 - The home page's short descriptions say "registrars sell passports … checking is free" instead of ending on
   "non-profit".
-- A second new card answers "Does it compete with the agent standards big companies build?": no, a passport ties
-  the key an agent already has to an accountable owner and an off switch, beside the signing and payment work.
+- A second new card answers "Do I have to replace the keys my agents already use?": no, a passport ties the key an
+  agent already has to an accountable owner and an off switch every checker reads.
 - The home page and the foundation page name the founders.
 
 ### Added — `@ainra/mcp` is listed on the MCP registry (docs)

@@ -11,8 +11,9 @@
 AINRA is a global network for **Web4**, the web in which software acts on people's behalf: one shared root, many
 registrars that issue, anyone who checks. No token, no coin. [What we mean by Web4, and where the word stops](docs/WEB4.md).
 Checking is free. Registrars are companies that sell passports and keep what they earn; the root is paid by the
-registrars, with a flat accreditation fee and at most 10 cents per agent per year, a fee that can only stay or fall
-([who pays, who earns](https://ainra.org/foundation.html#economics)). Nothing is charged before the real root exists.
+registrars, with a flat accreditation fee and at most 10 cents per agent per year, a fee that can only stay or fall,
+and by grants at the start ([who pays, who earns](https://ainra.org/foundation.html#economics)). Nothing is charged
+before the real root exists.
 
 **Prove your agent. Check theirs.** Both halves run locally — an agent presents signed facts, whoever receives them
 verifies on their own machine, and nothing reaches us in either direction.
