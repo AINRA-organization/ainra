@@ -19,8 +19,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   This is the model the Standard and D-077 already set; the foundation page's economics section, the docs answers
   "Is AINRA a company?" and "What does it cost?" (a passport costs what its registrar sets), the five-questions
   page, `llms.txt` and the README say it in the same plain words.
-- The home page's short descriptions say "registrars sell passports … checking is free" instead of ending on
-  "non-profit".
+- The home page's short descriptions say "registrars sell passports … anyone checks them offline for free" instead
+  of ending on "non-profit".
 - A second new card answers "Do I have to replace the keys my agents already use?": no, a passport ties the key an
   agent already has to an accountable owner and an off switch every checker reads.
 - The home page and the foundation page name the founders.

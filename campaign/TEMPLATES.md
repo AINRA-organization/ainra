@@ -121,8 +121,8 @@ governance problem this project has in code.
 > **What it is.** The identity layer of the internet for AI agents, on a neutral, non-profit root that registrars
 > pay a small capped fee (registrars sell passports and keep what they earn; checking is free): an agent carries
 > a passport it can prove, a relying party verifies it offline in milliseconds, and revocation fails closed. No
-> account with us, no telemetry, no per-verification fee —
-> the verification path is public specification plus open-source code.
+> account with us, no telemetry, no per-verification fee — the verification path is public specification plus
+> open-source code.
 >
 > **The analogy.** Your framework certifies identity-service providers against published rules and publishes who is
 > certified, so a relying party can trust a credential without trusting its issuer personally. AINRA needs exactly
