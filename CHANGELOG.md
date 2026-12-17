@@ -10,6 +10,20 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Changed — the site says who pays and who earns, who founded AINRA, and what it works beside (site)
+
+- A reader took "non-profit" to mean that nobody earns. The home page now answers "Who pays, and who earns?":
+  companies buy passports from registrars, registrars are companies that set their own prices and keep what they
+  earn, registrars pay the root a flat accreditation fee and at most 10 cents per agent per year (a fee that can
+  only stay or fall), grants cover the start, checking is free, and nothing is charged before the real root exists.
+  This is the model the Standard and D-077 already set; the foundation page's economics section, the docs answer
+  "Is AINRA a company?", the five-questions page and `llms.txt` say it in the same plain words.
+- The home page's short descriptions say "registrars sell passports … checking is free" instead of ending on
+  "non-profit".
+- A second new card answers "Does it compete with the agent standards big companies build?": no, a passport ties
+  the key an agent already has to an accountable owner and an off switch, beside the signing and payment work.
+- The home page and the foundation page name the founders.
+
 ### Added — `@ainra/mcp` is listed on the MCP registry (docs)
 
 - `@ainra/mcp` is listed on the official MCP registry as `org.ainra/ainra` 0.10.2 (15 December 2026, UTC).

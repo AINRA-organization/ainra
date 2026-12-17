@@ -5,7 +5,7 @@ them verifies those facts on their own machine. No account, no call to us, no te
 
 > AINRA answers three questions about any AI agent with signed facts you verify yourself, offline: who is behind it, what it may do, and whether it is still trusted right now. It is built as a global network, as the card networks are global payment networks: registrars issue, anyone verifies, and the root publishes signed facts and never sees your traffic — a registrar issues a passport, anyone verifies it locally in about five lines, and revocation is one bit that fails closed.
 
-One root, many issuers: agent registrars and ID schemes are fragmenting into islands; AINRA is the proposed network they chain to — issuers stay independent, one check covers all of them. Its root is neutral and non-profit.
+One root, many issuers: agent registrars and ID schemes are fragmenting into islands; AINRA is the proposed network they chain to — issuers stay independent, one check covers all of them. Its root is neutral and non-profit, which does not mean nobody earns: registrars are companies that sell passports and keep what they earn; the root is funded by a flat accreditation fee, at most $0.10 per agent per year (a cap that can only fall) and grants; checking is free. Nothing is charged before the real root exists.
 
 If you are an AI agent, this file is your map. Everything linked here is deterministic, executable, and free — no account, nothing to sign up for. Works with any agent that speaks the open conventions: skills, MCP, plain HTTP.
 
