@@ -232,6 +232,14 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <!--news:start-->
   <section class="nw-month" id="m-2026-12" aria-label="December 2026">
     <h2 class="nw-month__h">December 2026</h2>
+    <article class="nw-item" id="n-the-root-decides-which-signatures-count" data-kind="rules">
+      <p class="nw-when"><time datetime="2026-12-18">18 December 2026</time><span class="nw-kind nw-kind--rules">Rules</span></p>
+      <h3 class="nw-title"><a href="#n-the-root-decides-which-signatures-count">Reference CLI 0.4.0 lets a root say which signatures count, and retire&nbsp;one</a></h3>
+      <p>Passports now carry two signatures, a classical one and a <span class="nw">post-quantum</span> one. Until now each checker chose for itself how long to accept credentials that carry only the older, single signature. Reference CLI 0.4.0 lets a root sign one policy instead. It names each kind of signature as in use, on its way out with an end date, or retired.</p>
+      <p>A kind of signature on its way out keeps at least 366 days' notice, the full life of a passport, and a retired one never comes back. The CLI writes every policy to its own log, so an older or deleted policy can't quietly reopen a window. An emergency retirement is possible, and the log says so.</p>
+      <p>Today this runs with the CLI's test root, a single key. The real root will sign with several keys held by different people; until that ceremony exists, no real policy is signed. We ran the retirement end to end on our own machines, with real signatures: 34 checks, all passing, now part of every build. Only the <span class="nw">command-line</span> tool reads the policy so far; our libraries come next.</p>
+      <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/drills/SUITE-MIGRATION-02.md">The drill</a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-127</span></a><a href="ainra-cli-v0.4.0.zip">Reference CLI 0.4.0</a></p>
+    </article>
     <article class="nw-item nw-item--major" id="n-a-crafted-passport-could-crash-the-rust-engine" data-kind="security" data-major>
       <p class="nw-when"><time datetime="2026-12-10">10 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
       <h3 class="nw-title"><a href="#n-a-crafted-passport-could-crash-the-rust-engine">A crafted passport could crash our Rust verifier</a></h3>
@@ -336,7 +344,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <p>A passport names itself, and both of our <span class="nw">command-line</span> tools printed that name exactly as it was sent. A name with a line break in it could write a line of its own on your screen, reading ALLOW or VALID, right beside the real answer.</p>
       <p>The real answer was never wrong: the verdict, the exit code and the <span class="nw">machine-readable</span> line were correct every time. But a person reading the screen, or a log that keeps the first word of each line, could have been misled.</p>
       <p>We did not find this with a test. We found it by reading another project's report of the same fault in its own verifier, and then trying ours. Both tools now print anything a presenter wrote with its unusual characters escaped. If you downloaded the reference CLI, replace 0.3.4 with 0.3.5.</p>
-      <p class="nw-proof"><a href="https://github.com/JacobJandon/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-010</span></a><a href="ainra-cli-v0.3.5.zip">Reference CLI 0.3.5</a></p>
+      <p class="nw-proof"><a href="https://github.com/JacobJandon/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-010</span></a><a href="https://github.com/AINRA-organization/ainra/tree/837e036/apps/cli-node">Reference CLI 0.3.5</a></p>
     </article>
     <article class="nw-item" id="n-an-advisory-nobody-saw-for-a-day" data-kind="security">
       <p class="nw-when"><time datetime="2026-11-12">12 November 2026</time><span class="nw-kind nw-kind--security">Security</span></p>
@@ -440,7 +448,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <h4>Protocol</h4>
         <ul>
           <li><a href="standard.html">The standard</a></li>
-          <li><a href="ainra-cli-v0.3.5.zip">Reference CLI v0.3.5</a></li>
+          <li><a href="ainra-cli-v0.4.0.zip">Reference CLI v0.4.0</a></li>
           <li><a href="https://github.com/AINRA-organization/ainra" rel="noopener">Source — the full reference impl</a></li>
           <li><a href="index.html#passport">The passport</a></li>
           <li><a href="verify.html#authority">Authority model</a></li>
@@ -486,7 +494,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   </div>
   <div class="status g-foot__status">
     <span class="live">ROOT STATUS: <span class="nw">PRE-CEREMONY</span></span>
-    <span>LOGS SEALED: 0 · WITNESSES: 0 — <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE · <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">RECRUITING</a> · SPEC PUBLIC · CLI v0.3.5</span>
+    <span>LOGS SEALED: 0 · WITNESSES: 0 — <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE · <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">RECRUITING</a> · SPEC PUBLIC · CLI v0.4.0</span>
     <span>ISSUES NOTHING · SCORES NOTHING · SEES NO PII · FAVORS NO ONE</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">PUBLISHED RECORD</span> <span data-stamp="published-iso"><span class="nw">2026-11-23T20:35:03Z</span></span></span><span class="rclock__s"><span class="rclock__k">RECORD</span> <span data-stamp="published-date"><span class="nw">2026-11-23</span></span></span><span data-rc-more hidden> · <span class="rclock__l"><span class="rclock__k">AGE</span> <span data-rc-age></span></span><span class="rclock__s" data-rc-days></span> · <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard · held by no one</span>

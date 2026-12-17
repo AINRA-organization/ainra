@@ -101,6 +101,9 @@ jobs:
       # Suite Migration Drill 01: a real Ed25519 -> hybrid migration over a running network (REISSUE + prev_leaf,
       # auto-expiring policy epoch, legacy-fails/hybrid-passes). The staging audit skips cleanly when staging is down.
       - run: node tools/suite-migration-drill.mjs --quiet
+      # Suite Migration Drill 02 (D-127): the root-signed suite policy retires the Ed25519-only suite; a retired
+      # name stays retired; an edited, older or deleted policy stops verify.
+      - run: node tools/suite-retire-drill.mjs --quiet
       # ADR-018 threat proof: push is advisory, pull is sovereign — suppression fails closed, forgery is ignored.
       - run: node tools/push-advisory-threat.mjs
 

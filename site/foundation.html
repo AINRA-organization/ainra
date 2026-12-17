@@ -41,7 +41,7 @@
 .f-motto{font-family:var(--mono);font-size:var(--fs-data);line-height:1.55;letter-spacing:.04em;color:var(--ink);max-width:46ch}
 .f-hero .lede{margin-top:var(--s4)}
 .f-register{margin-top:var(--s8)}
-.register .state-chip{text-transform:none} /* the live states are already upper case; this keeps "v5.1" and "v0.3.5" as written */
+.register .state-chip{text-transform:none} /* the live states are already upper case; this keeps "v5.1" and "v0.4.0" as written */
 .f-body code{font-size:.86em}
 .f-live{margin-top:var(--s6)}
 .f-live__note{margin-top:var(--s3);color:var(--ink-soft);max-width:var(--measure)}
@@ -246,7 +246,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <p class="register__date">UPDATED <span class="nw">2026-11-25</span> · THE NUMBERS BELOW THE REGISTER COME FROM THE <span data-record-clock><span class="rclock__k">PUBLISHED RECORD</span> <span data-stamp="published-date"><span class="nw">2026-11-23</span></span><span data-rc-more hidden> · AGE <span data-rc-days></span> · <b data-rc-state></b></span></span></p>
     <div class="register">
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>STANDARD <span class="state-chip state-chip--done">v5.1 — PUBLIC ✓</span></h3><p>The complete normative specification. <a href="standard.html">Read it</a> or take the <a href="AINRA_I_The_Standard.md">canonical file</a>.</p></div>
-<div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>REFERENCE CLI <span class="state-chip state-chip--done">v0.3.5 — WORKING ✓</span></h3><p><span class="nw">Zero-dependency</span>, real signatures, <span class="nw">hash-chained</span> log; catches forged tiers and rewritten history live. <a href="ainra-cli-v0.3.5.zip">Download</a>.</p></div>
+<div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>REFERENCE CLI <span class="state-chip state-chip--done">v0.4.0 — WORKING ✓</span></h3><p><span class="nw">Zero-dependency</span>, real signatures, <span class="nw">hash-chained</span> log; catches forged tiers and rewritten history live. <a href="ainra-cli-v0.4.0.zip">Download</a>.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>REFERENCE IMPLEMENTATION <span class="state-chip state-chip--done">PUBLIC · SEVENTEEN SIGNED RELEASES</span></h3><p>The full stack — issuance, transparency log, witness quorum, revocation, verifier SDK — is public with seventeen signed, <span class="nw">board-proven</span> releases — the current one is v0.10.2. A stranger's cold clone passes every gate: <a href="https://github.com/AINRA-organization/ainra">the repository</a>.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="blinker"></span>GENESIS ROOT <span class="state-chip state-chip--pending">MINTED · <span class="nw">OPERATOR-RUN</span></span></h3><p>A FROST <span class="nw">5-of-9</span> + <span class="nw">SLH-DSA</span> <span class="nw">dual-root</span> exists; the network runs under it and passports verify <span class="nw">root-dark</span>, trusting only the root (<span class="nw"><code>make genesis-verify</code></span>). The distributed public ceremony across independent custodians — plus the external verifiers and soak — is the remaining <span class="nw">real-world</span> milestone.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="zero"></span>WITNESSES <span class="state-chip state-chip--gap">0 OPERATORS — GAP</span></h3><p><b>This control has no operators, so the guarantee it provides is not in force today.</b> Witness cosignatures are what would stop the root showing one history to one party and a different one to another. The machinery is built, rehearsed and drilled on every board — an injected fork is refused by a quorum — but a quorum of zero certifies nothing, so for now you are trusting us not to equivocate rather than being able to check. Being the first takes one command: <code>bash kits/witness/be-a-witness.sh</code>. <a href="foundation.html#access">Take the seat</a>.</p></div>
@@ -422,7 +422,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <h4>Protocol</h4>
         <ul>
           <li><a href="standard.html">The standard</a></li>
-          <li><a href="ainra-cli-v0.3.5.zip">Reference CLI v0.3.5</a></li>
+          <li><a href="ainra-cli-v0.4.0.zip">Reference CLI v0.4.0</a></li>
           <li><a href="https://github.com/AINRA-organization/ainra" rel="noopener">Source — the full reference impl</a></li>
           <li><a href="index.html#passport">The passport</a></li>
           <li><a href="verify.html#authority">Authority model</a></li>
@@ -468,7 +468,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   </div>
   <div class="status g-foot__status">
     <span class="live">ROOT STATUS: <span class="nw">PRE-CEREMONY</span></span>
-    <span>LOGS SEALED: 0 · WITNESSES: 0 — <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE · <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">RECRUITING</a> · SPEC PUBLIC · CLI v0.3.5</span>
+    <span>LOGS SEALED: 0 · WITNESSES: 0 — <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE · <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">RECRUITING</a> · SPEC PUBLIC · CLI v0.4.0</span>
     <span>ISSUES NOTHING · SCORES NOTHING · SEES NO PII · FAVORS NO ONE</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">PUBLISHED RECORD</span> <span data-stamp="published-iso"><span class="nw">2026-11-23T20:35:03Z</span></span></span><span class="rclock__s"><span class="rclock__k">RECORD</span> <span data-stamp="published-date"><span class="nw">2026-11-23</span></span></span><span data-rc-more hidden> · <span class="rclock__l"><span class="rclock__k">AGE</span> <span data-rc-age></span></span><span class="rclock__s" data-rc-days></span> · <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard · held by no one</span>

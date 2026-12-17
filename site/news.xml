@@ -5,8 +5,16 @@
   <link href="https://ainra.org/news.xml" rel="self"/>
   <link href="https://ainra.org/news.html"/>
   <id>https://ainra.org/news.html</id>
-  <updated>2026-12-10T12:00:00Z</updated>
+  <updated>2026-12-18T12:00:00Z</updated>
   <author><name>AINRA</name></author>
+  <entry>
+    <title>Reference CLI 0.4.0 lets a root say which signatures count, and retire one</title>
+    <link href="https://ainra.org/news.html#n-the-root-decides-which-signatures-count"/>
+    <id>https://ainra.org/news.html#n-the-root-decides-which-signatures-count</id>
+    <updated>2026-12-18T12:00:00Z</updated>
+    <category term="rules"/>
+    <content type="html">&lt;p&gt;Passports now carry two signatures, a classical one and a post-quantum one. Until now each checker chose for itself how long to accept credentials that carry only the older, single signature. Reference CLI 0.4.0 lets a root sign one policy instead. It names each kind of signature as in use, on its way out with an end date, or retired.&lt;/p&gt;&lt;p&gt;A kind of signature on its way out keeps at least 366 days' notice, the full life of a passport, and a retired one never comes back. The CLI writes every policy to its own log, so an older or deleted policy can't quietly reopen a window. An emergency retirement is possible, and the log says so.&lt;/p&gt;&lt;p&gt;Today this runs with the CLI's test root, a single key. The real root will sign with several keys held by different people; until that ceremony exists, no real policy is signed. We ran the retirement end to end on our own machines, with real signatures: 34 checks, all passing, now part of every build. Only the command-line tool reads the policy so far; our libraries come next.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/drills/SUITE-MIGRATION-02.md&quot;&gt;The drill&lt;/a&gt; · &lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md&quot;&gt;Decision D-127&lt;/a&gt; · &lt;a href=&quot;https://ainra.org/ainra-cli-v0.4.0.zip&quot;&gt;Reference CLI 0.4.0&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
   <entry>
     <title>A crafted passport could crash our Rust verifier</title>
     <link href="https://ainra.org/news.html#n-a-crafted-passport-could-crash-the-rust-engine"/>
@@ -117,7 +125,7 @@
     <updated>2026-11-13T12:00:00Z</updated>
     <category term="security"/>
     <category term="major"/>
-    <content type="html">&lt;p&gt;A passport names itself, and both of our command-line tools printed that name exactly as it was sent. A name with a line break in it could write a line of its own on your screen, reading ALLOW or VALID, right beside the real answer.&lt;/p&gt;&lt;p&gt;The real answer was never wrong: the verdict, the exit code and the machine-readable line were correct every time. But a person reading the screen, or a log that keeps the first word of each line, could have been misled.&lt;/p&gt;&lt;p&gt;We did not find this with a test. We found it by reading another project's report of the same fault in its own verifier, and then trying ours. Both tools now print anything a presenter wrote with its unusual characters escaped. If you downloaded the reference CLI, replace 0.3.4 with 0.3.5.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/JacobJandon/ainra/blob/main/SECURITY.md&quot;&gt;The post-mortem&lt;/a&gt; · &lt;a href=&quot;https://ainra.org/incidents.json&quot;&gt;Incident INC-2026-010&lt;/a&gt; · &lt;a href=&quot;https://ainra.org/ainra-cli-v0.3.5.zip&quot;&gt;Reference CLI 0.3.5&lt;/a&gt;&lt;/p&gt;</content>
+    <content type="html">&lt;p&gt;A passport names itself, and both of our command-line tools printed that name exactly as it was sent. A name with a line break in it could write a line of its own on your screen, reading ALLOW or VALID, right beside the real answer.&lt;/p&gt;&lt;p&gt;The real answer was never wrong: the verdict, the exit code and the machine-readable line were correct every time. But a person reading the screen, or a log that keeps the first word of each line, could have been misled.&lt;/p&gt;&lt;p&gt;We did not find this with a test. We found it by reading another project's report of the same fault in its own verifier, and then trying ours. Both tools now print anything a presenter wrote with its unusual characters escaped. If you downloaded the reference CLI, replace 0.3.4 with 0.3.5.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/JacobJandon/ainra/blob/main/SECURITY.md&quot;&gt;The post-mortem&lt;/a&gt; · &lt;a href=&quot;https://ainra.org/incidents.json&quot;&gt;Incident INC-2026-010&lt;/a&gt; · &lt;a href=&quot;https://github.com/AINRA-organization/ainra/tree/837e036/apps/cli-node&quot;&gt;Reference CLI 0.3.5&lt;/a&gt;&lt;/p&gt;</content>
   </entry>
   <entry>
     <title>An advisory in a test tool, and a red light nobody saw for a day</title>

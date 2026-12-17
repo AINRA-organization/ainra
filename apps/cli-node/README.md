@@ -1,4 +1,4 @@
-# ainra — reference implementation v0.3.5
+# ainra — reference implementation v0.4.0
 Agent passports: issue, verify, revoke, with a hash-chained, checkpoint-signed transparency log.
 **Hybrid Ed25519 + ML-DSA-65** throughout — both signatures mandatory, both-or-invalid — at parity with the Rust
 core and the browser SDK. The download is **one self-contained file**: the audited `@noble/post-quantum` ML-DSA is
@@ -38,6 +38,28 @@ credential whose ML-DSA half is present but broken or non-canonical is `sig_inva
 policy, the flag included. `ainra migrate` REISSUEs every legacy (Ed25519-only) credential in its home (`./.ainra`,
 or `AINRA_HOME`) to hybrid, carrying `prev_leaf` continuity to the legacy leaf (nothing is deleted; `--dry-run`
 prints the plan first).
+
+## The suite policy (0.4.0, Drill 02)
+From 0.4.0 the root can sign one **suite policy** (MTS §14; D-127) instead of each verifier choosing its own window:
+
+    node bin/ainra.js policy sign --suites ainra-hybrid-v1=current,ainra-ed25519-v0=retiring@2030-01-01
+    node bin/ainra.js policy show
+
+Each suite is `current`, `successor`, `retiring` (accepted until its date) or `retired`. The signer refuses:
+- a new window shorter than 366 days (a passport's life; N12 asks for 180), or shortening one already announced;
+- retiring a suite before its window ends;
+- bringing a retired name back.
+
+`--break-glass` retires at once, for a broken primitive, and the log says so. Every policy is written to the log.
+`--as-of <past date>` signs a rehearsal: it is marked in the policy and in the log, and `verify` obeys it only with
+`--rehearsal`. A date in the future is refused. Rehearsals and real policies never mix in one log: start a rehearsal
+in its own home.
+`verify` obeys the latest policy:
+- a credential on a retired suite, or past its window, is refused as `alg_downgrade`;
+- `--accept-legacy` cannot reopen what the policy closed;
+- an edited, older or deleted policy stops `verify`.
+
+With no policy signed, `--accept-legacy-until` works as before. `make suite-retire-drill` runs SUITE-MIGRATION-02.
 
 ## Try it
     node bin/ainra.js demo          # full lifecycle in a clean directory (prints the hybrid suite line)

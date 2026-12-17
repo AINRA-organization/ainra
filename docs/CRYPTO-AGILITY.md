@@ -61,9 +61,18 @@ consequences worth stating plainly, because they are the parts people assume awa
 - **The epoch mechanism**, drilled and auto-expiring (D-037).
 - **`prev_leaf` continuity**, which is what makes reissue-not-wipe possible, and which is exercised by the
   `instance-under-renewal-*` corpus family added in M31.
+- **The root-signed suite policy object** (MTS §14, N12; D-127): `ainra policy sign` names each suite as current,
+  successor, retiring with a date, or retired. It refuses windows under 366 days (§3; N12 asks for 180), early
+  retirement and reused names, and writes every policy to the log; `verify` obeys the latest one and refuses an older
+  or deleted policy. `--break-glass` retires at once and says so in the log.
+- **Retirement, drilled.** [SUITE-MIGRATION-02](drills/SUITE-MIGRATION-02.md) retires the Ed25519-only suite through
+  a policy, by break-glass on a network in use (local, no network traffic) and by date on a rehearsal marked as one.
 
 ## 5. What is not
 
-There is no drill yet for retiring Ed25519 or ML-DSA-65 *specifically* — SUITE-MIGRATION-01 added a primitive, and
-adding is the easier direction. The removal direction is written above and unproven, and this section exists so
-that gap is visible rather than assumed closed by the existence of this document.
+- **The policy lives in the reference CLI only.** `ainra-core`, `@ainra/sdk` and the Python SDK do not read a suite
+  policy yet, so an integrator using them still sets the overlap window themselves (D-037). Carrying the policy into
+  them, with conformance vectors, is the next step.
+- **SUITE-MIGRATION-02 retires the Ed25519-only suite, the one that came before hybrid.** Retiring Ed25519 or ML-DSA-65
+  out of the hybrid pair needs a successor primitive to stand beside the survivor, so it isn't drilled yet. The
+  policy already has the `successor` state that such a move would use.

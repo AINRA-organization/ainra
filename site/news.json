@@ -9,6 +9,33 @@
   },
   "entries": [
     {
+      "id": "the-root-decides-which-signatures-count",
+      "date": "2026-12-18",
+      "kind": "rules",
+      "major": false,
+      "title": "Reference CLI 0.4.0 lets a root say which signatures count, and retire one",
+      "body": [
+        "Passports now carry two signatures, a classical one and a post-quantum one. Until now each checker chose for itself how long to accept credentials that carry only the older, single signature. Reference CLI 0.4.0 lets a root sign one policy instead. It names each kind of signature as in use, on its way out with an end date, or retired.",
+        "A kind of signature on its way out keeps at least 366 days' notice, the full life of a passport, and a retired one never comes back. The CLI writes every policy to its own log, so an older or deleted policy can't quietly reopen a window. An emergency retirement is possible, and the log says so.",
+        "Today this runs with the CLI's test root, a single key. The real root will sign with several keys held by different people; until that ceremony exists, no real policy is signed. We ran the retirement end to end on our own machines, with real signatures: 34 checks, all passing, now part of every build. Only the command-line tool reads the policy so far; our libraries come next."
+      ],
+      "proof": [
+        {
+          "label": "The drill",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/drills/SUITE-MIGRATION-02.md"
+        },
+        {
+          "label": "Decision D-127",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        },
+        {
+          "label": "Reference CLI 0.4.0",
+          "href": "ainra-cli-v0.4.0.zip"
+        }
+      ],
+      "covers": {}
+    },
+    {
       "id": "a-crafted-passport-could-crash-the-rust-engine",
       "date": "2026-12-10",
       "kind": "security",
@@ -380,7 +407,7 @@
         },
         {
           "label": "Reference CLI 0.3.5",
-          "href": "ainra-cli-v0.3.5.zip"
+          "href": "https://github.com/AINRA-organization/ainra/tree/837e036/apps/cli-node"
         }
       ],
       "covers": {

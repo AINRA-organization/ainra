@@ -4316,3 +4316,64 @@ check still pass; `git grep` finds the old owner only in the stated exceptions.
 
 *Status:* ACCEPTED 2026-11-25, on the maintainer's request of that day and the maintainer's choice of name. The
 maintainer transferred the repositories on 25 November 2026; this change is pushed after that.
+
+## D-127 — The root signs a suite policy, and retiring a suite is drilled
+
+*Problem:* MTS §14 and N12 say the root signs **suite policy objects** naming the current and successor suites and
+deprecation windows of at least 180 days. None existed. Each verifier set its own window with
+`--accept-legacy-until` (D-037), so two verifiers could disagree, and nothing a root signed could close a window.
+`docs/CRYPTO-AGILITY.md` §5 also said retiring a suite was written down but never run.
+
+*Decision (reference CLI and a drill; no wire change to passports, no new reason string, no SDK or core change yet):*
+
+- **`ainra policy sign --suites name=state[@date],…`** has the root sign
+  `{type: suite-policy, v: 1, seq, issued, root_id, suites}` with its hybrid key, and writes a `POLICY` entry to the
+  log carrying the policy's sequence number and hash.
+  - A suite is `current` or `successor` (accepted), `retiring` (accepted until `accept_until`), or `retired`
+    (refused).
+  - The suite names are `ainra-hybrid-v1` (Ed25519 + ML-DSA-65, the SDK's SIG_ALG) and `ainra-ed25519-v0`
+    (Ed25519 alone).
+- **The signer refuses,** before anything is signed:
+  - a new window shorter than 366 days. N12 asks for at least 180; a passport lives 366 days (ADR-017), and
+    `docs/CRYPTO-AGILITY.md` §3 says the overlap must outlive the longest-lived credential, so a shorter window
+    would strand passports issued just before it was announced (found by the verifier on the fourth draft);
+  - shortening an announced window;
+  - retiring a suite that was not first `retiring`, or whose window is still open;
+  - bringing a retired name back, or leaving it out of a later policy;
+  - dating a policy before the one it replaces.
+- **`--break-glass`** retires at once or shortens a window, for a broken primitive. It is written to the log as
+  `break_glass: true`, so it can't be quiet. MTS §14 asks for a pre-published break-glass path; this is it.
+- **`--as-of <past date>` signs a rehearsal,** so a drill can walk a whole window in seconds. The policy carries
+  `rehearsal: true` in what the root signs and in its log entry. `verify` refuses to obey it unless it is run with
+  `--rehearsal`, and a date in the future is refused. A policy that isn't a rehearsal must carry the date its log
+  entry was written (within a day), otherwise `verify` refuses it. Found by the verifier on the first draft: with a
+  free date, a future date would have retired a suite early without break-glass.
+- **Rehearsals and real policies never mix in one log.** The signer refuses a real policy after a rehearsal, and a
+  rehearsal after a real policy; a rehearsal starts in its own home. `verify` refuses a policy and log entry that
+  disagree on being a rehearsal. Found by the verifier on the second draft: a real policy signed after a backdated
+  rehearsal could take the rehearsal's dates as its own and retire a suite with no window.
+- **`verify` obeys the policy.** It checks the root signature, and checks that the policy is the one the last `POLICY`
+  log entry names.
+  - A credential on a retired suite, or on a retiring suite past its date, is refused as `alg_downgrade`.
+  - A verifier's own `--accept-legacy` flags cannot reopen what the policy closed.
+  - A policy that fails its signature, is older than the log's latest, or has been deleted while the log records one
+    stops `verify` outright, as a broken log does.
+  - With no policy signed, D-037's local window applies unchanged.
+
+*Held to:* `tools/suite-retire-drill.mjs` (SUITE-MIGRATION-02, 34 assertions, real hybrid signatures) runs in CI
+beside SUITE-MIGRATION-01. Mutants were checked by hand: removing the log check, the retired-name guard, the
+window-first guard, the future-date refusal, the rehearsal refusal, the date-against-log check, the log's rehearsal
+mark, the never-mix rule or the rehearsal-disagreement check each makes the drill fail. SUITE-MIGRATION-01 and
+`tools/cli-hybrid-check.mjs` pass unchanged.
+
+*Limits, stated plainly:*
+- **Only the reference CLI reads a policy today.** `ainra-core`, `@ainra/sdk` and the Python SDK do not. Until they
+  do, an integrator using them sets the window themselves, as before. Carrying the policy into core and the SDKs, with
+  vectors, is the next step, and gate parity requires it.
+- **The CLI's root is a single key** (labelled at runtime). The real root signs with FROST 5-of-9 plus SLH-DSA, so the
+  real policy gets that strength only once the ceremony exists.
+- **The root can still sign anything.** The CLI's guards stop mistakes and make choices visible; they do not stop a
+  root that means harm. What protects verifiers is that every policy is in the log, in sequence, for anyone to read.
+
+*Status:* ACCEPTED 2026-12-18, on the owner's word of 17 December to build the suite policy and its retirement drill
+now. Only the reference CLI is changed; the frozen Standard, MTS and DESIGN.md are not.

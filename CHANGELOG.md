@@ -10,6 +10,30 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Added — the root signs a suite policy, and retiring a suite is drilled (reference CLI 0.4.0)
+
+- `ainra policy sign` has the root sign one suite policy (MTS §14, N12; D-127). It names each signature suite as
+  current, successor, retiring with a date, or retired, and every policy is written to the log. The signer refuses:
+  - a new window shorter than 366 days (a passport's life, so none is stranded; N12 asks for 180), or shortening one
+    already announced;
+  - retiring a suite before its window ends;
+  - bringing a retired name back, or dropping it from a later policy.
+
+  `--break-glass` retires at once and the log records it as such. `--as-of` signs a rehearsal dated in the past (never
+  the future); it is marked in the policy and the log, and `verify` obeys it only with `--rehearsal`. Rehearsals and
+  real policies never mix in one log, so a real policy can't take a rehearsal's dates and skip a window.
+- `ainra verify` obeys the latest policy:
+  - a credential on a retired suite, or past its window, is refused as `alg_downgrade`, and a verifier's own
+    `--accept-legacy` cannot reopen it;
+  - an edited, older or deleted policy stops `verify`.
+
+  With no policy signed, nothing changes.
+- SUITE-MIGRATION-02 (`tools/suite-retire-drill.mjs`, `docs/drills/SUITE-MIGRATION-02.md`, in CI) proves the removal
+  direction `docs/CRYPTO-AGILITY.md` §5 called unproven. It retires the Ed25519-only suite by break-glass on a network
+  in use (local, no network traffic), and by date on a rehearsal marked as one. 34 assertions, real hybrid signatures.
+- Only the reference CLI reads the policy so far; the Rust core and both SDKs come next. The site's download and its
+  pages now name reference CLI 0.4.0.
+
 ### Changed — footers close on one action; the home page says who authorized an agent (site)
 
 - The footer of the home page, the ten content pages and the 404 page now opens with one line and one action:

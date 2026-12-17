@@ -244,27 +244,169 @@ function findPassport(ref) {
   for (const f of files) { const d = load(path.join(dir, f)); if (d.name === ref || d.serial === ref) return d; }
   die(`no passport found for "${ref}"`);
 }
+/* ---------- the suite policy object (MTS §14, N12): root-signed, logged, windows of at least 366 days ----------
+   One signed record from the root says which signature suites verifiers accept, replacing a flag each verifier sets for
+   itself. A suite is `current` or `successor` (accepted), `retiring` (accepted until `accept_until`, then refused), or
+   `retired` (refused, and its name is never reused). The policy is written to the log, and a verifier accepts only the
+   policy the log names last, so an older or deleted policy cannot quietly reopen a window. Refusals of a credential use
+   the frozen reason alg_downgrade (docs/CRYPTO-AGILITY.md §2); a bad, older or missing policy stops `verify` outright,
+   the way a broken log does. Drilled by tools/suite-retire-drill.mjs (docs/drills/SUITE-MIGRATION-02.md). */
+const SUITE_HYBRID = 'ainra-hybrid-v1';   // Ed25519 + ML-DSA-65, both mandatory (SIG_ALG in the SDK)
+const SUITE_LEGACY = 'ainra-ed25519-v0';  // Ed25519 alone: what credentials carried before SUITE-MIGRATION-01
+const POLICY_STATES = ['current', 'successor', 'retiring', 'retired'];
+// A window is never shorter than N12's 180 days, nor than a passport's life (366 days, ADR-017): a shorter one would
+// strand passports issued just before it was announced (docs/CRYPTO-AGILITY.md §3).
+const POLICY_MIN_WINDOW_DAYS = 366;
+const dayOf = s => { const t = Date.parse(s); return Number.isNaN(t) ? null : t; };
+const policyHash = pol => hex(sha256(Buffer.from(cjson(pol))));
+function lastPolicyLeaf() {
+  const logPath = P('log', 'log.jsonl');
+  if (!exists(logPath)) return null;
+  const leaves = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse).filter(l => l.type === 'POLICY');
+  return leaves.length ? leaves[leaves.length - 1] : null;
+}
+function policyShapeProblem(pol) {
+  if (!pol || pol.type !== 'suite-policy' || pol.v !== 1) return 'not a suite policy (type suite-policy, v 1)';
+  if (!Number.isInteger(pol.seq) || pol.seq < 1) return 'seq must be a whole number from 1';
+  if (dayOf(pol.issued) === null) return 'issued is not a date';
+  if (!pol.suites || typeof pol.suites !== 'object' || Array.isArray(pol.suites)) return 'suites must be an object';
+  const names = Object.keys(pol.suites);
+  if (!names.length) return 'no suites';
+  for (const n of names) {
+    const s = pol.suites[n];
+    if (!/^[a-z0-9-]+$/.test(n)) return `suite name "${n}" is not lowercase letters, digits and hyphens`;
+    if (!s || !POLICY_STATES.includes(s.state)) return `suite ${n}: state must be one of ${POLICY_STATES.join(', ')}`;
+    if (s.state === 'retiring' && dayOf(s.accept_until) === null) return `suite ${n}: a retiring suite needs an accept_until date`;
+  }
+  if (!names.some(n => pol.suites[n].state === 'current')) return 'no suite is current';
+  if ('rehearsal' in pol && pol.rehearsal !== true) return 'rehearsal, when present, must be true';
+  return null;
+}
+// The policy in force, checked, or null when the root has never signed one. Never returns a policy it could not check.
+// A rehearsal policy (signed with --as-of) is obeyed only by a caller that asks for rehearsals: a past date can close a
+// window at once, so a real verifier must never obey one by accident.
+function loadPolicy(root, allowRehearsal = false) {
+  const file = P('root', 'policy.json');
+  const leaf = lastPolicyLeaf();
+  if (!exists(file)) {
+    if (leaf) die(`suite policy refused: the log records policy #${leaf.policy_seq} but no policy file is present (a deleted policy is a rollback)`);
+    return null;
+  }
+  const pol = load(file);
+  const shape = policyShapeProblem(pol);
+  if (shape) die('suite policy refused: ' + shape);
+  const { root_sig, ...body } = pol;
+  const why = verifyReason(Buffer.from(cjson(body)), root_sig, root.pub);
+  if (why !== null) die(`suite policy refused: the root signature does not verify (${why})`);
+  if (!leaf || leaf.policy_seq !== pol.seq || leaf.policy_hash !== policyHash(pol))
+    die(`suite policy refused: policy #${pol.seq} is not the latest one in the log${leaf ? ` (the log names #${leaf.policy_seq})` : ''} — an older policy cannot reopen a window`);
+  if (pol.rehearsal || leaf.rehearsal) {
+    if (!(pol.rehearsal && leaf.rehearsal)) die(`suite policy refused: policy #${pol.seq} and its log entry disagree on whether it is a rehearsal`);
+    if (!allowRehearsal) die(`suite policy refused: policy #${pol.seq} is a rehearsal, dated ${pol.issued.slice(0, 10)} with --as-of; a verifier obeys it only with --rehearsal`);
+  } else if (Math.abs(dayOf(pol.issued) - dayOf(leaf.ts)) > 864e5) {
+    die(`suite policy refused: policy #${pol.seq} is dated ${pol.issued.slice(0, 10)} but was written to the log on ${String(leaf.ts).slice(0, 10)}; only a rehearsal may carry another date`);
+  }
+  return pol;
+}
+function suiteAccepted(pol, suite, at = Date.now()) {
+  const s = pol.suites[suite];
+  if (!s) return false; // a suite the root never named is refused, not guessed at
+  if (s.state === 'current' || s.state === 'successor') return true;
+  if (s.state === 'retiring') return dayOf(s.accept_until) > at;
+  return false;
+}
+function cmdPolicy(sub, opts) {
+  if (!exists(P('root', 'root.json'))) die(`no network at ${HOME}: run \`ainra init\` first (or set AINRA_HOME)`);
+  const root = load(P('root', 'root.json'));
+  if (sub === 'show') {
+    const pol = loadPolicy(root, true);
+    if (!pol) { console.log('no suite policy signed yet: verifiers fall back to their own --accept-legacy-until window'); return; }
+    console.log(`✓ suite policy #${pol.seq} · issued ${pol.issued.slice(0, 10)} · root signature ✓ · latest in the log ✓${pol.rehearsal ? ' · REHEARSAL (dated with --as-of; verify obeys it only with --rehearsal)' : ''}`);
+    for (const [n, s] of Object.entries(pol.suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + s.accept_until.slice(0, 10) : ''} → ${suiteAccepted(pol, n) ? 'accepted today' : 'refused'}`);
+    return;
+  }
+  if (sub !== 'sign') die('usage: ainra policy sign --suites name=state[@date],... [--break-glass] [--as-of <date>] | ainra policy show');
+  if (!opts.suites || opts.suites === 'true') die('--suites is required, e.g. --suites ainra-hybrid-v1=current,ainra-ed25519-v0=retiring@<a date at least 366 days away>');
+  const suites = {};
+  for (const part of opts.suites.split(',').map(s => s.trim()).filter(Boolean)) {
+    const m = /^([a-z0-9-]+)=([a-z]+)(?:@(.+))?$/.exec(part);
+    if (!m) die(`cannot read "${part}": expected name=state or name=retiring@YYYY-MM-DD`);
+    if (suites[m[1]]) die(`suite ${m[1]} named twice`);
+    suites[m[1]] = { state: m[2], ...(m[3] ? { accept_until: m[3] } : {}) };
+    if (m[3] && m[2] !== 'retiring') die(`suite ${m[1]}: only a retiring suite carries a date`);
+  }
+  const prev = loadPolicy(root, true);
+  const breakGlass = opts['break-glass'] === 'true';
+  // --as-of is for rehearsals: the root signs as if on an earlier date, so a drill can walk a whole 366-day window
+  // in seconds. Such a policy is marked a rehearsal in what the root signs and in its log entry, `verify` refuses it
+  // unless asked for rehearsals, and a date in the future is refused: it would let a window be skipped quietly.
+  const rehearsal = !!opts['as-of'];
+  const asOf = rehearsal ? dayOf(opts['as-of']) : Date.now();
+  if (asOf === null) die('--as-of is not a date');
+  if (rehearsal && asOf > Date.now()) die(`refused: --as-of ${opts['as-of']} is in the future; a rehearsal may only be dated in the past`);
+  // Rehearsals and real policies never mix in one log: a real policy after a backdated rehearsal could take the
+  // rehearsal's dates as its own and skip a window without break-glass (found by the verifier, second round).
+  if (prev && !!prev.rehearsal !== rehearsal)
+    die(`refused: policy #${prev.seq} is ${prev.rehearsal ? 'a rehearsal' : 'real'}, and rehearsals and real policies never mix in one log (start a rehearsal in its own home)`);
+  const issued = new Date(asOf).toISOString();
+  if (prev && asOf < dayOf(prev.issued)) die(`--as-of ${issued.slice(0, 10)} is before policy #${prev.seq} (${prev.issued.slice(0, 10)}): a policy cannot be dated before the one it replaces`);
+  const body = { type: 'suite-policy', v: 1, seq: prev ? prev.seq + 1 : 1, issued, root_id: root.id, suites, ...(rehearsal ? { rehearsal: true } : {}) };
+  const shape = policyShapeProblem(body);
+  if (shape) die('refused: ' + shape);
+  const minUntil = asOf + POLICY_MIN_WINDOW_DAYS * 864e5;
+  for (const [n, s] of Object.entries(suites)) {
+    const was = prev && prev.suites[n];
+    if (s.state === 'retiring') {
+      const until = dayOf(s.accept_until);
+      if (was && was.state === 'retiring' && until < dayOf(was.accept_until) && !breakGlass)
+        die(`refused: ${n}'s window ends ${was.accept_until.slice(0, 10)} under policy #${prev.seq}; it can be lengthened, never shortened (except with --break-glass)`);
+      if (!(was && was.state === 'retiring') && until < minUntil && !breakGlass)
+        die(`refused: ${n}'s window must last at least ${POLICY_MIN_WINDOW_DAYS} days, so until ${new Date(minUntil).toISOString().slice(0, 10)} or later (a passport's life, ADR-017; N12)`);
+    }
+    if (s.state === 'retired' && !(was && was.state === 'retired') && !breakGlass) {
+      if (!was || was.state !== 'retiring') die(`refused: ${n} must be retiring, with its window announced, before it is retired (or use --break-glass)`);
+      if (dayOf(was.accept_until) > asOf) die(`refused: ${n}'s window is open until ${was.accept_until.slice(0, 10)}; it can be retired after that (or now, with --break-glass)`);
+    }
+  }
+  if (prev) for (const [n, s] of Object.entries(prev.suites)) {
+    if (!suites[n]) die(`refused: policy #${prev.seq} names ${n}; every later policy must name it too (a dropped suite would be unknown, not retired)`);
+    if (s.state === 'retired' && suites[n].state !== 'retired') die(`refused: ${n} is retired; a retired name stays retired and is never reused`);
+  }
+  const pol = { ...body, root_sig: sign(Buffer.from(cjson(body)), load(P('root', 'root.key'))) };
+  const leaf = logAppend('POLICY', 'suite-policy', { policy_seq: pol.seq, policy_hash: policyHash(pol), ...(breakGlass ? { break_glass: true } : {}), ...(rehearsal ? { rehearsal: true } : {}) });
+  save(P('root', 'policy.json'), pol);
+  console.log(`✓ suite policy #${pol.seq} signed by the root · log #${String(leaf.seq).padStart(6, '0')}${breakGlass ? ' · BREAK-GLASS (written to the log as such)' : ''}${rehearsal ? ' · REHEARSAL (written to the log as such; verify obeys it only with --rehearsal)' : ''}`);
+  for (const [n, s] of Object.entries(suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + s.accept_until.slice(0, 10) : ''}`);
+}
+
 function cmdVerify(ref, opts) {
   const t0 = process.hrtime.bigint();
   const doc = findPassport(ref);
   const root = load(P('root', 'root.json'));
-  // Task 2 policy epoch (D-037) — default OFF (fail closed). `--accept-legacy` grants the migration overlap
-  // indefinitely (testing); `--accept-legacy-until <date>` grants it ONLY until that date, then AUTO-EXPIRES to
-  // fail-closed. A past/invalid date → NaN > now → false → closed, even though the flag is present.
+  // Which suites are accepted. When the root has signed a suite policy, it decides, and a verifier's own flags can
+  // neither reopen a window it closed nor keep a suite it retired. Without one, the local policy epoch (D-037) applies:
+  // default OFF (fail closed); `--accept-legacy` grants the migration overlap indefinitely (testing);
+  // `--accept-legacy-until <date>` grants it ONLY until that date, then AUTO-EXPIRES to fail-closed. A past/invalid
+  // date → NaN > now → false → closed, even though the flag is present.
+  const pol = loadPolicy(root, opts.rehearsal === 'true');
   const until = opts['accept-legacy-until'];
-  const acceptLegacy = until ? (Date.parse(until) > Date.now()) : (opts['accept-legacy'] === 'true');
+  const acceptLegacy = pol ? suiteAccepted(pol, SUITE_LEGACY) : (until ? (Date.parse(until) > Date.now()) : (opts['accept-legacy'] === 'true'));
+  const acceptHybrid = pol ? suiteAccepted(pol, SUITE_HYBRID) : true;
+  // a signature's reason → accepted under the policy in force (null = both halves valid; alg_downgrade = Ed25519 alone)
+  const suiteOk = why => why === null ? acceptHybrid : (why === 'alg_downgrade' && acceptLegacy);
   const checks = [];
   // 1. registrar cert chains to root
   const { root_sig, ...certBody } = doc.registrar_cert;
   const certReason = verifyReason(Buffer.from(cjson(certBody)), root_sig, root.pub);
-  const certOk = (certReason === null || (acceptLegacy && certReason === 'alg_downgrade')) && new Date(certBody.expires) > new Date();
+  const certOk = suiteOk(certReason) && new Date(certBody.expires) > new Date();
   checks.push(certOk);
   // 2. passport signed by registrar
   const { registrar_sig, registrar_cert, log, ...passBody } = doc;
   const passReason = verifyReason(Buffer.from(cjson(passBody)), registrar_sig, doc.registrar_cert.pub);
-  const passOk = passReason === null || (acceptLegacy && passReason === 'alg_downgrade');
+  const passOk = suiteOk(passReason);
   checks.push(passOk);
-  const suiteReason = passReason || certReason; // the named reason when the failure is suite-level
+  // the named reason when the failure is suite-level; a retired hybrid suite refuses with alg_downgrade too
+  const suiteReason = passReason || certReason || (acceptHybrid ? null : 'alg_downgrade');
   const legacyCred = passReason === 'alg_downgrade' || certReason === 'alg_downgrade';
   // 3. validity window
   const dateOk = new Date(doc.validity.expires) > new Date();
@@ -282,7 +424,7 @@ function cmdVerify(ref, opts) {
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   const ok = checks.every(Boolean);
   const reason = ok ? null : (revoked ? 'revoked' : (!passOk || !certOk ? suiteReason : (!dateOk ? 'expired' : (!inLog ? 'not_logged' : 'invalid'))));
-  if (opts.json) { console.log(JSON.stringify({ ok, name: doc.name, serial: doc.serial, suite: doc.registrar_cert.alg || 'legacy-Ed25519', reason, revoked, legacy_credential: legacyCred, checks: { chain: certOk && passOk, dates: dateOk, status: slSigned && !revoked, log: inLog }, ms: +ms.toFixed(1) }, null, 2)); process.exit(ok ? 0 : 1); }
+  if (opts.json) { console.log(JSON.stringify({ ok, name: doc.name, serial: doc.serial, suite: doc.registrar_cert.alg || 'legacy-Ed25519', reason, revoked, legacy_credential: legacyCred, policy: pol ? { seq: pol.seq, rehearsal: !!pol.rehearsal, legacy: pol.suites[SUITE_LEGACY] || null, hybrid: pol.suites[SUITE_HYBRID] || null } : null, checks: { chain: certOk && passOk, dates: dateOk, status: slSigned && !revoked, log: inLog }, ms: +ms.toFixed(1) }, null, 2)); process.exit(ok ? 0 : 1); }
   const g = s => '\x1b[32m' + s + '\x1b[0m', r = s => '\x1b[31m' + s + '\x1b[0m', d = s => '\x1b[2m' + s + '\x1b[0m';
   console.log(d('$ ainra verify ') + shown(doc.name));
   // Each line claims only what this command checked. The suite is named from the signatures that verified, not from
@@ -297,6 +439,7 @@ function cmdVerify(ref, opts) {
   const signed = s => chainOk ? `${s}, not checked by this tool` : r('not authenticated: the chain failed');
   console.log(`→ suite      ${hybridOk ? g('Ed25519 + ML-DSA-65 ✓') : legacyCred ? r('legacy Ed25519-only') : r('Ed25519 + ML-DSA-65 ✗')} ${legacyCred && !acceptLegacy ? r('· alg_downgrade (fail closed)') : ''}`);
   console.log(`→ chain      root ${certOk ? g('✓') : r('✗')} · registrar ${passOk ? g('✓') : r('✗')}`);
+  if (pol) console.log(`→ policy     suite policy #${pol.seq} (root-signed, latest in the log) · ${SUITE_HYBRID} ${acceptHybrid ? g('accepted') : r('refused')} · ${SUITE_LEGACY} ${acceptLegacy ? 'accepted' + (pol.suites[SUITE_LEGACY] && pol.suites[SUITE_LEGACY].accept_until ? ' until ' + pol.suites[SUITE_LEGACY].accept_until.slice(0, 10) : '') : r('refused')}`);
   console.log(`→ operator   ${shown(doc.operator.name)} (${shown(doc.operator.jurisdiction)}) — ${signed(doc.operator.kyb ? 'KYB claimed by the registrar' : 'self-declared')}`);
   console.log(`→ authority  ${shown(doc.authority.class)}${doc.authority.class === 'A1' ? ' human-delegated' : ''} — ${signed(doc.authority.proof ? 'proof present' : 'no proof')}`);
   // Only the end of the window is checked here (check 3 above); a start date in the future is not refused.
@@ -370,6 +513,8 @@ usage:
   ainra verify <name|serial|file> [--json] [--accept-legacy]   full chain + status + log (exit 0/1)
   ainra revoke <name|serial> [--reason r]      append revocation; verifiers reject immediately
   ainra migrate [--dry-run]                    Suite Migration Drill: REISSUE legacy creds to hybrid, prev_leaf continuity
+  ainra policy sign --suites n=state[@date],… [--break-glass] [--as-of <past date>]   root signs the suite policy (MTS §14; windows ≥ 366 days; --as-of marks a rehearsal)
+  ainra policy show                            the suite policy in force, checked against the root and the log
   ainra log verify                             verify the whole hash chain + checkpoint
   ainra instance issue <serial> --aud <a> [--caps a,b] [--ttl 900]   ADR-019: mint a credential for ONE running copy
   ainra instance present <iid> --aud <a>       IN the container: prove possession of the instance key
@@ -525,6 +670,7 @@ switch (cmd) {
   case 'verify': cmdVerify(args[0] || die('usage: ainra verify <name|serial|file>'), opts); break;
   case 'revoke': cmdRevoke(args[0] || die('usage: ainra revoke <name|serial>'), opts); break;
   case 'migrate': cmdMigrate(args[0], opts); break;
+  case 'policy': cmdPolicy(args[0], opts); break;
   case 'log': args[0] === 'verify' ? logVerify() : usage(); break;
   case 'instance':
     if (args[0] === 'issue') cmdInstanceIssue(args[1], opts);
