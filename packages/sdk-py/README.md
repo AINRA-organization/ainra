@@ -265,6 +265,8 @@ app = AinraGate(app, verifier, streams=Streams(newest, every=10))
 
 **A WebSocket handshake is a request** (D-129). Both gates check it like any other, refuse it before your app sees it,
 and with `streams` close an open socket with code 1008. Releases up to 0.10.2 passed WebSockets on without a check.
+Send the bundle ahead (send-once, above) and name it in the handshake. With the whole passport in the header, uvicorn
+0.54 timed out before the app was asked.
 
 ## Be the agent (D-071)
 

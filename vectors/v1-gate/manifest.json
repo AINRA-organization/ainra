@@ -1,7 +1,7 @@
 {
   "accept": 15,
-  "count": 56,
-  "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
-  "reject": 41,
+  "count": 58,
+  "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory, g57 and g58 to refusing a log position that is not one. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
+  "reject": 43,
   "version": "v1-gate"
 }

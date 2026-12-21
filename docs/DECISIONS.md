@@ -4396,8 +4396,11 @@ freshness window" was true of new requests only.
 - **A cut is a broken connection, never a polite end.** A client must not take half an answer for a whole one. A
   WebSocket is closed with 1008, because its messages are whole.
 - **The passport is judged, not the request.** The proof on the request is stale in seconds by design (D-062). The
-  running copy's credential still ends the answer at its own `exp` (ADR-019), and a verifier replaced on a directory
-  refresh judges open answers too.
+  running copy's credential still ends the answer at its own `exp` (ADR-019).
+- **A refreshed directory reaches open answers where the gate can be given one.** In Python, replace `gate.verifier`. In
+  Node, give the gate a function that returns the current verifier; one that fails refuses. A gate handed a verifier
+  itself keeps that one. The edge gate loads its directory when it is made and never changes it: make a new gate, and
+  set `policy.maxDirectoryAgeS` so that one nobody replaced stops accepting.
 - **It is off unless asked for,** because it needs a source, and a gate has none. A gate given `streams` it could not
   honour refuses at once, not on the day somebody is switched off.
 - **In the TypeScript SDK the long check stays at the door.** `Verifier.hold` does it once and returns a `HeldPassport`,
@@ -4407,10 +4410,11 @@ freshness window" was true of new requests only.
 seconds. Looks are now spread over the period, share one question to the source each second, and full checks after a
 directory refresh take turns.
 
-*Held to:* `packages/sdk-ts/test/hold.test.mjs` (the short look equals the full check on 1,089 questions),
-`packages/middleware/test/stream.test.mjs`, `packages/edge/test/stream.test.mjs`, `packages/sdk-py/tests/test_stream.py`,
-and `make stream-cut`: a real registrar, two agents with their own keys, the Node and edge gates, a revoke while they
-talk, and a gate without `streams` as the control.
+*Held to:* `packages/sdk-ts/test/hold.test.mjs` (the short look gives the full check's answer at each edge in time of a
+passport, a certificate, a running copy and a delegator's passport, with and without a cutoff),
+`packages/middleware/test/stream.test.mjs`, `packages/edge/test/stream.test.mjs`,
+`packages/sdk-py/tests/test_stream.py`, and `make stream-cut`: a real registrar, two agents with their own keys, the
+Node and edge gates, a revoke while they talk, and a gate without `streams` as the control.
 
 *Limits, stated plainly:*
 - The cut comes within about one period, plus a second and the source's own delay. It is not instant.
@@ -4428,8 +4432,8 @@ nothing said so. In every release up to 0.10.2. Found by us on 21 December 2026 
 
 *Decision:* a WebSocket handshake is a request. It is checked as one, signature and send-once included, and refused
 before the app sees it: with the usual 403, reason and verdict where the server can answer a handshake
-(`websocket.http.response`), otherwise by closing it unaccepted with 1008, which servers turn into a 403. Only `lifespan`
-passes unchecked. A scope type the gate does not know raises.
+(`websocket.http.response`), otherwise by closing it unaccepted with 1008, which servers turn into a 403. Only
+`lifespan` passes unchecked. A scope type the gate does not know raises.
 
 *What changes for an integrator:* a WebSocket client that sent no passport worked before and is refused now. The Node
 middleware never sees upgrades (Connect does not pass them on) and its README now says so; the edge gate always checked
@@ -4443,50 +4447,55 @@ them, because there an upgrade is an ordinary `Request`.
 cutoff and a pinned log head (D-044, D-111). That stops every passport the thief makes up, because none is in the pinned
 history. It says nothing about status. The thief signs a clean list with the real key, and a passport the registrar had
 revoked, which *is* in the pinned history, is valid again at every gate. Currency mode only delays it: the thief signs
-heads too, and passes the honest `seq` with a few events. Measured on 21 December 2026 with throwaway keys; the drill keeps
-both gaps in view.
+heads too, and passes the honest `seq` with a few events. Measured on 21 December 2026 with throwaway keys; the drill
+keeps both gaps in view.
 
 *Decision:* a directory entry may carry `distrust_status`: base64url SHA-256 of the bytes a status publication signs
 (`bit_len`, `issued_at`, `status_list`, `uri`). It stands only beside `distrust_root`; without one, or not 32 bytes, the
 entry is malformed and the directory accredits no one. Where it stands:
 
-- that one publication counts for this registrar, for passports and links alike, and any other is `registrar_distrusted`,
-  whoever signed it;
-- the pin replaces the registrar's signature, the freshness window and the fresh head. The list counts for as long as the
-  directory does;
+- that one publication counts for this registrar, for passports and links alike, and any other is
+  `registrar_distrusted`, whoever signed it;
+- the pin replaces the registrar's signature, the freshness window and the fresh head. The list counts for as long as
+  the directory does;
 - a passport or link that names a status address other than the directory's stays `stale_status`, and a pinned list that
   cannot be read is `stale_status` too.
 
-*Filing one:* `DISTRUST_FROM_LEAF` takes `change.status` beside `change.head` (`cutoff-status`). It must be signed by the
-status key the directory lists. Once pinned it is never dropped. A new one needs the old one's text beside it
+*Filing one:* `DISTRUST_FROM_LEAF` takes `change.status` beside `change.head` (`cutoff-status`). It must be signed by
+the status key the directory lists. Once pinned it is never dropped. A new one needs the old one's text beside it
 (`change.status_was`) and may only add revocations.
 
-*Rejected:* the root signing a status list of its own (a new role for the root's key, and a list for it to run); treating
-all of a distrusted registrar's passports as revoked (its honest agents did nothing); letting a gate remember every
-revocation it has seen (useful, but a gate that never saw one is still fooled, and gates would then disagree).
+*Rejected:* the root signing a status list of its own (a new role for the root's key, and a list for it to run);
+treating all of a distrusted registrar's passports as revoked (its honest agents did nothing); letting a gate remember
+every revocation it has seen (useful, but a gate that never saw one is still fooled, and gates would then disagree).
 
 *Limits, said plainly:* nothing happens until the root signs and a gate loads the new directory. The root chooses which
 history stands; the tool cannot tell an honest list from one the thief signed, so people compare it with a mirror's copy
-from before the theft. One more revocation needs one more epoch. Whoever presents a passport must carry the pinned list's
-exact text. A new key for the same registrar is still not built. Releases up to 0.10.2: the Rust core and the edge gate
-refuse a directory with the field, the TypeScript and Python SDKs ignore the pin. So a release that reads it comes before
-any directory that carries one, as with D-111 and D-113.
+from before the theft. One more revocation needs one more epoch. Whoever presents a passport must carry the pinned
+list's exact text. A new key for the same registrar is still not built. Releases up to 0.10.2: the Rust core and the
+edge gate refuse a directory with the field, the TypeScript and Python SDKs ignore the pin. So a release that reads it
+comes before any directory that carries one, as with D-111 and D-113.
 
-*Held to:* `vectors/v1-gate` g46 to g53, `vectors/v1-currency` c19 and c20, `vectors/v1-link` l93 and l94, on the existing
-seeds, the earlier vectors unchanged; the ceremony tool's own tests, one refusal per rule; and `make registrar-theft`
-([drill](drills/REGISTRAR-KEY-THEFT.md)): a real registrar, copied and run by a thief, at the Node, edge and Python gates.
+*Held to:* `vectors/v1-gate` g46 to g53, `vectors/v1-currency` c19 and c20, `vectors/v1-link` l93 and l94, on the
+existing seeds, the earlier vectors unchanged; the ceremony tool's own tests, one refusal per rule; and `make
+registrar-theft` ([drill](drills/REGISTRAR-KEY-THEFT.md)): a real registrar, copied and run by a thief, at the Node,
+edge and Python gates.
 
 ## D-131 — A Python gate reads the chain rule out of the directory
 
-*Problem:* `Verifier.from_directory` copies each directory entry field by field, and `chains_bound_from_leaf` (D-113) was
-not among them. The rule itself was in `ainra.verify` and passed its vectors, whose anchors are written out by hand. A
-gate built from a signed directory never applied it: a delegation chain without its parties' passports was accepted, and
-an honest one that carried them was refused. From 0.10.0 to 0.10.2. Found by us on 21 December 2026, reading the same
-function for D-130. The core, the TypeScript SDK and the edge gate were right.
+*Problem:* `Verifier.from_directory` copies each directory entry field by field, and `chains_bound_from_leaf` (D-113)
+was not among them. The rule itself was in `ainra.verify` and passed its vectors, whose anchors are written out by hand.
+A gate built from a signed directory never applied it: a delegation chain without its parties' passports was accepted,
+and an honest one that carried them was refused. From 0.10.0 to 0.10.2. Found by us on 21 December 2026, reading the
+same function for D-130. The core, the TypeScript SDK and the edge gate were right.
 
-*Decision:* the field is carried, and three gate vectors ask the question through a signed directory: g54 (parties shown),
-g55 (left out), g56 (each at the other's hop). The Python gate failed all three before.
+*Decision:* the field is carried, and three gate vectors ask the question through a signed directory: g54 (parties
+shown), g55 (left out), g56 (each at the other's hop). The Python gate failed all three before.
 
-*The lesson:* this function had dropped fields before (the status key, its address and the distrust cutoff). A rule is not
-shipped until a vector reaches it the way a gate does, so a new directory field needs a `v1-gate` vector, not only a `v1`
-one. A Python test now also reads the core's list of entry fields and fails if one is not carried.
+*The lesson:* this function had dropped fields before (the status key, its address and the distrust cutoff). A rule is
+not shipped until a vector reaches it the way a gate does, so a new directory field needs a `v1-gate` vector, not only a
+`v1` one. A Python test now also reads the core's list of entry fields and fails if one is not carried.
+
+*Also fixed with it:* an entry whose `distrust_from_leaf` was not a log position (`-1`, `"0"`) was read by the
+TypeScript SDK as no cutoff at all, and turned into a number by the Python one. The core always refused the directory,
+as both now do (g57; g58 for `chains_bound_from_leaf`). Only the root could have signed one, and it never has.

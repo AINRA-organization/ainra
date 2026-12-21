@@ -20,9 +20,12 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 ### Security — Python gates did not ask for a delegation chain's passports
 
 - `Verifier.from_directory` (PyPI `ainra`, every release up to 0.10.2 that knows the rule, so 0.10.0 on) dropped
-  `chains_bound_from_leaf` from the signed directory. Where a registrar binds its chains (D-113), Node and edge gates ask
-  each delegator for its own passport; a Python gate accepted a chain without them, and refused one that had them. Fixed,
-  and three new gate vectors (g54 to g56) hold every gate to it (D-131).
+  `chains_bound_from_leaf` from the signed directory. Where a registrar binds its chains (D-113), Node and edge gates
+  ask each delegator for its own passport; a Python gate accepted a chain without them, and refused one that had them.
+  Fixed, and three new gate vectors (g54 to g56) hold every gate to it (D-131).
+- A directory entry whose log position is not one (`-1`, `"0"`) makes the whole directory refused in the TypeScript and
+  Python SDKs, as it always did in the core. TypeScript read a malformed `distrust_from_leaf` as no cutoff. Only the
+  root can sign such an entry, and it never has (g57, g58).
 - `Verifier.verify` in Python raised on a passport whose `status` member has the wrong shape. It now answers
   `schema_violation`, as it promises never to raise.
 
@@ -46,6 +49,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   the gates behave as before: new requests are refused, and an open answer runs to its end.
 - `@ainra/sdk`: `Verifier.hold(bundle, now)` does the full check once and returns a `HeldPassport`, whose
   `recheck(status, now)` takes about a microsecond.
+- `@ainra/middleware`: `ainraGate`, `ainraPrime` and `ainraLinkGate` also take a function that returns the current
+  verifier, so a refreshed directory counts for new requests and for answers already open.
 - `make stream-cut` shows it end to end, with a gate without `streams` beside it.
 
 ### Added — the root signs a suite policy, and retiring a suite is drilled (reference CLI 0.4.0)

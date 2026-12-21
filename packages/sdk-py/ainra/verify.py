@@ -119,6 +119,9 @@ def pinned_status_holds(anchor: dict, claimed_uri, pub: dict):
         return R.REGISTRAR_DISTRUSTED
     if pub.get("status_uri") != uri or digest != b64f(anchor.get("distrust_status"), 32):
         return R.REGISTRAR_DISTRUSTED
+    # The registrar's signature is not needed, but one that is not even text makes the bundle malformed, as at the edge.
+    if any(not isinstance(pub.get(k), (str, type(None))) for k in ("status_sig_ed25519", "status_sig_mldsa65")):
+        return R.SCHEMA_VIOLATION
     return True
 
 
@@ -193,6 +196,11 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         and isinstance(claims.get("status"), dict)
         and isinstance(claims.get("log"), dict)
     ):
+        return invalid(R.SCHEMA_VIOLATION)
+    # Where the passport's own revocation bit is: its shape is the schema's business in Rust and TypeScript too.
+    ref = claims["status"].get("status_list")
+    if not isinstance(ref, dict) or not isinstance(ref.get("uri"), str) or isinstance(ref.get("idx"), bool) \
+            or not isinstance(ref.get("idx"), int) or ref["idx"] < 0:
         return invalid(R.SCHEMA_VIOLATION)
     tier = claims["tier"]
     if tier not in TIERS or authority.get("class") not in CLASSES:

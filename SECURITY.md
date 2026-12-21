@@ -87,6 +87,49 @@ The historical examples in "Our posture" above are exactly that record: each one
 decision in the log. That is the standard your report will be held to — and the reason a good report here is
 permanent, not just patched.
 
+## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, fixed on main, not yet released)
+
+**What was wrong.** `AinraGate` and `AinraLinkGate` in the PyPI package `ainra` looked only at HTTP requests. A server
+hands an app its WebSocket connections separately, and the gates passed those on without looking for a passport. Every
+release up to 0.10.2 does this.
+
+**What it allowed.** Where an app serves WebSockets behind one of these gates, anybody could open one: no passport, a
+revoked one or a forged one. HTTP routes in the same app were always checked. The Node middleware never sees WebSocket
+upgrades, and its README now says to check them in the `upgrade` handler. The edge gate always checked them.
+
+**How it was found.** By us, on 21 December 2026, while teaching the gates to cut an answer that is still open when its
+agent is switched off. The gate checked `scope["type"] != "http"` and passed the rest on, which is right for a server's
+start and stop messages and wrong for a connection. Nothing in our tests opened a WebSocket.
+
+**The fix.** A WebSocket handshake is checked as a request is, and refused before the app sees it (D-129). A kind of
+connection the gate does not know raises an error instead of passing. Eight tests hold it, and each failed before.
+
+**What you should do.** No published release has the fix yet. Until one does, check a passport yourself on every
+WebSocket route, or do not serve WebSockets behind these gates. After you upgrade, a WebSocket client that sends no
+passport will be refused.
+
+## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, fixed on main, not yet released)
+
+**What was wrong.** When one agent acts for another, a registrar can bind its chains: the directory then says that each
+delegator must show its own passport (D-113). The Python package `ainra`, from 0.10.0 to 0.10.2, dropped that field
+while reading the signed directory, so a gate built from one never applied the rule.
+
+**What it allowed.** Such a gate accepted a chain that arrived without its delegators' passports, so it could not see
+that a delegator had expired or did not match. It also refused honest chains that did carry them. Nobody could forge a
+passport this way: the passport shown was still checked in full. The one published directory with the field is our test
+network's, where `registrar-07` binds its chains from leaf 7 on. The Rust core, `@ainra/sdk` and `@ainra/edge` read the
+field correctly.
+
+**How it was found.** By us, on 21 December 2026, reading the same function for another change. The rule had test
+vectors and Python passed them, but those vectors write the trust list out by hand. None reached the rule through a
+signed directory, which is how a gate gets it.
+
+**The fix.** The field is carried, and three new vectors put the question to every gate through a signed directory
+(D-131). Another test reads the core's own list of directory fields and fails if Python drops one.
+
+**What you should do.** No published release has the fix yet. If you accept delegation chains at a Python gate, know
+that it does not ask for the delegators' passports; the Node and edge gates do.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key

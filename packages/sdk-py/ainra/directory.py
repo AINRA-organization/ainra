@@ -30,6 +30,10 @@ from ._crypto import ed25519_verify, slh_dsa_sha2_128s_verify
 _ENTRY_STRINGS = ("registrar", "status_uri")
 
 
+def _is_u64(n) -> bool:
+    return isinstance(n, int) and not isinstance(n, bool) and 0 <= n < 2 ** 64
+
+
 def _reject():
     return {"accept": False}
 
@@ -62,11 +66,14 @@ def _verify_directory(v: dict) -> dict:
         for field in _ENTRY_STRINGS:
             if not isinstance(e.get(field), str):
                 return _reject()
+        # D-044, D-113: a log position is a u64 or it is absent. Rust and TypeScript refuse the directory otherwise.
+        for field in ("distrust_from_leaf", "chains_bound_from_leaf"):
+            if field in e and not _is_u64(e[field]):
+                return _reject()
         # D-111: a pinned head is meaningful only beside a cutoff, and is exactly 32 bytes; anything else is a
         # malformed entry, and a directory with one accredits no one (mirrors ``Directory::accredit``).
         if "distrust_root" in e:
-            cut = e.get("distrust_from_leaf")
-            if b64f(e.get("distrust_root"), 32) is None or not isinstance(cut, int) or isinstance(cut, bool):
+            if b64f(e.get("distrust_root"), 32) is None or "distrust_from_leaf" not in e:
                 return _reject()
         # D-130: a pinned status publication only beside a pinned head, and exactly 32 bytes, by the same rule.
         if "distrust_status" in e:

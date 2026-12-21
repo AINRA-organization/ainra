@@ -72,6 +72,8 @@ return g.allow ? g.hold(await fetch(request, { signal: g.signal })) : g.response
 - **Each look here is a full check, about 7 ms of CPU.** A thousand open answers at the default ten seconds are most of
   one core; raise `everyMs` if that is too much.
 - For a WebSocket, close it yourself when `g.signal` aborts.
+- **This gate keeps the directory it was made with,** for open answers too. After a refresh, make a new gate. Set
+  `policy: { maxDirectoryAgeS }` so that a gate nobody replaced stops accepting.
 
 ## Replaying the test vectors is a different import
 

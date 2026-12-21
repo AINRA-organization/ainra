@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from ainra import AinraGate, AinraLinkGate, DecisionLog, StreamCut, Streams, Verifier, watch_passport
 from ainra.decision import verify_chain
 from ainra.stream import share_source
+from ainra.verdict import Verdict
 
 ROOT = Path(__file__).resolve().parents[3]
 FX = ROOT / "packages" / "middleware" / "test" / "fixtures"
@@ -251,6 +252,34 @@ class TestOpenAnswers(unittest.IsolatedAsyncioTestCase):
         clock[0] = NOW + 3600
         time.sleep(0.03)  # the loop cannot run here
         self.assertFalse(w.check())
+        self.assertEqual(w.reason, "stale_status")
+
+    async def test_an_older_genuine_list_never_takes_the_place_of_a_newer_one(self):
+        # No fixture holds one list signed twice, so the judge here is a plain one: every list is genuine for 300 seconds.
+        class Plain:
+            def verify(self, b, t):
+                return Verdict(t - b["status_issued_at"] <= 300, None if t - b["status_issued_at"] <= 300 else "stale_status")
+
+        clock, news, asked = [NOW + 200], [{**CLEAR, "issued_at": NOW + 200}], []
+
+        async def source(uri):
+            asked.append(uri)
+            return news[0]
+
+        async def looks(n):
+            asked.clear()
+            self.assertTrue(await _until(lambda: len(asked) >= n))
+
+        w = watch_passport(Plain(), VALID, source, lambda: clock[0], every=EVERY)
+        looking = asyncio.ensure_future(w.run())
+        await looks(2)
+        news[0] = CLEAR
+        await looks(3)
+        clock[0] = NOW + 450
+        await looks(3)
+        self.assertIsNone(w.reason, "judged by the newer list")
+        clock[0] = NOW + 501
+        await asyncio.wait_for(looking, 3)
         self.assertEqual(w.reason, "stale_status")
 
     async def test_many_answers_ask_the_source_once(self):

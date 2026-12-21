@@ -19,6 +19,7 @@ import pathlib
 import unittest
 import zlib
 
+from ainra._canon import canon_bytes
 from ainra import Verifier
 from ainra.verify import verify as verify_primitive
 
@@ -171,13 +172,31 @@ class TestDirectoryPolicyIsCarried(unittest.TestCase):
             if where is not None:
                 self.assertIn(where, info, f"{f}: the core's directory entry has it and from_directory drops it")
 
+    def test_a_malformed_log_position_refuses_the_directory(self):
+        # The roots here are the test's own, so that a directory with a malformed entry is truly signed.
+        from unittest import mock
+        import ainra.directory as d
+        for field in ("distrust_from_leaf", "chains_bound_from_leaf"):
+            for value, good in ((None, False), ("0", False), (-1, False), (True, False), (1.5, False), (2 ** 64, False),
+                                (0, True), (7, True)):
+                doc = json.loads(json.dumps(self.directory))
+                doc["entries"][0][field] = value
+                with mock.patch.object(d, "canon_bytes", lambda _: b"m"), \
+                        mock.patch.object(d, "ed25519_verify", lambda *_: True), \
+                        mock.patch.object(d, "slh_dsa_sha2_128s_verify", lambda *_: True):
+                    v = Verifier.from_directory(doc, self.roots["root_ed25519"], self.roots["root_slh"])
+                self.assertEqual(v is not None, good, f"{field}: {value!r}")
+
     def test_a_status_member_of_the_wrong_shape_is_an_answer_and_not_an_exception(self):
         v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
         now = json.loads((ART / "meta.json").read_text())["now"]
         bundle = json.loads((ART / "bundle-valid.json").read_text())
         c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))
-        for status in ("x", ["a"], 5, {"status_list": "x"}):
-            claims = base64.urlsafe_b64encode(json.dumps({**c, "status": status}).encode()).rstrip(b"=").decode()
+        ref = c["status"]["status_list"]
+        for status in ("x", ["a"], 5, {"status_list": "x"}, {}, *({"status_list": {**ref, **odd}} for odd in (
+                {"idx": -1}, {"idx": True}, {"idx": "0"}, {"uri": 5}))):
+            # Canonical, or the bytes alone would be refused and the member never looked at.
+            claims = base64.urlsafe_b64encode(canon_bytes({**c, "status": status})).rstrip(b"=").decode()
             self.assertEqual(v.verify({**bundle, "claims": claims}, now).reason, "schema_violation", status)
 
     def test_the_shipped_verifier_kit_bundle_verifies(self):

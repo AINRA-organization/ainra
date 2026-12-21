@@ -68,7 +68,7 @@ def _authenticate_status(anchors: dict, pres: dict, mandatory: bool = True) -> s
         return R.STALE_STATUS if mandatory else None
     entry = claims.get("status")
     entry = entry.get("status_list") if isinstance(entry, dict) else None
-    if not isinstance(entry, dict):
+    if not isinstance(entry, dict) or not isinstance(entry.get("uri"), str):
         return None  # a passport with no readable status member is malformed: the main path's business, never a raise
     claimed = entry.get("uri")
     pinned = pinned_status_holds(info, claimed, pres)

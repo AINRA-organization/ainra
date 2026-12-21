@@ -104,6 +104,33 @@ test("a judge that breaks cuts; a reader who leaves ends the watch; an origin's 
   await assert.rejects(origin.text(), /origin broke/);
 });
 
+test("an older genuine list never takes the place of a newer one", async () => {
+  // No fixture holds one list signed twice, so the judge here is a plain one: every list is genuine for 300 seconds.
+  let news = { ...CLEAR, issued_at: NOW + 200 }, now = NOW + 200, asked = 0;
+  const plain = (json, t) => (t - JSON.parse(json).status_issued_at > 300 ? { status: "invalid", reason: "stale_status" } : { status: "valid" });
+  const w = watch({ judge: plain, source: () => { asked++; return news; }, now: () => now });
+  assert.ok(await until(() => asked >= 2) && w.reason === undefined);
+  news = CLEAR; asked = 0;
+  assert.ok(await until(() => asked >= 3));
+  now = NOW + 450; asked = 0;
+  assert.ok(await until(() => asked >= 3));
+  assert.equal(w.reason, undefined, "judged by the newer list");
+  now = NOW + 501;
+  assert.ok(await until(() => w.reason === "stale_status"));
+});
+
+test("a process that slept does not send one more piece on an old decision", async () => {
+  let now = NOW, give;
+  const body = new ReadableStream({ pull(c) { return new Promise((r) => { give = () => { c.enqueue(new TextEncoder().encode("word\n")); r(); }; }); } });
+  const w = watch({ everyMs: 1000, now: () => now });
+  const reader = holdResponse(new Response(body), w).body.getReader();
+  const next = reader.read();
+  assert.ok(await until(() => give !== undefined));
+  now = NOW + 3600;
+  const end = performance.now() + 1010; give(); while (performance.now() < end); // the timers cannot run here
+  await assert.rejects(next, /stale_status/);
+});
+
 test("a gate asked to cut answers with no way to hear of a switch-off refuses to start", async () => {
   await assert.rejects(createAinraEdgeGate({ directory, roots, audience: AUD, streams: {} }), /streams.source/);
   assert.throws(() => watch({ everyMs: 0 }), /everyMs/);

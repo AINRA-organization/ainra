@@ -145,6 +145,51 @@ test("a verifier replaced on a directory refresh is the one that judges", async 
   assert.ok(await until(() => broken.reason === "schema_violation"), "a judge that breaks does not keep a stream open");
 });
 
+test("a gate given a function asks it at every request and every look; no verifier is a refusal", { timeout: 10_000 }, async () => {
+  let current = verifier; const cuts = [];
+  const s = await streaming(ainraGate(() => current, { now: () => NOW, streams: { everyMs: EVERY, source: () => CLEAR, onCut: (r) => cuts.push(r) } }));
+  try {
+    const got = await s.read(header(valid));
+    await sleep(EVERY * 4);
+    assert.ok(got.bytes > 0 && !got.dropped);
+    // The directory was refreshed, and this gate's new verifier refuses the registrar.
+    current = Verifier.fromDirectoryB64(fx("directory.json"), roots.root_ed25519, roots.root_slh, "F2", false, "", { deny: ["registrar-07"] });
+    assert.ok(await until(() => got.dropped), "an answer already open is cut");
+    assert.deepEqual(cuts, ["denied_by_policy"]);
+    assert.equal((await s.read(header(valid))).status, 403, "and a new request is refused");
+    for (const broken of [null, undefined]) { current = broken; assert.equal((await s.read(header(valid))).status, 403); }
+  } finally { s.close(); }
+  const thrown = await streaming(ainraGate(() => { throw new Error("refresh failed"); }, { now: () => NOW }));
+  try { assert.equal((await thrown.read(header(valid))).status, 403); } finally { thrown.close(); }
+});
+
+test("an older genuine list never takes the place of a newer one", async () => {
+  // Lists of any date need a key that signs them, so this verifier's anchor carries the test's own status key.
+  const sdk = createRequire(new URL("../../sdk-ts/package.json", import.meta.url));
+  const { ed25519 } = await import(pathToFileURL(sdk.resolve("@noble/curves/ed25519")).href);
+  const { ml_dsa65 } = await import(pathToFileURL(sdk.resolve("@noble/post-quantum/ml-dsa")).href);
+  const { canonicalize } = await import("@ainra/sdk");
+  const edKey = ed25519.utils.randomPrivateKey(), ml = ml_dsa65.keygen(new Uint8Array(32).fill(5));
+  const v = Verifier.fromDirectoryB64(fx("directory.json"), roots.root_ed25519, roots.root_slh);
+  v.anchors["registrar-07"].statusKey = { ed25519: ed25519.getPublicKey(edKey), mldsa65: ml.publicKey };
+  const list = (t) => {
+    const m = new TextEncoder().encode(canonicalize({ bit_len: CLEAR.bit_len, issued_at: t, status_list: CLEAR.status_list_b64, uri: CLEAR.uri }));
+    return { ...CLEAR, issued_at: t, sig_ed25519: Buffer.from(ed25519.sign(m, edKey)).toString("base64url"), sig_mldsa65: Buffer.from(ml_dsa65.sign(ml.secretKey, m)).toString("base64url") };
+  };
+  const first = list(NOW), newer = list(NOW + 200); // signed once: signing takes longer than a look
+  let news = newer, now = NOW + 200, asked = 0;
+  const bundle = { ...valid, status_issued_at: first.issued_at, status_sig_ed25519: first.sig_ed25519, status_sig_mldsa65: first.sig_mldsa65 };
+  const w = watchPassport(v, bundle, { source: () => { asked++; return news; }, everyMs: 20, now: () => now });
+  assert.ok(await until(() => asked >= 2) && w.reason === undefined);
+  news = first; asked = 0; // a mirror that fell behind, or replays
+  assert.ok(await until(() => asked >= 3));
+  now = NOW + 450; asked = 0; // the older list is too old now, the newer one is not
+  assert.ok(await until(() => asked >= 3));
+  assert.equal(w.reason, undefined, "judged by the newer list");
+  now = NOW + 501;
+  assert.ok(await until(() => w.reason === "stale_status"), "and the newer one ages like any other");
+});
+
 test("a process that slept does not send one more piece on an old decision", async () => {
   let now = NOW;
   const w = watchPassport(verifier, valid, { source: () => CLEAR, everyMs: 30, now: () => now });

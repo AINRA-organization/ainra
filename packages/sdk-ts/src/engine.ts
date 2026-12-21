@@ -1240,6 +1240,10 @@ function authenticateStatus(info: RegistrarInfo, claimedUri: string, bundle: Pre
       throw new Reject("registrar_distrusted");
     }
     if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
+    // The registrar's signature is not needed, but one that is not even text makes the bundle malformed, as at the edge.
+    for (const s of [bundle.status_sig_ed25519, bundle.status_sig_mldsa65] as unknown[]) {
+      if (s !== undefined && s !== null && typeof s !== "string") throw new Reject("schema_violation");
+    }
     return "root";
   }
   const sigEd = bundle.status_sig_ed25519;
@@ -1499,8 +1503,9 @@ export class Verifier {
 
   /** Verify a presentation, and on `valid` keep its passport to look at again later for a fraction of the cost (D-128).
    *
-   *  A later look asks only what can have changed since: the signed status list and its age, the end of the passport,
-   *  the window of the certificate its checkpoint was signed under, and this gate's own policy. The signatures and the
+   *  A later look asks only what can have changed since: the signed status list and its age, the end of the passport and
+   *  of each delegator's passport shown with it (D-113), the window of the certificate its checkpoint was signed under,
+   *  and this gate's own policy. The signatures and the
    *  log proof cover the same bytes as before, against the same directory. With a newer directory comes a new
    *  `Verifier`: hold the passport again with that one. The running copy's proof is made per request and is not looked
    *  at again; its credential's own end is the caller's to enforce. In currency mode every look is a full check. */
@@ -1514,8 +1519,11 @@ export class Verifier {
     const p = parseChecked(dec(passport.claims));
     const info = this.anchors[parseDidRegistrar(p.iss) as string];
     const signed = decodeCheckpointSig(passport.checkpoint_sig);
-    // A checkpoint pinned by the directory (D-111) stands without its certificate; it was the pinned one a moment ago.
-    const cert = signed.mode === "delegate" && info.distrustFromLeaf === undefined ? signed.cert : null;
+    // A checkpoint pinned by the directory (D-111) stands without its certificate; it was the pinned one a moment ago. A
+    // cutoff alone (D-044) pins nothing: that registrar's checkpoints still need theirs.
+    const cert = signed.mode === "delegate" && info.distrustRoot === undefined ? signed.cert : null;
+    // Shown only where the directory binds chains, or the full check would have refused the passport.
+    const parties = (passport.chain_parties ?? []).map((q) => parseChecked(dec(q.claims)));
     const recheck = (status: StatusFields, t: number): Verdict => {
       const b: PresentedBundle = { ...passport, ...status };
       if (this.currency) return this.verify(b, t); // it compares fresh heads across presentations
@@ -1527,6 +1535,7 @@ export class Verifier {
         if (list.by === "registrar" && (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness])) return invalid("stale_status");
         if (statusBit(list.packed, list.len, p.statusIdx)) return invalid("revoked");
         if (cert && (t < cert.nbf || t >= cert.exp)) return invalid("checkpoint_invalid");
+        if (parties.some((q) => t < q.nbf || t >= q.exp)) return invalid("chain_party_unbound");
         return applyGatePolicy(VALID, p.sub, this.directoryIssuedAt, t, this.policy);
       } catch (e) {
         return invalid(e instanceof Reject ? e.reason : "schema_violation");
@@ -1761,9 +1770,10 @@ export function verifyDirectory(d: WireDirectory, rootEd25519: Uint8Array, rootS
     const info: RegistrarInfo = {
       issuerKey: { ed25519: ed, mldsa65: ml },
       logRootKey: lr,
-      distrustFromLeaf: typeof e.distrust_from_leaf === "number" ? e.distrust_from_leaf : undefined,
+      distrustFromLeaf: e.distrust_from_leaf,
     };
-    // D-113: a u64 or nothing — serde refuses anything else on the Rust side, so the directory does not decode there.
+    // D-044, D-113: a u64 or nothing. Serde refuses anything else on the Rust side, so the directory does not decode there.
+    if (e.distrust_from_leaf !== undefined && !isU64(e.distrust_from_leaf)) return null;
     if (e.chains_bound_from_leaf !== undefined) {
       if (!isU64(e.chains_bound_from_leaf)) return null;
       info.chainsBoundFromLeaf = e.chains_bound_from_leaf;

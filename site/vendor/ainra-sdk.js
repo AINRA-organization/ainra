@@ -7194,6 +7194,9 @@ function authenticateStatus(info, claimedUri, bundle) {
       throw new Reject("registrar_distrusted");
     }
     if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
+    for (const s of [bundle.status_sig_ed25519, bundle.status_sig_mldsa65]) {
+      if (s !== void 0 && s !== null && typeof s !== "string") throw new Reject("schema_violation");
+    }
     return "root";
   }
   const sigEd = bundle.status_sig_ed25519;
@@ -7322,8 +7325,9 @@ var Verifier = class _Verifier {
   }
   /** Verify a presentation, and on `valid` keep its passport to look at again later for a fraction of the cost (D-128).
    *
-   *  A later look asks only what can have changed since: the signed status list and its age, the end of the passport,
-   *  the window of the certificate its checkpoint was signed under, and this gate's own policy. The signatures and the
+   *  A later look asks only what can have changed since: the signed status list and its age, the end of the passport and
+   *  of each delegator's passport shown with it (D-113), the window of the certificate its checkpoint was signed under,
+   *  and this gate's own policy. The signatures and the
    *  log proof cover the same bytes as before, against the same directory. With a newer directory comes a new
    *  `Verifier`: hold the passport again with that one. The running copy's proof is made per request and is not looked
    *  at again; its credential's own end is the caller's to enforce. In currency mode every look is a full check. */
@@ -7340,7 +7344,8 @@ var Verifier = class _Verifier {
     const p = parseChecked(dec(passport.claims));
     const info = this.anchors[parseDidRegistrar(p.iss)];
     const signed = decodeCheckpointSig(passport.checkpoint_sig);
-    const cert = signed.mode === "delegate" && info.distrustFromLeaf === void 0 ? signed.cert : null;
+    const cert = signed.mode === "delegate" && info.distrustRoot === void 0 ? signed.cert : null;
+    const parties = (passport.chain_parties ?? []).map((q) => parseChecked(dec(q.claims)));
     const recheck = (status, t) => {
       const b = { ...passport, ...status };
       if (this.currency) return this.verify(b, t);
@@ -7351,6 +7356,7 @@ var Verifier = class _Verifier {
         if (list.by === "registrar" && (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness])) return invalid("stale_status");
         if (statusBit(list.packed, list.len, p.statusIdx)) return invalid("revoked");
         if (cert && (t < cert.nbf || t >= cert.exp)) return invalid("checkpoint_invalid");
+        if (parties.some((q) => t < q.nbf || t >= q.exp)) return invalid("chain_party_unbound");
         return applyGatePolicy(VALID, p.sub, this.directoryIssuedAt, t, this.policy);
       } catch (e) {
         return invalid(e instanceof Reject ? e.reason : "schema_violation");
@@ -7496,8 +7502,9 @@ function verifyDirectory(d, rootEd25519, rootSlh) {
     const info = {
       issuerKey: { ed25519: ed, mldsa65: ml },
       logRootKey: lr,
-      distrustFromLeaf: typeof e.distrust_from_leaf === "number" ? e.distrust_from_leaf : void 0
+      distrustFromLeaf: e.distrust_from_leaf
     };
+    if (e.distrust_from_leaf !== void 0 && !isU64(e.distrust_from_leaf)) return null;
     if (e.chains_bound_from_leaf !== void 0) {
       if (!isU64(e.chains_bound_from_leaf)) return null;
       info.chainsBoundFromLeaf = e.chains_bound_from_leaf;

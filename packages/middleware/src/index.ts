@@ -302,6 +302,26 @@ function recordDecision(log: DecisionLog, raw: unknown, result: GateResult, req:
     console.error(`ainra: decision not recorded: ${(e as Error).message}`);
   }
 }
+/** The verifier a gate uses, or a function that returns the current one (D-128). Give the function when the directory is
+ *  refreshed while the gate runs: it is asked at every request and at every look at an open answer, so a registrar the
+ *  root has distrusted meanwhile is refused, and cut, from then on. Return the same object until there is a new one. */
+export type CurrentVerifier = Verifier | (() => Verifier);
+/** What stands in when that function gives no verifier: a refresh that failed must refuse, and never crash the server. */
+const NO_VERIFIER = {
+  verify: () => DENY_SCHEMA, hold: () => DENY_SCHEMA, verifyLink: () => ({ verdict: "invalid", reason: "schema_violation" }),
+} as unknown as Verifier;
+function currentOf(v: CurrentVerifier): Verifier {
+  if (typeof v !== "function") return v;
+  try {
+    const now = v();
+    if (now) return now;
+    console.error("ainra: no verifier from the function given to the gate; refusing");
+  } catch (e) {
+    console.error(`ainra: no verifier from the function given to the gate; refusing: ${(e as Error)?.message ?? e}`);
+  }
+  return NO_VERIFIER;
+}
+
 /**
  * Connect/Express middleware. Reads the presentation from the configured header (or `req.body.ainra_passport`),
  * verifies it, and either calls `next()` (attaching `req.ainra`) or responds **403 fail-closed** with the reason.
@@ -311,7 +331,7 @@ function recordDecision(log: DecisionLog, raw: unknown, result: GateResult, req:
  * app.use("/agent", ainraGate(verifier));   // every /agent request must carry a valid passport
  * ```
  */
-export function ainraGate(verifier: Verifier, opts: GateOptions = {}) {
+export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
   const header = (opts.header ?? "x-ainra-passport").toLowerCase();
   const popHeader = (opts.popHeader ?? POP_HEADER).toLowerCase();
   const source = opts.streams && shareSource(opts.streams.source);
@@ -325,7 +345,7 @@ export function ainraGate(verifier: Verifier, opts: GateOptions = {}) {
     const result: GateResult =
       raw === undefined || blind
         ? { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) }
-        : judgeRequest(verifier, Array.isArray(raw) ? raw[0] : raw, {
+        : judgeRequest(currentOf(verifier), Array.isArray(raw) ? raw[0] : raw, {
             ...opts,
             binding: opts.requireSignature ? bindingFromReq(req) : undefined,
             pop: Array.isArray(popRaw) ? popRaw[0] : popRaw,
@@ -339,7 +359,7 @@ export function ainraGate(verifier: Verifier, opts: GateOptions = {}) {
         // Asked to cut answers on a response that cannot be cut: say so now, not on the day somebody is switched off.
         if (!canHold(res)) throw new TypeError("ainraGate: `streams` needs a Node response (write, end, destroy, once)");
         const s = opts.streams;
-        const watch = watchPassport(verifier, bundle as unknown as Record<string, unknown>, {
+        const watch = watchPassport(() => currentOf(verifier), bundle as unknown as Record<string, unknown>, {
           source, everyMs: s.everyMs, now: opts.now, held,
           onCut: (reason) => {
             if (opts.decisions) recordDecision(opts.decisions, raw, { ...result, allow: false, reason }, req, opts);
@@ -377,7 +397,7 @@ export function ainraGate(verifier: Verifier, opts: GateOptions = {}) {
  * app.use("/agent", ainraGate(verifier, { store, requireSignature: true, seenNonce }));
  * ```
  */
-export function ainraPrime(verifier: Verifier, opts: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
+export function ainraPrime(verifier: CurrentVerifier, opts: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
   return (req: ReqLike, res: ResLike): void => {
     const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
     let body: unknown = req.body;
@@ -391,7 +411,7 @@ export function ainraPrime(verifier: Verifier, opts: { store: PresentationStore;
     };
     if (!body || typeof body !== "object" || Array.isArray(body)) return deny("schema_violation");
     if ((req.method ?? "POST").toUpperCase() !== "POST") return deny("schema_violation");
-    const result = checkRequest(verifier, body, { now: () => now });
+    const result = checkRequest(currentOf(verifier), body, { now: () => now });
     res.setHeader("x-ainra-verdict", verdictHeaderValue(result.event));
     if (!result.allow) return deny(result.reason ?? "schema_violation");
     const bundle = body as Record<string, unknown> & { instance?: { exp?: unknown } };
@@ -440,7 +460,7 @@ export interface VerifiedToken { key: Uint8Array; issuer: string }
  * With `verifiedToken` (D-110) the key is an issuer's, and a pass means the ISSUER has an accountable operator and is
  * not revoked (`req.ainraLink.issuer` names it). It says nothing about the agent the token names.
  */
-export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
+export function ainraLinkGate(verifier: CurrentVerifier, opts: LinkGateOptions) {
   if (!opts.verifiedKey === !opts.verifiedToken) throw new Error("ainraLinkGate: give verifiedKey or verifiedToken, one of them");
   const clock = opts.now ?? (() => Math.floor(Date.now() / 1000));
   const again = opts.streams && shareSource(() => opts.source());
@@ -472,7 +492,7 @@ export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
         link = linkFromIndex(index, status, tp);
       } catch { link = null; }
       held = link;
-      r = link ? verifier.verifyLink(link, key, t, opts.capability?.(req), issuer) : { verdict: "invalid", reason: "not_linked" };
+      r = link ? currentOf(verifier).verifyLink(link, key, t, opts.capability?.(req), issuer) : { verdict: "invalid", reason: "not_linked" };
     }
     const recordLink = (at: number, r: LinkVerdict | { verdict: "invalid"; reason: string }) => {
       if (!opts.decisions || !tp) return;
@@ -497,7 +517,7 @@ export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
         if (!canHold(res)) throw new TypeError("ainraLinkGate: `streams` needs a Node response (write, end, destroy, once)");
         const s = opts.streams, k = key, print = tp;
         const judge = (l: NonNullable<typeof held>) => {
-          const v = verifier.verifyLink(l, k, clock(), opts.capability?.(req), issuer);
+          const v = currentOf(verifier).verifyLink(l, k, clock(), opts.capability?.(req), issuer);
           return v.verdict === "valid" ? null : v.reason;
         };
         let last = held;

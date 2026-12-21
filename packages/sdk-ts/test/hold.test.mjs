@@ -81,15 +81,60 @@ test("at the far edges of its life the short look and the full check still agree
     return { ...status(of), status_issued_at: t, status_sig_ed25519: Buffer.from(ed25519.sign(m, edKey)).toString("base64url"), status_sig_mldsa65: Buffer.from(ml_dsa65.sign(ml.secretKey, m)).toString("base64url") };
   };
   const claims = JSON.parse(Buffer.from(valid.claims, "base64url").toString("utf8")), cert = valid.checkpoint_sig.cert ?? valid.checkpoint_sig;
-  const full = own(make()), h = own(make()).hold({ ...valid, ...list(NOW) }, NOW);
-  assert.equal(h.verdict, "valid");
-  const seen = new Set();
-  for (const edge of [claims.nbf, claims.exp, cert.nbf, cert.exp].filter(Number.isSafeInteger)) for (const t of [edge - 1, edge, edge + 1]) for (const of of [valid, revoked]) {
-    const s = list(t, of), a = h.held.recheck(s, t), b = full.verify({ ...valid, ...s }, t);
-    assert.deepEqual(a, b, `at ${t}`);
-    seen.add(a.reason ?? a.verdict);
+  // The second registrar is distrusted from a later leaf on, with no head pinned (D-044): its certificates still end.
+  const cutoff = (v) => { v.anchors["registrar-07"].distrustFromLeaf = 2 ** 40; return v; };
+  for (const as of [(v) => v, cutoff]) {
+    const full = as(own(make())), h = as(own(make())).hold({ ...valid, ...list(NOW) }, NOW);
+    assert.equal(h.verdict, "valid");
+    const seen = new Set();
+    for (const edge of [claims.nbf, claims.exp, cert.nbf, cert.exp].filter(Number.isSafeInteger)) for (const t of [edge - 1, edge, edge + 1]) for (const of of [valid, revoked]) {
+      const s = list(t, of), a = h.held.recheck(s, t), b = full.verify({ ...valid, ...s }, t);
+      assert.deepEqual(a, b, `at ${t}`);
+      seen.add(a.reason ?? a.verdict);
+    }
+    assert.deepEqual([...seen].sort(), ["checkpoint_invalid", "expired", "not_yet_valid", "revoked", "valid"], "every edge was really met");
   }
-  assert.deepEqual([...seen].sort(), ["checkpoint_invalid", "expired", "not_yet_valid", "revoked", "valid"], "every edge was really met");
+});
+
+test("a delegator's passport that ends first ends the held passport too (D-113)", async () => {
+  // The corpus' delegators live as long as their delegate, so this re-signs g54 with an issuer key and a log of its own:
+  // the first delegator's window is made shorter on both sides, and the log's new head is pinned instead of signed.
+  const { ed25519 } = await import("@noble/curves/ed25519");
+  const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa");
+  const { sha256 } = await import("@noble/hashes/sha2");
+  const g = JSON.parse(readFileSync(new URL("../../../vectors/v1-gate/g54-bound-chain-with-its-parties.json", import.meta.url), "utf8"));
+  const b64 = (x) => Buffer.from(x).toString("base64url"), open = (c) => JSON.parse(Buffer.from(c, "base64url").toString("utf8"));
+  const bytes = (o) => new TextEncoder().encode(canonicalize(o)), H = (...p) => sha256(Buffer.concat(p.map((x) => Buffer.from(x))));
+  const leaf = (m) => H([0], m), body = ({ log, ...c }) => bytes(c);
+  const edKey = ed25519.utils.randomPrivateKey(), ml = ml_dsa65.keygen(new Uint8Array(32).fill(9));
+  const signed = (claims) => ({ claims: b64(claims), issuer_sig: { ed25519: b64(ed25519.sign(claims, edKey)), mldsa65: b64(ml_dsa65.sign(ml.secretKey, claims)) } });
+  const subject = open(g.bundle.claims), [first, second] = g.bundle.chain_parties.map((q) => open(q.claims));
+  Object.assign(first, { nbf: 1500, exp: 2500 });
+  const leaves = [...subject.act_chain.map((h) => leaf(bytes({ from: h.from, to: h.to, granted: h.granted, exp: h.exp }))), leaf(body(first)), leaf(body(second)), leaf(body(subject))];
+  while (leaves.length < 8) leaves.push(leaf([leaves.length]));
+  const rows = [leaves]; while (rows.at(-1).length > 1) rows.push(rows.at(-1).filter((_, i) => i % 2 === 0).map((l, i) => H([1], l, rows.at(-1)[2 * i + 1])));
+  const proof = (i) => rows.slice(0, -1).map((r, k) => b64(r[(i >> k) ^ 1]));
+  const at = subject.act_chain.length, root = rows.at(-1)[0];
+  const bundle = {
+    ...g.bundle, ...signed(bytes(subject)), leaf_index: at + 2, inclusion_proof: proof(at + 2),
+    hop_proofs: subject.act_chain.map((_, i) => ({ leaf_index: i, proof: proof(i) })),
+    chain_parties: [first, second].map((c, i) => ({ ...signed(bytes(c)), leaf_index: at + i, inclusion_proof: proof(at + i) })),
+    checkpoint: { ...g.bundle.checkpoint, size: 8, root: b64(root) },
+  };
+  const verifier = () => {
+    const v = Verifier.fromDirectoryB64(g.directory, g.roots.root_ed25519, g.roots.root_slh, "F3");
+    const info = v.anchors[subject.iss.split(":")[2]];
+    Object.assign(info, { issuerKey: { ed25519: ed25519.getPublicKey(edKey), mldsa65: ml.publicKey }, distrustFromLeaf: 8, distrustRoot: root, chainsBoundFromLeaf: 0 });
+    return v;
+  };
+  const full = verifier(), h = verifier().hold(bundle, g.now), seen = new Set();
+  assert.equal(h.verdict, "valid", h.reason);
+  for (const t of [g.now, 2499, 2500, 2501, 2999, 3000]) {
+    const a = h.held.recheck(status(bundle), t);
+    assert.deepEqual(a, full.verify(bundle, t), `at ${t}`);
+    seen.add(`${t} ${a.reason ?? a.verdict}`);
+  }
+  assert.ok(seen.has("2499 valid") && seen.has("2500 chain_party_unbound") && seen.has("3000 expired"), [...seen].join(", "));
 });
 
 test("what is held is what was verified, whatever happens to the caller's object", () => {

@@ -5158,6 +5158,41 @@ fn gate_vectors() -> Vec<Value> {
             out.push(v);
         }
     }
+
+    // ── A log position that is not a number (D-044, D-113) ───────────────────────────────────────────────────────
+    // Both roots really signed these, so only the shape can refuse them. The TypeScript SDK read the first as no cutoff
+    // at all until 21 December 2026.
+    for (name, field) in [
+        (
+            "g57-distrust-cutoff-not-a-log-position",
+            "distrust_from_leaf",
+        ),
+        (
+            "g58-chain-cutoff-not-a-log-position",
+            "chains_bound_from_leaf",
+        ),
+    ] {
+        let mut body = directory.clone();
+        body["entries"][0][field] = json!(-1);
+        let map = body.as_object_mut().expect("a directory is an object");
+        map.remove("sig_root_ed25519");
+        map.remove("sig_root_slh");
+        let msg = canon::canonicalize(&body).expect("canon dir").into_bytes();
+        body["sig_root_ed25519"] = json!(b64::encode(&root_ed.sign(&msg)));
+        body["sig_root_slh"] = json!(b64::encode(&root_slh.sign(&msg).expect("slh sign")));
+        let mut v = json!({
+            "name": name,
+            "description": format!("both roots signed an entry whose {field} is -1: a malformed entry, and a directory with one accredits no one"),
+            "directory": body, "roots": roots, "bundle": val(&good), "now": now, "audience": "", "freshness": "F2",
+        });
+        let got = ainra_adapter::gate_vector_result(&v);
+        if got["verdict"] != json!("no_gate") {
+            eprintln!("GATE VECTOR {name} exists to test `no_gate` but the core says {got}");
+            std::process::exit(1);
+        }
+        v["expect"] = got;
+        out.push(v);
+    }
     out
 }
 
@@ -5661,7 +5696,7 @@ fn emit_gate(dir: &str) {
         "count": vectors.len(),
         "accept": accept,
         "reject": vectors.len() - accept,
-        "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
+        "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory, g57 and g58 to refusing a log position that is not one. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
     });
     std::fs::write(
         Path::new(dir).join("manifest.json"),
