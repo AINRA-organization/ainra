@@ -13,7 +13,7 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
-// ../../../ainra/packages/sdk-ts/node_modules/fflate/esm/browser.js
+// node_modules/fflate/esm/browser.js
 var u8 = Uint8Array;
 var u16 = Uint16Array;
 var i32 = Int32Array;
@@ -433,10 +433,10 @@ function enc(v) {
   return "{" + keys.map((k) => JSON.stringify(k) + ":" + enc(o[k])).join(",") + "}";
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/crypto.js
+// node_modules/@noble/hashes/esm/crypto.js
 var crypto = typeof globalThis === "object" && "crypto" in globalThis ? globalThis.crypto : void 0;
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/utils.js
+// node_modules/@noble/hashes/esm/utils.js
 function isBytes(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
 }
@@ -572,7 +572,7 @@ function randomBytes(bytesLength = 32) {
   throw new Error("crypto.getRandomValues must be defined");
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/_md.js
+// node_modules/@noble/hashes/esm/_md.js
 function setBigUint64(view, byteOffset, value, isLE2) {
   if (typeof view.setBigUint64 === "function")
     return view.setBigUint64(byteOffset, value, isLE2);
@@ -728,7 +728,7 @@ var SHA512_IV = /* @__PURE__ */ Uint32Array.from([
   327033209
 ]);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/_u64.js
+// node_modules/@noble/hashes/esm/_u64.js
 var U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
 var _32n = /* @__PURE__ */ BigInt(32);
 function fromBig(n, le = false) {
@@ -763,7 +763,7 @@ var add4H = (low, Ah, Bh, Ch, Dh) => Ah + Bh + Ch + Dh + (low / 2 ** 32 | 0) | 0
 var add5L = (Al, Bl, Cl, Dl, El) => (Al >>> 0) + (Bl >>> 0) + (Cl >>> 0) + (Dl >>> 0) + (El >>> 0);
 var add5H = (low, Ah, Bh, Ch, Dh, Eh) => Ah + Bh + Ch + Dh + Eh + (low / 2 ** 32 | 0) | 0;
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/sha2.js
+// node_modules/@noble/hashes/esm/sha2.js
 var SHA256_K = /* @__PURE__ */ Uint32Array.from([
   1116352408,
   1899447441,
@@ -1123,7 +1123,7 @@ var sha256 = /* @__PURE__ */ createHasher(() => new SHA256());
 var sha512 = /* @__PURE__ */ createHasher(() => new SHA512());
 var sha384 = /* @__PURE__ */ createHasher(() => new SHA384());
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/sha256.js
+// node_modules/@noble/hashes/esm/sha256.js
 var sha2562 = sha256;
 
 // src/rsa.ts
@@ -1255,7 +1255,7 @@ function rsaVerify(n, pss, msg, sig) {
   return eq(sha2562(cat(new Uint8Array(8), mHash, salt)), h);
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/utils.js
+// node_modules/@noble/curves/esm/utils.js
 var _0n = /* @__PURE__ */ BigInt(0);
 var _1n = /* @__PURE__ */ BigInt(1);
 function _abool2(value, title = "") {
@@ -1422,7 +1422,7 @@ function memoized(fn) {
   };
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/abstract/modular.js
+// node_modules/@noble/curves/esm/abstract/modular.js
 var _0n2 = BigInt(0);
 var _1n2 = BigInt(1);
 var _2n = /* @__PURE__ */ BigInt(2);
@@ -1768,7 +1768,7 @@ function mapHashToField(key, fieldOrder, isLE2 = false) {
   return isLE2 ? numberToBytesLE(reduced, fieldLen) : numberToBytesBE(reduced, fieldLen);
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/abstract/curve.js
+// node_modules/@noble/curves/esm/abstract/curve.js
 var _0n3 = BigInt(0);
 var _1n3 = BigInt(1);
 function negateCt(condition, item) {
@@ -2046,7 +2046,7 @@ function _createCurveFields(type, CURVE, curveOpts = {}, FpFnLE) {
   return { CURVE, Fp: Fp2, Fn: Fn2 };
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/abstract/edwards.js
+// node_modules/@noble/curves/esm/abstract/edwards.js
 var _0n4 = BigInt(0);
 var _1n4 = BigInt(1);
 var _2n2 = BigInt(2);
@@ -2597,7 +2597,7 @@ function twistedEdwards(c) {
   return _eddsa_new_output_to_legacy(c, EDDSA);
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/ed25519.js
+// node_modules/@noble/curves/esm/ed25519.js
 var _0n5 = /* @__PURE__ */ BigInt(0);
 var _1n5 = BigInt(1);
 var _2n3 = BigInt(2);
@@ -2820,7 +2820,7 @@ _RistrettoPoint.ZERO = /* @__PURE__ */ (() => new _RistrettoPoint(ed25519.Point.
 _RistrettoPoint.Fp = /* @__PURE__ */ (() => Fp)();
 _RistrettoPoint.Fn = /* @__PURE__ */ (() => Fn)();
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/hashes/esm/hmac.js
+// node_modules/@noble/hashes/esm/hmac.js
 var HMAC = class extends Hash {
   constructor(hash, _key) {
     super();
@@ -2888,7 +2888,7 @@ var HMAC = class extends Hash {
 var hmac = (hash, key, message) => new HMAC(hash, key).update(message).digest();
 hmac.create = (hash, key) => new HMAC(hash, key);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/abstract/weierstrass.js
+// node_modules/@noble/curves/esm/abstract/weierstrass.js
 var divNearest = (num, den) => (num + (num >= 0 ? den : -den) / _2n4) / den;
 function _splitEndoScalar(k, basis, n) {
   const [[a1, b1], [a2, b2]] = basis;
@@ -3902,13 +3902,13 @@ function weierstrass(c) {
   return _ecdsa_new_output_to_legacy(c, signs);
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/_shortw_utils.js
+// node_modules/@noble/curves/esm/_shortw_utils.js
 function createCurve(curveDef, defHash) {
   const create = (hash) => weierstrass({ ...curveDef, hash });
   return { ...create(defHash), create };
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/secp256k1.js
+// node_modules/@noble/curves/esm/secp256k1.js
 var secp256k1_CURVE = {
   p: BigInt("0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f"),
   n: BigInt("0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141"),
@@ -3951,7 +3951,7 @@ function sqrtMod(y) {
 var Fpk1 = Field(secp256k1_CURVE.p, { sqrt: sqrtMod });
 var secp256k1 = createCurve({ ...secp256k1_CURVE, Fp: Fpk1, lowS: true, endo: secp256k1_ENDO }, sha256);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/nist.js
+// node_modules/@noble/curves/esm/nist.js
 var p256_CURVE = {
   p: BigInt("0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff"),
   n: BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"),
@@ -3986,10 +3986,10 @@ var p256 = createCurve({ ...p256_CURVE, Fp: Fp256, lowS: false }, sha256);
 var p384 = createCurve({ ...p384_CURVE, Fp: Fp384, lowS: false }, sha384);
 var p521 = createCurve({ ...p521_CURVE, Fp: Fp521, lowS: false, allowedPrivateKeyLengths: [130, 131, 132] }, sha512);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/curves/esm/p256.js
+// node_modules/@noble/curves/esm/p256.js
 var p2562 = p256;
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/_assert.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/_assert.js
 function anumber2(n) {
   if (!Number.isSafeInteger(n) || n < 0)
     throw new Error("positive integer expected, got " + n);
@@ -4023,7 +4023,7 @@ function aoutput2(out, instance) {
   }
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/_u64.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/_u64.js
 var U32_MASK642 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
 var _32n2 = /* @__PURE__ */ BigInt(32);
 function fromBig2(n, le = false) {
@@ -4089,10 +4089,10 @@ var u64 = {
 };
 var u64_default = u64;
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/crypto.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/crypto.js
 var crypto2 = typeof globalThis === "object" && "crypto" in globalThis ? globalThis.crypto : void 0;
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/utils.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/utils.js
 var u32 = (arr) => new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
 var createView2 = (arr) => new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
 var rotr2 = (word, shift) => word << 32 - shift | word >>> shift;
@@ -4199,7 +4199,7 @@ function randomBytes2(bytesLength = 32) {
   throw new Error("crypto.getRandomValues must be defined");
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/sha3.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/sha3.js
 var SHA3_PI = [];
 var SHA3_ROTL = [];
 var _SHA3_IOTA = [];
@@ -4385,7 +4385,7 @@ var genShake = (suffix, blockLen, outputLen) => wrapXOFConstructorWithOpts((opts
 var shake128 = /* @__PURE__ */ genShake(31, 168, 128 / 8);
 var shake256 = /* @__PURE__ */ genShake(31, 136, 256 / 8);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/esm/utils.js
+// node_modules/@noble/post-quantum/esm/utils.js
 var ensureBytes2 = abytes2;
 var randomBytes3 = randomBytes2;
 function equalBytes2(a, b) {
@@ -4466,7 +4466,7 @@ function getMask(bits2) {
   return (1 << bits2) - 1;
 }
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/esm/_crystals.js
+// node_modules/@noble/post-quantum/esm/_crystals.js
 function bitReversal(n, bits2 = 8) {
   const padded = n.toString(2).padStart(8, "0");
   const sliced = padded.slice(-bits2).padStart(7, "0");
@@ -4587,7 +4587,7 @@ var createXofShake = (shake) => (seed, blockLen) => {
 var XOF128 = /* @__PURE__ */ createXofShake(shake128);
 var XOF256 = /* @__PURE__ */ createXofShake(shake256);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/esm/ml-dsa.js
+// node_modules/@noble/post-quantum/esm/ml-dsa.js
 var N = 256;
 var Q = 8380417;
 var ROOT_OF_UNITY = 1753;
@@ -5005,7 +5005,7 @@ var ml_dsa87 = /* @__PURE__ */ getDilithium({
   XOF256
 });
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/hmac.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/hmac.js
 var HMAC2 = class extends Hash2 {
   constructor(hash, _key) {
     super();
@@ -5070,7 +5070,7 @@ var HMAC2 = class extends Hash2 {
 var hmac2 = (hash, key, message) => new HMAC2(hash, key).update(message).digest();
 hmac2.create = (hash, key) => new HMAC2(hash, key);
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/_md.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/_md.js
 function setBigUint642(view, byteOffset, value, isLE2) {
   if (typeof view.setBigUint64 === "function")
     return view.setBigUint64(byteOffset, value, isLE2);
@@ -5172,7 +5172,7 @@ var HashMD2 = class extends Hash2 {
   }
 };
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/sha256.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/sha256.js
 var SHA256_K2 = /* @__PURE__ */ new Uint32Array([
   1116352408,
   1899447441,
@@ -5322,7 +5322,7 @@ var SHA2562 = class extends HashMD2 {
 };
 var sha2563 = /* @__PURE__ */ wrapConstructor(() => new SHA2562());
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/sha512.js
+// node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/sha512.js
 var [SHA512_Kh2, SHA512_Kl2] = /* @__PURE__ */ (() => u64_default.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
@@ -5521,7 +5521,7 @@ var SHA5122 = class extends HashMD2 {
 };
 var sha5122 = /* @__PURE__ */ wrapConstructor(() => new SHA5122());
 
-// ../../../ainra/packages/sdk-ts/node_modules/@noble/post-quantum/esm/slh-dsa.js
+// node_modules/@noble/post-quantum/esm/slh-dsa.js
 var PARAMS2 = {
   "128f": { W: 16, N: 16, H: 66, D: 22, K: 33, A: 6 },
   "128s": { W: 16, N: 16, H: 63, D: 7, K: 14, A: 12 },
@@ -6661,6 +6661,13 @@ function parseChecked(claims) {
   } catch {
     throw new Reject("schema_violation");
   }
+  let again;
+  try {
+    again = canonicalize(raw);
+  } catch {
+    throw new Reject("schema_violation");
+  }
+  if (!Buffer.from(again, "utf8").equals(Buffer.from(claims))) throw new Reject("schema_violation");
   scanForbidden(raw);
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Reject("schema_violation");
   const o = raw;
@@ -7176,6 +7183,19 @@ function runVector(v) {
 }
 function authenticateStatus(info, claimedUri, bundle) {
   const uri = bundle.status_uri;
+  if (info.distrustStatus !== void 0) {
+    if (claimedUri !== info.statusUri) throw new Reject("stale_status");
+    let digest;
+    try {
+      digest = sha2562(new TextEncoder().encode(
+        canonicalize({ bit_len: bundle.status_len, issued_at: bundle.status_issued_at, status_list: bundle.status_list, uri: info.statusUri })
+      ));
+    } catch {
+      throw new Reject("registrar_distrusted");
+    }
+    if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
+    return "root";
+  }
   const sigEd = bundle.status_sig_ed25519;
   const sigMl = bundle.status_sig_mldsa65;
   if (typeof uri !== "string" || typeof sigEd !== "string" || typeof sigMl !== "string")
@@ -7193,6 +7213,7 @@ function authenticateStatus(info, claimedUri, bundle) {
     throw new Reject("stale_status");
   }
   if (verifyHybrid(info.statusKey, signing, { ed25519: ed, mldsa65: ml })) throw new Reject("stale_status");
+  return "registrar";
 }
 function authenticateCurrency(info, bundle, now, seqSeen, revokedDelegates) {
   const fh = bundle.fresh_head;
@@ -7227,7 +7248,9 @@ function applyGatePolicy(v, sub, directoryIssuedAt, now, policy) {
   if ((policy.deny ?? []).some((e) => denyMatches(e, sub))) return invalid("denied_by_policy");
   return v;
 }
+var LISTS_KEPT = 16;
 var Verifier = class _Verifier {
+  lists = [];
   anchors;
   revokedDelegates;
   epoch;
@@ -7285,16 +7308,74 @@ var Verifier = class _Verifier {
       if (!Object.hasOwn(this.anchors, registrar)) throw new Reject("unknown_registrar");
       const info = this.anchors[registrar];
       if (!info.statusKey) throw new Reject("stale_status");
-      authenticateStatus(info, p.statusUri, bundle);
-      if (this.currency) authenticateCurrency(info, bundle, now, this.seqSeen, this.revokedDelegates);
+      const by = authenticateStatus(info, p.statusUri, bundle);
+      if (this.currency && by === "registrar") authenticateCurrency(info, bundle, now, this.seqSeen, this.revokedDelegates);
       const pres = decodePresentation(bundle, this.revokedDelegates, now, this.audience);
       pres.mandateRevocations = /* @__PURE__ */ new Set();
       pres.freshness = this.freshness;
+      if (by === "root") pres.statusIssuedAt = now;
       return applyGatePolicy(verify(pres, this.anchors), p.sub, this.directoryIssuedAt, now, this.policy);
     } catch (e) {
       if (e instanceof Reject) return invalid(e.reason);
       return invalid("schema_violation");
     }
+  }
+  /** Verify a presentation, and on `valid` keep its passport to look at again later for a fraction of the cost (D-128).
+   *
+   *  A later look asks only what can have changed since: the signed status list and its age, the end of the passport,
+   *  the window of the certificate its checkpoint was signed under, and this gate's own policy. The signatures and the
+   *  log proof cover the same bytes as before, against the same directory. With a newer directory comes a new
+   *  `Verifier`: hold the passport again with that one. The running copy's proof is made per request and is not looked
+   *  at again; its credential's own end is the caller's to enforce. In currency mode every look is a full check. */
+  hold(bundle, now) {
+    let copy;
+    try {
+      copy = structuredClone(bundle);
+    } catch {
+      return { verdict: "invalid", reason: "schema_violation" };
+    }
+    const first = this.verify(copy, now);
+    if (first.verdict !== "valid") return first;
+    const { instance: _door, ...passport } = copy;
+    const p = parseChecked(dec(passport.claims));
+    const info = this.anchors[parseDidRegistrar(p.iss)];
+    const signed = decodeCheckpointSig(passport.checkpoint_sig);
+    const cert = signed.mode === "delegate" && info.distrustFromLeaf === void 0 ? signed.cert : null;
+    const recheck = (status, t) => {
+      const b = { ...passport, ...status };
+      if (this.currency) return this.verify(b, t);
+      try {
+        const list = this.knownList(info, p.statusUri, b);
+        if (t < p.nbf) return invalid("not_yet_valid");
+        if (t >= p.exp) return invalid("expired");
+        if (list.by === "registrar" && (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness])) return invalid("stale_status");
+        if (statusBit(list.packed, list.len, p.statusIdx)) return invalid("revoked");
+        if (cert && (t < cert.nbf || t >= cert.exp)) return invalid("checkpoint_invalid");
+        return applyGatePolicy(VALID, p.sub, this.directoryIssuedAt, t, this.policy);
+      } catch (e) {
+        return invalid(e instanceof Reject ? e.reason : "schema_violation");
+      }
+    };
+    return { verdict: "valid", held: { recheck } };
+  }
+  /** A status publication, authenticated once and remembered by every byte that was authenticated. */
+  knownList(info, claimedUri, b) {
+    const same = this.lists.find((l) => l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at && l.len === b.status_len && l.uri === b.status_uri && l.uri === claimedUri && l.list === b.status_list);
+    if (same) return same;
+    const by = authenticateStatus(info, claimedUri, b);
+    const made = {
+      by,
+      sigEd: b.status_sig_ed25519,
+      sigMl: b.status_sig_mldsa65,
+      list: b.status_list,
+      len: b.status_len,
+      issuedAt: b.status_issued_at,
+      uri: b.status_uri,
+      packed: unpackStatus(dec(b.status_list), b.status_len)
+    };
+    this.lists.push(made);
+    if (this.lists.length > LISTS_KEPT) this.lists.shift();
+    return made;
   }
   /** Check a registrar's receipt for a gate's logged decision head (D-081) against this verifier's accredited
    *  registrars: the statement names and was signed by `gateKey`, and it is logged under a checkpoint the
@@ -7425,6 +7506,11 @@ function verifyDirectory(d, rootEd25519, rootSlh) {
       const pr = typeof e.distrust_root === "string" ? strictB64u(e.distrust_root) : null;
       if (pr === null || pr.length !== 32 || info.distrustFromLeaf === void 0) return null;
       info.distrustRoot = pr;
+    }
+    if (e.distrust_status !== void 0) {
+      const ps = typeof e.distrust_status === "string" ? strictB64u(e.distrust_status) : null;
+      if (ps === null || ps.length !== 32 || info.distrustRoot === void 0) return null;
+      info.distrustStatus = ps;
     }
     const sEd = strictB64u(e.status_ed25519 ?? "");
     const sMl = strictB64u(e.status_mldsa65 ?? "");
@@ -7690,7 +7776,7 @@ function verifyLinkInner(w, anchors, revokedDelegates, presentedKey, now, freshn
   if (!Object.hasOwn(anchors, c.registrar)) throw new Reject("unknown_registrar");
   const reg = anchors[c.registrar];
   if (!reg.statusKey) throw new Reject("stale_status");
-  authenticateStatus(reg, c.statusUri, w);
+  const by = authenticateStatus(reg, c.statusUri, w);
   const packed = (() => {
     const z = strictB64u(w.status_list);
     if (z === null) throw new Reject("stale_status");
@@ -7719,7 +7805,7 @@ function verifyLinkInner(w, anchors, revokedDelegates, presentedKey, now, freshn
   const consented = presentedAlg === "Ed25519" ? ed25519Verify(presentedKey, consent, c.pop) : presentedAlg === "ES256K" ? es256kVerify(presentedKey, consent, c.pop) : presentedAlg === "ES256" ? es256Verify(presentedKey, consent, c.pop) : rsaVerify(rsaSpkiModulus(presentedKey) ?? new Uint8Array(0), c.alg === "PS256", consent, c.pop);
   if (!consented) throw new Reject("sig_invalid");
   if (capability !== void 0 && c.scope.length > 0 && !c.scope.includes(capability)) throw new Reject("ceiling_exceeded");
-  if (freshnessStale(freshness, now, w.status_issued_at)) throw new Reject("stale_status");
+  if (freshnessStale(freshness, now, by === "root" ? now : w.status_issued_at)) throw new Reject("stale_status");
   if (statusBit(packed, w.status_len, c.statusIdx)) throw new Reject("revoked");
   if (statusBit(packed, w.status_len, c.passportIdx)) throw new Reject("revoked");
   if (!pinnedHeadHolds(reg, w.checkpoint.size, cpRoot)) {
