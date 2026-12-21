@@ -197,7 +197,55 @@ class TestDirectoryPolicyIsCarried(unittest.TestCase):
                 {"idx": -1}, {"idx": True}, {"idx": "0"}, {"uri": 5}))):
             # Canonical, or the bytes alone would be refused and the member never looked at.
             claims = base64.urlsafe_b64encode(canon_bytes({**c, "status": status})).rstrip(b"=").decode()
-            self.assertEqual(v.verify({**bundle, "claims": claims}, now).reason, "schema_violation", status)
+            for forged in ({}, {"status_sig_ed25519": bundle["status_sig_mldsa65"][:86]}):
+                for cur in (False, True):
+                    w = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"],
+                                                currency=cur)
+                    got = w.verify({**bundle, **forged, "claims": claims}, now).reason
+                    # The passport's own shape first, as the core and TypeScript read it: never stale_status.
+                    self.assertEqual(got, "schema_violation", (status, forged, cur))
+
+    def test_a_pinned_list_is_read_as_the_core_reads_it(self):
+        import hashlib
+        g = json.loads((ROOT / "vectors" / "v1-gate" / "g49-status-pinned-honest-work-stands.json").read_text())
+
+        def pinned(b):
+            v = Verifier.from_directory(g["directory"], g["roots"]["root_ed25519"], g["roots"]["root_slh"],
+                                        freshness=g["freshness"])
+            pub = {"bit_len": b["status_len"], "issued_at": b["status_issued_at"], "status_list": b["status_list"],
+                   "uri": b["status_uri"]}
+            for info in v._anchors.values():  # the root would sign the same digest
+                if info.get("distrust_status"):
+                    info["distrust_status"] = base64.urlsafe_b64encode(
+                        hashlib.sha256(canon_bytes(pub)).digest()).rstrip(b"=").decode()
+            return v.verify(b, g["now"])
+
+        self.assertTrue(pinned(g["bundle"]).valid)
+        padded = {**g["bundle"], "status_list": g["bundle"]["status_list"] + "="}
+        self.assertEqual(pinned(padded).reason, "stale_status")
+        self.assertEqual(pinned({**g["bundle"], "status_len": 0}).reason, "revoked")
+        self.assertEqual(pinned({**g["bundle"], "status_sig_ed25519": "\ud800"}).reason, "schema_violation")
+
+    def test_a_field_nobody_defined_is_refused(self):
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))
+        for where in ("top", "authority", "status", "status_list", "log", "keys"):
+            d = json.loads(json.dumps(c))
+            {"top": d, "authority": d["authority"], "status": d["status"], "status_list": d["status"]["status_list"],
+             "log": d["log"], "keys": d["keys"][0]}[where]["zz_extra"] = 1
+            claims = base64.urlsafe_b64encode(canon_bytes(d)).rstrip(b"=").decode()
+            self.assertEqual(v.verify({**bundle, "claims": claims}, now).reason, "schema_violation", where)
+
+    def test_a_status_field_of_the_wrong_type_is_malformed_before_anything_else(self):
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        for field, value in (("status_len", "8"), ("status_issued_at", -1), ("status_issued_at", 1.5),
+                             ("status_list", None), ("status_uri", 5), ("status_sig_ed25519", "\ud800"),
+                             ("status_len", True)):
+            self.assertEqual(v.verify({**bundle, field: value}, now).reason, "schema_violation", (field, value))
 
     def test_the_shipped_verifier_kit_bundle_verifies(self):
         """The artifacts an external verifier is handed must actually verify in this SDK."""

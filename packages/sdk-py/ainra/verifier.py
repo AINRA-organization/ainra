@@ -28,7 +28,7 @@ from ._canon import CanonError, canon_bytes
 from ._crypto import ed25519_verify, mldsa65_verify
 from .directory import verify_directory
 from .verdict import Verdict, invalid
-from .verify import pinned_status_holds
+from .verify import claims_error, pinned_status_holds, status_shape_error
 from .verify import verify as _verify
 
 #: What ``_authenticate_status`` answers for a list the ROOT pinned (D-130) instead of one the registrar signed.
@@ -310,6 +310,10 @@ class Verifier:
         # have a REVOKED passport verify VALID. Demonstrated in the M30 review against the shipped middleware.
         # The frozen 9-step verify still receives status bits as a trusted input (exactly like `now`) — the
         # authentication belongs here in the GA layer, which is where TS puts it too.
+        # The core reads the presentation as typed fields and the passport's own shape before it looks at any status.
+        first = status_shape_error(pres) or claims_error(pres)
+        if first is not None:
+            return first
         bad = _authenticate_status(self._anchors, pres, self._status_mandatory)
         if bad is PINNED:
             bad = None

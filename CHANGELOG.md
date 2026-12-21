@@ -26,6 +26,13 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - A directory entry whose log position is not one (`-1`, `"0"`) makes the whole directory refused in the TypeScript and
   Python SDKs, as it always did in the core. TypeScript read a malformed `distrust_from_leaf` as no cutoff. Only the
   root can sign such an entry, and it never has (g57, g58).
+- The TypeScript and Python gates now give the core's reason where they gave another one. A status field of the wrong
+  type is `schema_violation` before anything else is read. Python refuses a passport field nobody defined, as the core
+  and TypeScript always did, and reads a status position past the end of the list as revoked, as the core does. A
+  pinned list that is not readable base64 is `stale_status` in TypeScript too. Each of these was a refusal before as
+  well; 149 such questions now get one answer from all three.
+- A status list the TypeScript SDK remembered counts only for the registrar and keys that vouched for it, so two
+  registrars that publish under one address cannot answer for each other in a held passport.
 - `Verifier.verify` in Python raised on a passport whose `status` member has the wrong shape. It now answers
   `schema_violation`, as it promises never to raise.
 

@@ -120,7 +120,7 @@ def pinned_status_holds(anchor: dict, claimed_uri, pub: dict):
     if pub.get("status_uri") != uri or digest != b64f(anchor.get("distrust_status"), 32):
         return R.REGISTRAR_DISTRUSTED
     # The registrar's signature is not needed, but one that is not even text makes the bundle malformed, as at the edge.
-    if any(not isinstance(pub.get(k), (str, type(None))) for k in ("status_sig_ed25519", "status_sig_mldsa65")):
+    if any(not (pub.get(k) is None or well_formed(pub.get(k))) for k in ("status_sig_ed25519", "status_sig_mldsa65")):
         return R.SCHEMA_VIOLATION
     return True
 
@@ -135,7 +135,56 @@ def verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         return invalid(R.SCHEMA_VIOLATION)
 
 
-def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
+# The fields each claims object may carry: anything else is refused, as the core's serde structs refuse it.
+_ALLOWED_TOP = frozenset(("vct", "iss", "sub", "nbf", "exp", "authority", "tier", "capabilities", "scope_ceiling",
+                          "keys", "cnf", "status", "log", "act_chain", "mandates", "mandates_root", "mandates_size",
+                          "transfer_history", "prev_leaf"))
+_ALLOWED = {"authority": frozenset(("class", "principal_proof")), "key": frozenset(("ed25519", "mldsa65")),
+            "status": frozenset(("status_list",)), "ref": frozenset(("idx", "uri")),
+            "log": frozenset(("leaf", "root", "checkpoint")),
+            "hop": frozenset(("from", "to", "granted", "exp", "sig_ed25519", "sig_mldsa65", "sig_child_ed25519",
+                              "sig_child_mldsa65", "log_leaf")),
+            "mandate": frozenset(("id", "parent"))}
+
+
+def _only(o, kind: str) -> bool:
+    return isinstance(o, dict) and all(k in _ALLOWED[kind] for k in o)
+
+
+def well_formed(s) -> bool:
+    """Text JSON can carry: the core's parser refuses a lone surrogate."""
+    if not isinstance(s, str):
+        return False
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def status_shape_error(pres: dict):
+    """The status fields typed as the core's ``WirePresentation`` types them; a wrong type is malformed, first."""
+    def n(x):
+        return isinstance(x, int) and not isinstance(x, bool) and 0 <= x < 2 ** 64
+
+    def opt(x):
+        return x is None or well_formed(x)
+    if not (well_formed(pres.get("status_list")) and n(pres.get("status_len")) and n(pres.get("status_issued_at"))
+            and opt(pres.get("status_uri")) and opt(pres.get("status_sig_ed25519"))
+            and opt(pres.get("status_sig_mldsa65"))):
+        return invalid(R.SCHEMA_VIOLATION)
+    return None
+
+
+def claims_error(presentation: dict):
+    """Steps 1 and 2 alone (decode, schema, names): what TypeScript and the core refuse before they look at status."""
+    try:
+        return _verify(None, presentation, 0, only_claims=True)
+    except Exception:
+        return invalid(R.SCHEMA_VIOLATION)
+
+
+def _verify(anchors: dict, presentation: dict, now: int, only_claims: bool = False) -> Verdict:
     if not isinstance(presentation, dict):
         return invalid(R.SCHEMA_VIOLATION)
 
@@ -162,7 +211,7 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         return invalid(R.SCHEMA_VIOLATION)
     if _forbidden_present(claims):
         return invalid(R.SCHEMA_VIOLATION)
-    if any(k in claims for k in _RESERVED_KEYS):
+    if any(k in claims for k in _RESERVED_KEYS) or any(k not in _ALLOWED_TOP for k in claims):
         return invalid(R.SCHEMA_VIOLATION)
     if claims.get("vct") != VCT:
         return invalid(R.SCHEMA_VIOLATION)
@@ -197,9 +246,15 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         and isinstance(claims.get("log"), dict)
     ):
         return invalid(R.SCHEMA_VIOLATION)
+    if not (_only(authority, "authority") and all(_only(k, "key") for k in (claims["keys"] if isinstance(
+            claims["keys"], list) else [None])) and _only(claims["status"], "status") and _only(claims["log"], "log")
+            and all(_only(h, "hop") for h in act_chain)
+            and all(_only(m, "mandate") for m in (claims.get("mandates") if isinstance(claims.get("mandates"), list)
+                                                  else []))):
+        return invalid(R.SCHEMA_VIOLATION)
     # Where the passport's own revocation bit is: its shape is the schema's business in Rust and TypeScript too.
     ref = claims["status"].get("status_list")
-    if not isinstance(ref, dict) or not isinstance(ref.get("uri"), str) or isinstance(ref.get("idx"), bool) \
+    if not _only(ref, "ref") or not isinstance(ref.get("uri"), str) or isinstance(ref.get("idx"), bool) \
             or not isinstance(ref.get("idx"), int) or ref["idx"] < 0:
         return invalid(R.SCHEMA_VIOLATION)
     tier = claims["tier"]
@@ -214,10 +269,7 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     # act_chain party-key count (D-011 schema gate).
     chain_keys = presentation.get("chain_keys") or []
     n_hops = len(act_chain)
-    if n_hops == 0:
-        if len(chain_keys) != 0:
-            return invalid(R.SCHEMA_VIOLATION)
-    elif len(chain_keys) != n_hops + 1:
+    if not only_claims and (len(chain_keys) != 0 if n_hops == 0 else len(chain_keys) != n_hops + 1):
         return invalid(R.SCHEMA_VIOLATION)
 
     # Identity for the verdict event (best-effort, populated as we learn it).
@@ -253,6 +305,9 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
             return invalid(R.SCHEMA_VIOLATION, **ident())
     if act_chain and act_chain[-1].get("to") != claims.get("sub"):
         return invalid(R.SCHEMA_VIOLATION, **ident())
+
+    if only_claims:
+        return None
 
     # ── Step 3: registrar known ───────────────────────────────────────────
     anchor = anchors.get(reg) if isinstance(anchors, dict) else None
@@ -357,7 +412,7 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     idx = ((claims.get("status") or {}).get("status_list") or {}).get("idx")
     if not isinstance(status_len, int) or not isinstance(idx, int):
         return invalid(R.STALE_STATUS, **ident())
-    if status_len > MAX_STATUS_BITS or idx < 0 or idx >= status_len:
+    if status_len > MAX_STATUS_BITS or idx < 0:
         return invalid(R.STALE_STATUS, **ident())
     packed = b64d(presentation.get("status_list"))
     if packed is None:
@@ -386,8 +441,9 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     # short list bought a free all-clear for every index past the bytes actually sent.
     if len(bits) < declared_bytes:
         return invalid(R.STALE_STATUS, **ident())
+    # Past the list's declared length is revoked too, as in the core (status.rs): never a free all-clear.
     byte_idx = idx // 8
-    bit = (bits[byte_idx] >> (idx % 8)) & 1 if byte_idx < len(bits) else 1
+    bit = (bits[byte_idx] >> (idx % 8)) & 1 if byte_idx < len(bits) and idx < status_len else 1
     if bit:
         return invalid(R.REVOKED, **ident())
 

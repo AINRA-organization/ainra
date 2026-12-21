@@ -313,9 +313,10 @@ const NO_VERIFIER = {
 function currentOf(v: CurrentVerifier): Verifier {
   if (typeof v !== "function") return v;
   try {
-    const now = v();
-    if (now) return now;
-    console.error("ainra: no verifier from the function given to the gate; refusing");
+    const now = v() as unknown;
+    if (typeof (now as Verifier)?.verify === "function" && typeof (now as Verifier)?.hold === "function"
+      && typeof (now as Verifier)?.verifyLink === "function") return now as Verifier;
+    console.error("ainra: the function given to the gate returned no verifier (it must return one, not a promise); refusing");
   } catch (e) {
     console.error(`ainra: no verifier from the function given to the gate; refusing: ${(e as Error)?.message ?? e}`);
   }
@@ -342,10 +343,11 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
     // on a bodyless request would otherwise pass with any body attached (2026-11-07 review).
     const blind = opts.requireSignature === true && bodyUnseen(req);
     let bundle: PresentationBundle | undefined, held: HeldPassport | undefined;
+    const by = currentOf(verifier); // asked once: the open answer below is held by the verifier that judged it
     const result: GateResult =
       raw === undefined || blind
         ? { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) }
-        : judgeRequest(currentOf(verifier), Array.isArray(raw) ? raw[0] : raw, {
+        : judgeRequest(by, Array.isArray(raw) ? raw[0] : raw, {
             ...opts,
             binding: opts.requireSignature ? bindingFromReq(req) : undefined,
             pop: Array.isArray(popRaw) ? popRaw[0] : popRaw,
@@ -360,7 +362,7 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
         if (!canHold(res)) throw new TypeError("ainraGate: `streams` needs a Node response (write, end, destroy, once)");
         const s = opts.streams;
         const watch = watchPassport(() => currentOf(verifier), bundle as unknown as Record<string, unknown>, {
-          source, everyMs: s.everyMs, now: opts.now, held,
+          source, everyMs: s.everyMs, now: opts.now, held, by,
           onCut: (reason) => {
             if (opts.decisions) recordDecision(opts.decisions, raw, { ...result, allow: false, reason }, req, opts);
             s.onCut?.(reason);

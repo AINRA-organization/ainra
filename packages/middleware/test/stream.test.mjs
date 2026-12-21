@@ -157,10 +157,72 @@ test("a gate given a function asks it at every request and every look; no verifi
     assert.ok(await until(() => got.dropped), "an answer already open is cut");
     assert.deepEqual(cuts, ["denied_by_policy"]);
     assert.equal((await s.read(header(valid))).status, 403, "and a new request is refused");
-    for (const broken of [null, undefined]) { current = broken; assert.equal((await s.read(header(valid))).status, 403); }
+    for (const broken of [null, undefined, Promise.resolve(verifier), {}, 5]) {
+      current = broken;
+      assert.equal((await s.read(header(valid))).status, 403, String(broken));
+    }
   } finally { s.close(); }
   const thrown = await streaming(ainraGate(() => { throw new Error("refresh failed"); }, { now: () => NOW }));
   try { assert.equal((await thrown.read(header(valid))).status, 403); } finally { thrown.close(); }
+});
+
+test("the verifier that judged the request holds its answer, so a refresh right after it still reaches the answer", async () => {
+  // A function that has the new directory by its second call: the gate must not mistake that one for the judge.
+  const denying = Verifier.fromDirectoryB64(fx("directory.json"), roots.root_ed25519, roots.root_slh, "F2", false, "", { deny: ["registrar-07"] });
+  let calls = 0; const cuts = [];
+  const s = await streaming(ainraGate(() => (calls++ === 0 ? verifier : denying), { now: () => NOW, streams: { everyMs: EVERY, source: () => CLEAR, onCut: (r) => cuts.push(r) } }));
+  try {
+    const got = await s.read(header(valid));
+    assert.equal(got.status, 200);
+    assert.ok(await until(() => got.dropped), "cut by the new directory");
+    assert.deepEqual(cuts, ["denied_by_policy"]);
+  } finally { s.close(); }
+});
+
+test("after a refresh the new verifier judges the newest list, not the one held since the door", async () => {
+  // Currency-like: every list counts for 30 seconds. The door's list is 40 seconds old by the refresh, the source's 5.
+  const T = NOW, judged = [];
+  const fresh = (b, t) => t - b.status_issued_at <= 30;
+  const judge = (name) => ({ hold: (b, t) => { judged.push([name, b.status_issued_at]); return fresh(b, t)
+    ? { verdict: "valid", held: { recheck: (st, u) => (fresh(st, u) ? { verdict: "valid" } : { verdict: "invalid", reason: "stale_status" }) } }
+    : { verdict: "invalid", reason: "stale_status" }; } });
+  const a = judge("door"), b = judge("refreshed");
+  let current = a, clock = T;
+  const bundle = { ...valid, status_issued_at: T };
+  const w = watchPassport(() => current, bundle, { source: () => ({ ...CLEAR, issued_at: clock - 5 }), everyMs: 15, now: () => clock, held: a.hold(bundle, T).held, by: a });
+  await sleep(60);
+  clock = T + 40; current = b;
+  assert.ok(await until(() => judged.some(([n]) => n === "refreshed")));
+  await sleep(100);
+  assert.equal(w.reason, undefined, `an honest answer stays open: ${JSON.stringify(judged)}`);
+  w.stop();
+});
+
+test("link mode: an older genuine list never replaces a newer one, and a refreshed verifier judges open answers", async () => {
+  // No vector holds one list signed twice, so the judge here is a plain one: every list is genuine for 300 seconds.
+  const ok = JSON.parse(readFileSync(new URL("../../../vectors/v1-link/l01-valid.json", import.meta.url), "utf8"));
+  const tp = JSON.parse(Buffer.from(ok.link.claims, "base64url")).subject.thumbprint;
+  const served = (at) => ({
+    index: { registrar: "", checkpoint: ok.link.checkpoint, checkpoint_sig: ok.link.checkpoint_sig, links: [{ thumbprint: tp, claims: ok.link.claims, registrar_sig: ok.link.registrar_sig, leaf_index: ok.link.leaf_index, inclusion_proof: ok.link.inclusion_proof }] },
+    status: { ...asServed(ok.link), issued_at: at },
+  });
+  const plain = (deny) => ({ verify() {}, hold() {}, verifyLink: (l, _k, t) => (deny ? { verdict: "invalid", reason: "denied_by_policy" }
+    : t - l.status_issued_at > 300 ? { verdict: "invalid", reason: "stale_status" } : { verdict: "valid", passport: "p", operator: "o" }) });
+  const T = ok.now; let clock = T + 200, answer = served(T + 200), asked = 0, current = plain(false); const cuts = [];
+  const s = await streaming(ainraLinkGate(() => current, { verifiedKey: () => Buffer.from(ok.presented_key, "base64url"), source: () => { asked++; return answer; }, now: () => clock, streams: { everyMs: EVERY, onCut: (r) => cuts.push(r) } }));
+  try {
+    const got = await s.read({});
+    assert.equal(got.status, 200);
+    // The gate asks its source at most once a second; one real ask after a change, then a few looks at its answer.
+    const looks = async () => { asked = 0; assert.ok(await until(() => asked >= 1)); await sleep(EVERY * 3); };
+    await looks();
+    answer = served(T); await looks(); // a mirror that fell behind
+    clock = T + 450; await looks();
+    assert.ok(!got.dropped, "judged by the newer list");
+    current = plain(true);
+    assert.ok(await until(() => got.dropped), "the refreshed verifier cuts it");
+    assert.deepEqual(cuts, ["denied_by_policy"]);
+  } finally { s.close(); }
 });
 
 test("an older genuine list never takes the place of a newer one", async () => {

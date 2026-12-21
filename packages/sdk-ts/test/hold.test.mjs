@@ -96,6 +96,39 @@ test("at the far edges of its life the short look and the full check still agree
   }
 });
 
+test("a pinned list is read as the core reads it: an unreadable one is no status, a short one revokes", async () => {
+  const { createHash } = await import("node:crypto");
+  const g = JSON.parse(readFileSync(new URL("../../../vectors/v1-gate/g49-status-pinned-honest-work-stands.json", import.meta.url), "utf8"));
+  // The pin is set here in memory: the root would sign the same digest.
+  const pinned = (b) => {
+    const v = Verifier.fromDirectoryB64(g.directory, g.roots.root_ed25519, g.roots.root_slh, g.freshness);
+    const pub = { bit_len: b.status_len, issued_at: b.status_issued_at, status_list: b.status_list, uri: b.status_uri };
+    for (const info of Object.values(v.anchors)) if (info.distrustStatus) info.distrustStatus = new Uint8Array(createHash("sha256").update(canonicalize(pub)).digest());
+    return v.verify(b, g.now);
+  };
+  assert.equal(pinned(g.bundle).verdict, "valid");
+  assert.equal(pinned({ ...g.bundle, status_list: g.bundle.status_list + "=" }).reason, "stale_status");
+  assert.equal(pinned({ ...g.bundle, status_len: 0 }).reason, "revoked");
+  assert.equal(pinned({ ...g.bundle, status_sig_ed25519: "\ud800" }).reason, "schema_violation");
+});
+
+test("a list remembered once counts only for the registrar and the key that vouched for it", () => {
+  // Two registrars may publish under one address. Here the same entry's status key is replaced after the hold, which
+  // is the case a list remembered by its bytes alone would answer for the wrong key.
+  const g = (n) => JSON.parse(readFileSync(new URL(`../../../vectors/v1-gate/${n}.json`, import.meta.url), "utf8"));
+  const v = g("g01-valid"), b = v.bundle;
+  const verifier = Verifier.fromDirectoryB64(v.directory, v.roots.root_ed25519, v.roots.root_slh, v.freshness);
+  const h = verifier.hold(b, v.now);
+  assert.equal(h.verdict, "valid");
+  const st = { status_uri: b.status_uri, status_list: b.status_list, status_len: b.status_len, status_issued_at: b.status_issued_at,
+    status_sig_ed25519: b.status_sig_ed25519, status_sig_mldsa65: b.status_sig_mldsa65 };
+  assert.equal(h.held.recheck(st, v.now).verdict, "valid");
+  const info = Object.values(verifier.anchors)[0];
+  info.statusKey = { ed25519: new Uint8Array(32).fill(1), mldsa65: info.statusKey.mldsa65 };
+  assert.deepEqual(h.held.recheck(st, v.now), verifier.verify(b, v.now));
+  assert.equal(h.held.recheck(st, v.now).reason, "stale_status");
+});
+
 test("a delegator's passport that ends first ends the held passport too (D-113)", async () => {
   // The corpus' delegators live as long as their delegate, so this re-signs g54 with an issuer key and a log of its own:
   // the first delegator's window is made shorter on both sides, and the log's new head is pinned instead of signed.

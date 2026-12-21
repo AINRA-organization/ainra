@@ -328,6 +328,54 @@ class TestLinkMode(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await run(switched_off), ["revoked"])
         self.assertEqual(await run(registrar_gone), ["stale_status"])
 
+    async def test_an_older_list_never_replaces_a_newer_one_and_a_new_verifier_judges(self):
+        from test_link_gate import _b64 as unb64, _served as served, _vec
+
+        # No vector holds one list signed twice, so the judge here is a plain one: every list is genuine for 300 s.
+        class Plain:
+            def __init__(self, deny=False):
+                self.deny = deny
+
+            def verify_link(self, link, key, t, cap=None, issuer=None):
+                if self.deny:
+                    return {"verdict": "invalid", "reason": "denied_by_policy"}
+                if t - link["status_issued_at"] > 300:
+                    return {"verdict": "invalid", "reason": "stale_status"}
+                return {"verdict": "valid", "passport": "p", "operator": "o"}
+
+        good = _vec("l01-valid")
+        t0 = good["now"]
+
+        def at(t):
+            index, status = served(good)
+            return index, {**status, "issued_at": t}
+
+        cuts, state, asked = [], {"now": t0 + 200, "answer": at(t0 + 200)}, []
+
+        def source(_):
+            asked.append(1)
+            return state["answer"]
+
+        gate = AinraLinkGate(Talker(), Plain(), lambda s, h: unb64(good["presented_key"]), lambda: state["answer"],
+                             now=lambda: state["now"], streams=Streams(every=EVERY, on_cut=cuts.append))
+        gate._news = share_source(source, 0)
+        c = Client(gate, headers=[])
+
+        async def looks(n):
+            asked.clear()
+            self.assertTrue(await _until(lambda: len(asked) >= n))
+
+        await looks(2)
+        self.assertEqual(c.status, 200)
+        state["answer"] = at(t0)  # a mirror that fell behind
+        await looks(3)
+        state["now"] = t0 + 450
+        await looks(3)
+        self.assertFalse(c.task.done(), "judged by the newer list")
+        gate.verifier = Plain(deny=True)  # the directory was refreshed
+        self.assertTrue(await _until(c.task.done))
+        self.assertEqual(cuts, ["denied_by_policy"])
+
 
 if __name__ == "__main__":
     unittest.main()

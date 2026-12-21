@@ -7195,8 +7195,9 @@ function authenticateStatus(info, claimedUri, bundle) {
     }
     if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
     for (const s of [bundle.status_sig_ed25519, bundle.status_sig_mldsa65]) {
-      if (s !== void 0 && s !== null && typeof s !== "string") throw new Reject("schema_violation");
+      if (s !== void 0 && s !== null && !wellFormed(s)) throw new Reject("schema_violation");
     }
+    if (strictB64u(bundle.status_list) === null) throw new Reject("stale_status");
     return "root";
   }
   const sigEd = bundle.status_sig_ed25519;
@@ -7305,6 +7306,7 @@ var Verifier = class _Verifier {
    * The presenter cannot dictate any of these. Never throws. */
   verify(bundle, now) {
     try {
+      statusShape(bundle);
       const p = parseChecked(dec(bundle.claims));
       const registrar = parseDidRegistrar(p.iss);
       if (registrar === null) throw new Reject("name_malformed");
@@ -7350,6 +7352,7 @@ var Verifier = class _Verifier {
       const b = { ...passport, ...status };
       if (this.currency) return this.verify(b, t);
       try {
+        statusShape(b);
         const list = this.knownList(info, p.statusUri, b);
         if (t < p.nbf) return invalid("not_yet_valid");
         if (t >= p.exp) return invalid("expired");
@@ -7366,10 +7369,13 @@ var Verifier = class _Verifier {
   }
   /** A status publication, authenticated once and remembered by every byte that was authenticated. */
   knownList(info, claimedUri, b) {
-    const same = this.lists.find((l) => l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at && l.len === b.status_len && l.uri === b.status_uri && l.uri === claimedUri && l.list === b.status_list);
+    const same = this.lists.find((l) => l.info === info && l.key === info.statusKey && l.pin === info.distrustStatus && l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at && l.len === b.status_len && l.uri === b.status_uri && l.uri === claimedUri && l.list === b.status_list);
     if (same) return same;
     const by = authenticateStatus(info, claimedUri, b);
     const made = {
+      info,
+      key: info.statusKey,
+      pin: info.distrustStatus,
       by,
       sigEd: b.status_sig_ed25519,
       sigMl: b.status_sig_mldsa65,
@@ -7664,6 +7670,14 @@ var ALLOWED_LINK = /* @__PURE__ */ new Set(["v", "registrar", "passport", "subje
 var REQUIRED_LINK_SUBJECT = /* @__PURE__ */ new Set(["kind", "alg", "thumbprint"]);
 var ALLOWED_LINK_SUBJECT = /* @__PURE__ */ new Set([...REQUIRED_LINK_SUBJECT, "iss"]);
 var ALLOWED_LINK_LOG = /* @__PURE__ */ new Set(["leaf"]);
+function wellFormed(s) {
+  return typeof s === "string" && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
+}
+function statusShape(b) {
+  const n = (x2) => typeof x2 === "number" && Number.isInteger(x2) && x2 >= 0 && x2 < 2 ** 64;
+  const opt = (x2) => x2 === void 0 || x2 === null || wellFormed(x2);
+  if (!wellFormed(b.status_list) || !n(b.status_len) || !n(b.status_issued_at) || !opt(b.status_uri) || !opt(b.status_sig_ed25519) || !opt(b.status_sig_mldsa65)) throw new Reject("schema_violation");
+}
 function isU64(v) {
   return typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 }

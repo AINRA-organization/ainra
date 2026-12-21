@@ -127,7 +127,7 @@ export type PassportJudge = Pick<Verifier, "hold">;
 export function watchPassport(
   verifier: PassportJudge | (() => PassportJudge),
   bundle: Record<string, unknown>,
-  opts: StreamOptions & { now?: () => number; held?: HeldPassport },
+  opts: StreamOptions & { now?: () => number; held?: HeldPassport; by?: PassportJudge },
 ): Watch {
   const clock = opts.now ?? (() => Math.floor(Date.now() / 1000));
   const current = () => (typeof verifier === "function" ? verifier() : verifier);
@@ -137,15 +137,20 @@ export function watchPassport(
   const ends = instance == null ? Infinity : typeof instance.exp === "number" ? instance.exp : 0;
   const { status_uri, status_list, status_len, status_issued_at, status_sig_ed25519, status_sig_mldsa65, fresh_head, status_delegate_cert } = bundle as unknown as PresentedBundle;
   let held: StatusFields = { status_uri, status_list, status_len, status_issued_at, status_sig_ed25519, status_sig_mldsa65, fresh_head, status_delegate_cert };
-  let by = current();
+  let by = opts.held && opts.by ? opts.by : current(); // the verifier that made `held`, when it is handed over
   let kept = opts.held;
   let refused: string | undefined;
-  const take = (v: PassportJudge): string | null => {
-    const h = v.hold({ ...bundle, ...held, instance: undefined } as unknown as PresentedBundle, clock());
+  const take = (v: PassportJudge, status: StatusFields = held): string | null => {
+    const h = v.hold({ ...bundle, ...status, instance: undefined } as unknown as PresentedBundle, clock());
     if (h.verdict !== "valid") return h.reason;
-    by = v; kept = h.held;
+    by = v; kept = h.held; held = status;
     return null;
   };
+  const fromSource = (p: FreshStatus): StatusFields => ({
+    status_uri: p.uri, status_list: p.status_list_b64, status_len: p.bit_len, status_issued_at: p.issued_at,
+    status_sig_ed25519: p.sig_ed25519, status_sig_mldsa65: p.sig_mldsa65,
+    fresh_head: p.fresh_head ?? held.fresh_head, status_delegate_cert: p.status_delegate_cert ?? held.status_delegate_cert,
+  } as StatusFields);
   if (!kept) { try { refused = take(by) ?? undefined; } catch { refused = "schema_violation"; } }
   const judge = (status: StatusFields): string | null => {
     const t = clock();
@@ -161,16 +166,21 @@ export function watchPassport(
     held: () => judge(held),
     news: async () => {
       if (current() !== by) { // the directory was refreshed: the whole passport again, by the new one
-        renewing ??= turn().then(() => take(current())).catch(() => "schema_violation").finally(() => { renewing = undefined; });
+        // On the newest list first: in currency mode the head held since the door may be too old for a full check.
+        let fresh: StatusFields | undefined;
+        try { fresh = fromSource(await opts.source(String(status_uri))); } catch { fresh = undefined; }
+        renewing ??= turn().then(() => {
+          const v = current();
+          if (fresh && fresh.status_issued_at >= held.status_issued_at) {
+            const r = take(v, fresh);
+            if (r === null || r === "revoked") return r;
+          }
+          return take(v);
+        }).catch(() => "schema_violation").finally(() => { renewing = undefined; });
         const r = await renewing;
         if (r !== null) return r;
       }
-      const p = await opts.source(String(status_uri));
-      const next = {
-        status_uri: p.uri, status_list: p.status_list_b64, status_len: p.bit_len, status_issued_at: p.issued_at,
-        status_sig_ed25519: p.sig_ed25519, status_sig_mldsa65: p.sig_mldsa65,
-        fresh_head: p.fresh_head ?? held.fresh_head, status_delegate_cert: p.status_delegate_cert ?? held.status_delegate_cert,
-      } as StatusFields;
+      const next = fromSource(await opts.source(String(status_uri)));
       const r = judge(next);
       // `revoked` is only ever said of a list the registrar signed. Anything else wrong with the news makes it no news:
       // it is dropped, and the last genuine list goes on ageing.

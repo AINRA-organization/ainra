@@ -1242,8 +1242,10 @@ function authenticateStatus(info: RegistrarInfo, claimedUri: string, bundle: Pre
     if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
     // The registrar's signature is not needed, but one that is not even text makes the bundle malformed, as at the edge.
     for (const s of [bundle.status_sig_ed25519, bundle.status_sig_mldsa65] as unknown[]) {
-      if (s !== undefined && s !== null && typeof s !== "string") throw new Reject("schema_violation");
+      if (s !== undefined && s !== null && !wellFormed(s)) throw new Reject("schema_violation");
     }
+    // As the core's `readable`: the root's list must be read as it stands, or there is no status at all.
+    if (strictB64u(bundle.status_list) === null) throw new Reject("stale_status");
     return "root";
   }
   const sigEd = bundle.status_sig_ed25519;
@@ -1385,7 +1387,7 @@ export interface HeldPassport {
 
 /** Status publications whose signature this verifier has already checked, so many held passports share one check. */
 const LISTS_KEPT = 16;
-interface KnownList { by: "registrar" | "root"; sigEd: string; sigMl: string; list: string; len: number; issuedAt: number; uri: string; packed: Uint8Array }
+interface KnownList { info: RegistrarInfo; key: unknown; pin: unknown; by: "registrar" | "root"; sigEd: string; sigMl: string; list: string; len: number; issuedAt: number; uri: string; packed: Uint8Array }
 
 export class Verifier {
   private readonly lists: KnownList[] = [];
@@ -1461,6 +1463,7 @@ export class Verifier {
       // Doing this before decodePresentation means an unauthenticated presenter fails here, BEFORE the status list is
       // ever decompressed — so a compression-amplification DoS (a tiny blob that inflates to a huge bitmap) can never
       // allocate. Only a list the registrar genuinely signed is decompressed (and even then bounded, see unpackStatus).
+      statusShape(bundle); // the core reads these as typed fields before anything else: a wrong type is malformed
       const p = parseChecked(dec(bundle.claims)); // throws Reject (correct reason) on a malformed passport
       const registrar = parseDidRegistrar(p.iss);
       if (registrar === null) throw new Reject("name_malformed");
@@ -1528,6 +1531,7 @@ export class Verifier {
       const b: PresentedBundle = { ...passport, ...status };
       if (this.currency) return this.verify(b, t); // it compares fresh heads across presentations
       try {
+        statusShape(b);
         const list = this.knownList(info, p.statusUri, b);
         // From here the order is verify's.
         if (t < p.nbf) return invalid("not_yet_valid");
@@ -1546,11 +1550,13 @@ export class Verifier {
 
   /** A status publication, authenticated once and remembered by every byte that was authenticated. */
   private knownList(info: RegistrarInfo, claimedUri: string, b: PresentedBundle): KnownList {
-    const same = this.lists.find((l) => l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at
+    // Remembered for this registrar and the keys that vouched for it: two registrars may publish under one address.
+    const same = this.lists.find((l) => l.info === info && l.key === info.statusKey && l.pin === info.distrustStatus
+      && l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at
       && l.len === b.status_len && l.uri === b.status_uri && l.uri === claimedUri && l.list === b.status_list);
     if (same) return same;
     const by = authenticateStatus(info, claimedUri, b);
-    const made: KnownList = { by, sigEd: b.status_sig_ed25519 as string, sigMl: b.status_sig_mldsa65 as string, list: b.status_list, len: b.status_len,
+    const made: KnownList = { info, key: info.statusKey, pin: info.distrustStatus, by, sigEd: b.status_sig_ed25519 as string, sigMl: b.status_sig_mldsa65 as string, list: b.status_list, len: b.status_len,
       issuedAt: b.status_issued_at, uri: b.status_uri as string, packed: unpackStatus(dec(b.status_list), b.status_len) };
     this.lists.push(made);
     if (this.lists.length > LISTS_KEPT) this.lists.shift();
@@ -2123,6 +2129,18 @@ interface LinkClaims {
   passportIdx: number;
   pop: Uint8Array;
   leaf: Uint8Array;
+}
+
+/** Text JSON can carry: a lone surrogate is refused by the core's parser, so it is malformed here too. */
+function wellFormed(s: unknown): s is string {
+  return typeof s === "string" && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
+}
+/** The status fields of a presentation, typed as the core's `WirePresentation` types them. */
+function statusShape(b: PresentedBundle): void {
+  const n = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64;
+  const opt = (x: unknown) => x === undefined || x === null || wellFormed(x);
+  if (!wellFormed(b.status_list) || !n(b.status_len) || !n(b.status_issued_at) || !opt(b.status_uri)
+    || !opt(b.status_sig_ed25519) || !opt(b.status_sig_mldsa65)) throw new Reject("schema_violation");
 }
 
 function isU64(v: unknown): v is number {

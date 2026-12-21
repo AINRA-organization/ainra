@@ -71,8 +71,8 @@ app.use("/agent", ainraGate(verifier, { streams: { source: list, everyMs: 10_000
 - **What it costs:** one more look takes about a microsecond; the full check stays at the door. In currency mode every
   look is a full check, about 15 ms.
 - **When you refresh the directory,** open answers should be judged by the new one too. Give the gate a function,
-  `ainraGate(() => current, …)`, and put the new verifier in `current`. If the function fails, the gate refuses. A gate
-  given a verifier keeps that one for as long as it runs.
+  `ainraGate(() => current, …)`, and put the new verifier in `current`. It must return a verifier, not a promise; if it
+  fails or returns anything else, the gate refuses. A gate given a verifier keeps that one for as long as it runs.
 - A cut is written to `decisions` like a refusal, with its reason.
 - `ainraLinkGate` takes `streams: { everyMs, onCut }` and asks its own `source` again.
 - **A WebSocket upgrade does not pass through Connect middleware.** Check it in your `upgrade` handler with
