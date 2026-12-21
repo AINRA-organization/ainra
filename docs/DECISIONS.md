@@ -4377,3 +4377,62 @@ mark, the never-mix rule or the rehearsal-disagreement check each makes the dril
 
 *Status:* ACCEPTED 2026-12-18, on the owner's word of 17 December to build the suite policy and its retirement drill
 now. Only the reference CLI is changed; the frozen Standard, MTS and DESIGN.md are not.
+
+## D-128 — An answer still open when its agent is switched off is cut
+
+*Problem:* a gate decides once, when a request arrives. An agent whose passport is revoked is refused at its next
+request, but an answer already being streamed to it runs to its end, minutes or hours later. "Switched off within the
+freshness window" was true of new requests only.
+
+*Decision (gates only; no wire format, directory field, verdict or vector changes):*
+
+- **A watch looks again for as long as the answer is open.** Every ten seconds by default it fetches the registrar's
+  newest status publication and judges the passport on it. All three gates have it: `streams` in `@ainra/middleware`
+  (passport and link mode), `@ainra/edge`, and `AinraGate` / `AinraLinkGate` in Python.
+- **It trusts only what the gate trusts.** The list is authenticated exactly as the one the request carried. `revoked`
+  cuts at once. Anything else wrong with the news makes it no news: the last genuine list goes on ageing, and the answer
+  is cut as `stale_status` when that list leaves the gate's freshness class. A source that lies, breaks or goes silent
+  therefore buys at most that long. An older genuine list never replaces a newer one.
+- **A cut is a broken connection, never a polite end.** A client must not take half an answer for a whole one. A
+  WebSocket is closed with 1008, because its messages are whole.
+- **The passport is judged, not the request.** The proof on the request is stale in seconds by design (D-062). The
+  running copy's credential still ends the answer at its own `exp` (ADR-019), and a verifier replaced on a directory
+  refresh judges open answers too.
+- **It is off unless asked for,** because it needs a source, and a gate has none. A gate given `streams` it could not
+  honour refuses at once, not on the day somebody is switched off.
+- **In the TypeScript SDK the long check stays at the door.** `Verifier.hold` does it once and returns a `HeldPassport`,
+  whose `recheck` repeats only what time or a new list can change. Under currency it repeats the whole check.
+
+*Found while building it:* a thousand open answers that all looked at the same instant stopped the Node server for 17
+seconds. Looks are now spread over the period, share one question to the source each second, and full checks after a
+directory refresh take turns.
+
+*Held to:* `packages/sdk-ts/test/hold.test.mjs` (the short look equals the full check on 1,089 questions),
+`packages/middleware/test/stream.test.mjs`, `packages/edge/test/stream.test.mjs`, `packages/sdk-py/tests/test_stream.py`,
+and `make stream-cut`: a real registrar, two agents with their own keys, the Node and edge gates, a revoke while they
+talk, and a gate without `streams` as the control.
+
+*Limits, stated plainly:*
+- The cut comes within about one period, plus a second and the source's own delay. It is not instant.
+- With the source gone, an answer can go on for the rest of the freshness class: 30 seconds, 5 minutes or a day.
+- What was sent before the cut was sent.
+- At the edge and in Python each look is a full check (about 7 ms and 3 ms), so a gate with thousands of open answers
+  should look less often.
+- Python has no live drill in CI yet; its cut was checked by hand on uvicorn 0.54 and hypercorn.
+
+## D-129 — The Python gates check WebSockets
+
+*Problem:* `AinraGate` and `AinraLinkGate` handed every ASGI scope that was not `http` to the app unchecked. That is
+right for `lifespan` and wrong for `websocket`: an app that served both was open to anybody on its WebSocket routes, and
+nothing said so. In every release up to 0.10.2. Found by us on 21 December 2026 while building D-128.
+
+*Decision:* a WebSocket handshake is a request. It is checked as one, signature and send-once included, and refused
+before the app sees it: with the usual 403, reason and verdict where the server can answer a handshake
+(`websocket.http.response`), otherwise by closing it unaccepted with 1008, which servers turn into a 403. Only `lifespan`
+passes unchecked. A scope type the gate does not know raises.
+
+*What changes for an integrator:* a WebSocket client that sent no passport worked before and is refused now. The Node
+middleware never sees upgrades (Connect does not pass them on) and its README now says so; the edge gate always checked
+them, because there an upgrade is an ordinary `Request`.
+
+*Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its eight tests failed on the code before.

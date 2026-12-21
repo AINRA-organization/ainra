@@ -53,6 +53,26 @@ to its status list, and the gate refuses a head older than one it has seen — s
 stops working the moment the gate sees the revocation. A bundle primed once carries the head it was primed with,
 so under currency it is usable only while that head is fresh (30 s). Held to `vectors/v1-currency`.
 
+## Answers that stay open
+
+An answer that is still being sent when its agent is switched off goes on, unless you ask the gate to cut it:
+
+```js
+const gate = await createAinraEdgeGate({ directory, roots, audience: "https://shop.example",
+  streams: { source: () => fetch("https://registrar.example/status-list").then((r) => r.json()), everyMs: 10_000 } });
+
+const g = await gate(request);
+return g.allow ? g.hold(await fetch(request, { signal: g.signal })) : g.response;
+```
+
+- `g.hold(response)` gives back the same response, tied to a watch. When the passport is revoked the reader gets an
+  error, never a quiet end. `g.signal` aborts at the same moment, for the work behind the answer.
+- It is cut within about `everyMs`, plus a second and the time your source takes. If the source is down, silent or
+  lying, the answer goes on only until the last list the registrar really signed is too old for `freshness`.
+- **Each look here is a full check, about 7 ms of CPU.** A thousand open answers at the default ten seconds are most of
+  one core; raise `everyMs` if that is too much.
+- For a WebSocket, close it yourself when `g.signal` aborts.
+
 ## Replaying the test vectors is a different import
 
 `@ainra/edge/conformance` holds the corpus runners (`runPresentationVector`, `runGateVector`, `runCurrencyVector`,

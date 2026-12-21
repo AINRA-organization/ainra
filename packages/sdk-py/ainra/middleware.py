@@ -24,6 +24,7 @@ from .presentation import (
     POP_HEADER, PRIME_PATH, is_presentation_ref, join_presentation, presentation_ref, split_presentation,
     verify_presentation,
 )
+from .stream import Streams, Watch, hold, share_source, watch_passport
 from .verdict import Verdict
 from .verifier import Verifier
 
@@ -108,7 +109,8 @@ def check_binding(scope, body: bytes, bundle: dict, now: int, seen=None) -> str 
 
 
 class AinraGate:
-    """ASGI3 middleware that denies any request without a VALID passport.
+    """ASGI3 middleware that denies any request without a VALID passport. A WebSocket handshake is a request: it is
+    checked the same way, and refused before the app sees it (D-129).
 
     Options (all off by default, so existing integrations behave exactly as before):
       * ``require_signature`` — the REQUEST must be signed by the running copy's instance key (RFC 9421, D-062).
@@ -119,10 +121,18 @@ class AinraGate:
       * ``decisions`` — a :class:`ainra.decision.DecisionLog`; every decision about a named passport is recorded,
         signed and chained (D-079). The operator is recorded only on a valid decision; recording never changes the
         decision.
+      * ``streams`` — a :class:`ainra.stream.Streams` with a ``source``: an answer still being sent is cut when its
+        agent is switched off (D-128). Without it the gate decides once, when the request arrives. A cut is recorded
+        in ``decisions`` like a refusal. ``scope["ainra"]["watch"]`` is the watch, for work the app does elsewhere.
     """
 
     def __init__(self, app, verifier: Verifier, now=None, *, require_signature: bool = False, seen_nonce=None,
-                 store: PresentationStore | None = None, prime_path: str = PRIME_PATH, decisions=None) -> None:
+                 store: PresentationStore | None = None, prime_path: str = PRIME_PATH, decisions=None,
+                 streams: Streams | None = None) -> None:
+        if streams is not None and not callable(streams.source):
+            raise ValueError("AinraGate: streams needs a source, to hear of a switch-off")
+        self.streams = streams
+        self._news = share_source(streams.source) if streams is not None else None
         self.app = app
         self.verifier = verifier
         self.require_signature = bool(require_signature)
@@ -142,9 +152,10 @@ class AinraGate:
         _record_decision(self.decisions, scope, headers, bundle, verdict, reason, now)
 
     async def __call__(self, scope, receive, send):
-        if scope.get("type") != "http":
+        if scope.get("type") == "lifespan":  # the server starting and stopping: no request, nobody to check
             await self.app(scope, receive, send)
             return
+        refuse = _refusal(scope, send)
 
         # A field sent on several lines is ONE field, its lines joined by ", " (RFC 9110 §5.3) — the rule the Node
         # and edge gates get from their HTTP layers. A dict comprehension here kept only the LAST line, so a request
@@ -164,11 +175,11 @@ class AinraGate:
             except Exception:
                 bundle = None
             if not isinstance(bundle, dict):
-                await _deny(send, "schema_violation", b"{}")
+                await _deny(refuse, "schema_violation", b"{}")
                 return
             verdict = self.verifier.verify(bundle, now)
             if not verdict.valid:
-                await _deny(send, verdict.reason or "schema_violation",
+                await _deny(refuse, verdict.reason or "schema_violation",
                             json.dumps(verdict.event(), separators=(",", ":")).encode("latin1"))
                 return
             stable, _ = split_presentation(bundle)
@@ -184,7 +195,7 @@ class AinraGate:
         if raw_header is not None and is_presentation_ref(raw_header):
             stable = self.store.get(raw_header.strip(), now) if self.store is not None else None
             if stable is None:
-                await _respond(send, 428, {"error": "send the presentation first", "reason": "presentation_unknown",
+                await _respond(refuse, 428, {"error": "send the presentation first", "reason": "presentation_unknown",
                                            "prime": self.prime_path},
                                [(b"x-ainra-reason", b"presentation_unknown"),
                                 (b"link", f'<{self.prime_path}>; rel="ainra-prime"'.encode("latin1"))])
@@ -194,7 +205,7 @@ class AinraGate:
         elif raw_header is not None:
             bundle = parse_bundle(raw_header)
 
-        if bundle is None:
+        if bundle is None and scope["type"] == "http":
             # Fall back to the JSON body field, buffering + replaying the body.
             body, receive = await _buffer_body(receive)
             if body:
@@ -214,17 +225,17 @@ class AinraGate:
 
         if not verdict.valid:
             self._record(scope, headers, bundle, verdict, verdict.reason or "schema_violation", now)
-            await _deny(send, verdict.reason or "schema_violation", event_header)
+            await _deny(refuse, verdict.reason or "schema_violation", event_header)
             return
 
         # The credential is good; bind it to THIS request before anything else sees it (D-062).
         if self.require_signature:
-            if not body:
+            if not body and scope["type"] == "http":
                 body, receive = await _buffer_body(receive)
             reason = check_binding(scope, body, bundle, now, self.seen_nonce)
             if reason is not None:
                 self._record(scope, headers, bundle, verdict, reason, now)
-                await _deny(send, reason, event_header)
+                await _deny(refuse, reason, event_header)
                 return
 
         self._record(scope, headers, bundle, verdict, None, now)
@@ -233,14 +244,26 @@ class AinraGate:
         scope["ainra"] = {"event": verdict.event()}
 
         async def send_wrapper(message):
-            if message["type"] == "http.response.start":
+            if message["type"] in ("http.response.start", "websocket.accept", "websocket.http.response.start"):
                 message = dict(message)
                 message["headers"] = list(message.get("headers", [])) + [
                     (b"x-ainra-verdict", event_header)
                 ]
             await send(message)
 
-        await self.app(scope, receive, send_wrapper)
+        if self.streams is None:
+            await self.app(scope, receive, send_wrapper)
+            return
+
+        def on_cut(reason):
+            self._record(scope, headers, bundle, verdict, reason, self._now())
+            if self.streams.on_cut is not None:
+                self.streams.on_cut(reason)
+
+        watch = watch_passport(lambda: self.verifier, bundle, self._news, self._now, every=self.streams.every, on_cut=on_cut)
+        scope["ainra"]["watch"] = watch
+        await hold(self.app, scope, receive, send_wrapper, watch, lambda reason: _deny(
+            refuse, reason, json.dumps({**verdict.event(), "status": "invalid", "reason": reason}, separators=(",", ":")).encode("latin1")))
 
 
 def _record_decision(log, scope, headers, bundle, verdict, reason, now) -> None:
@@ -282,6 +305,25 @@ def _record_decision(log, scope, headers, bundle, verdict, reason, now) -> None:
     except Exception as e:  # a log that cannot be written is the operator's alarm, not the agent's refusal
         import sys
         print(f"ainra: decision not recorded: {e}", file=sys.stderr)
+
+
+def _refusal(scope, send):
+    """How this scope is refused: over HTTP as it is; over a WebSocket handshake with the same answer when the server
+    can carry one, else closed before it is accepted, which a server turns into a bare 403."""
+    if scope.get("type") == "http":
+        return send
+    if scope.get("type") != "websocket":
+        raise NotImplementedError(f"ainra: a gate does not know the scope type {scope.get('type')!r}")
+    answers = "websocket.http.response" in (scope.get("extensions") or {})
+
+    async def refuse(message):
+        if answers:
+            await send({**message, "type": "websocket." + message["type"]})
+        elif message["type"] == "http.response.start":
+            reason = dict(message["headers"]).get(b"x-ainra-reason", b"").decode("latin1")
+            await send({"type": "websocket.close", "code": 1008, "reason": reason})
+
+    return refuse
 
 
 async def _buffer_body(receive):
@@ -348,10 +390,14 @@ class AinraLinkGate:
       GET /status-list); cache them as you like, inside the verifier's freshness class.
     * ``capability(scope) -> str | None`` — the capability the request exercises, if links may be narrowed.
     * ``decisions`` — a :class:`ainra.decision.DecisionLog`; link decisions are recorded, signed and chained.
+    * ``streams`` — a :class:`ainra.stream.Streams`: an answer still being sent is cut when the agent behind the key is
+      switched off (D-128). This gate's own ``source`` is asked again, in a thread.
     """
 
     def __init__(self, app, verifier: Verifier, verified_key, source, now=None, *, capability=None,
-                 decisions=None, verified_token=None) -> None:
+                 decisions=None, verified_token=None, streams: Streams | None = None) -> None:
+        self.streams = streams
+        self._news = share_source(lambda _: self.source()) if streams is not None else None
         if (verified_key is None) == (verified_token is None):
             raise ValueError("AinraLinkGate: give verified_key or verified_token, one of them")
         self.verified_token = verified_token
@@ -360,9 +406,10 @@ class AinraLinkGate:
         self._now = (lambda: int(time.time())) if now is None else (now if callable(now) else (lambda: int(now)))
 
     async def __call__(self, scope, receive, send):
-        if scope.get("type") != "http":
+        if scope.get("type") == "lifespan":  # the server starting and stopping: no request, nobody to check
             await self.app(scope, receive, send)
             return
+        refuse = _refusal(scope, send)
         from .link import link_from_index, presented_key_thumbprint
 
         headers: dict[str, str] = {}
@@ -385,6 +432,7 @@ class AinraLinkGate:
         # A key of any Link algorithm: 32 bytes Ed25519, 33 a compressed secp256k1 point (D-082), 65 an
         # uncompressed P-256 point (D-108).
         tp = presented_key_thumbprint(bytes(key)) if isinstance(key, (bytes, bytearray)) else None
+        link = cap = None
         if tp is None:
             result = {"verdict": "invalid", "reason": "sig_invalid"}
         else:
@@ -396,34 +444,74 @@ class AinraLinkGate:
             cap = self.capability(scope) if self.capability else None
             result = self.verifier.verify_link(link, bytes(key), now, cap, issuer) if link else \
                 {"verdict": "invalid", "reason": "not_linked"}
-        if self.decisions is not None and tp is not None:
-            try:
-                from .decision import request_digest
-
-                path = scope.get("path", "/")
-                if scope.get("query_string"):
-                    path += "?" + scope["query_string"].decode("latin1")
-                rec = {"at": now, "kind": "link", "subject": tp, "verdict": result["verdict"],
-                       "request": request_digest(scope.get("method", "GET"), headers.get("host", ""), path,
-                                                 headers.get("content-digest", ""))}
-                if result["verdict"] == "valid":
-                    rec.update(passport=result["passport"], operator=result["operator"])
-                else:
-                    rec["reason"] = result["reason"]
-                self.decisions.record(rec)
-            except Exception as e:
-                import sys
-                print(f"ainra: decision not recorded: {e}", file=sys.stderr)
+        self._record(scope, headers, tp, result, now)
         if result["verdict"] == "valid":
             scope = dict(scope)
             scope["ainra_link"] = result
-            await self.app(scope, receive, send)
+            if self.streams is None:
+                await self.app(scope, receive, send)
+                return
+            watch = self._watch(scope, headers, tp, link, bytes(key), cap, issuer)
+            scope["ainra_watch"] = watch
+            await hold(self.app, scope, receive, send, watch, lambda reason: _deny_link(refuse, reason))
             return
-        body = json.dumps({"error": "forbidden", "reason": result["reason"]}, separators=(",", ":")).encode()
-        await send({"type": "http.response.start", "status": 403,
-                    "headers": [(b"content-type", b"application/json"),
-                                (b"x-ainra-reason", result["reason"].encode("latin1"))]})
-        await send({"type": "http.response.body", "body": body})
+        await _deny_link(refuse, result["reason"])
+
+    def _watch(self, scope, headers, tp, link, key, cap, issuer) -> Watch:
+        from .link import link_from_index
+
+        held = link
+
+        def judge(lk):
+            v = self.verifier.verify_link(lk, key, self._now(), cap, issuer)
+            return None if v["verdict"] == "valid" else v["reason"]
+
+        async def news():
+            nonlocal held
+            index, status = await self._news("")
+            lk = link_from_index(index, status, tp)
+            why = judge(lk) if lk else None
+            if why == "revoked":
+                return why
+            if not lk or why is not None or not lk["status_issued_at"] >= held["status_issued_at"]:
+                return False  # no news: the last genuine link and list go on ageing
+            held = lk
+            return None
+
+        def on_cut(reason):
+            self._record(scope, headers, tp, {"verdict": "invalid", "reason": reason}, self._now())
+            if self.streams.on_cut is not None:
+                self.streams.on_cut(reason)
+
+        return Watch(lambda: judge(held), news, self.streams.every, on_cut)
+
+    def _record(self, scope, headers, tp, result, now) -> None:
+        if self.decisions is None or tp is None:
+            return
+        try:
+            from .decision import request_digest
+
+            path = scope.get("path", "/")
+            if scope.get("query_string"):
+                path += "?" + scope["query_string"].decode("latin1")
+            rec = {"at": now, "kind": "link", "subject": tp, "verdict": result["verdict"],
+                   "request": request_digest(scope.get("method", "GET"), headers.get("host", ""), path,
+                                             headers.get("content-digest", ""))}
+            if result["verdict"] == "valid":
+                rec.update(passport=result["passport"], operator=result["operator"])
+            else:
+                rec["reason"] = result["reason"]
+            self.decisions.record(rec)
+        except Exception as e:
+            import sys
+            print(f"ainra: decision not recorded: {e}", file=sys.stderr)
+
+
+async def _deny_link(send, reason: str) -> None:
+    body = json.dumps({"error": "forbidden", "reason": reason}, separators=(",", ":")).encode()
+    await send({"type": "http.response.start", "status": 403,
+                "headers": [(b"content-type", b"application/json"), (b"x-ainra-reason", reason.encode("latin1"))]})
+    await send({"type": "http.response.body", "body": body})
 
 
 # Convenience alias mirroring the TS export name.

@@ -1345,7 +1345,23 @@ export function applyGatePolicy(v: Verdict, sub: string, directoryIssuedAt: numb
   return v;
 }
 
+/** The part of a presentation that a newer status publication replaces. */
+export type StatusFields = Pick<PresentedBundle,
+  "status_uri" | "status_list" | "status_len" | "status_issued_at" | "status_sig_ed25519" | "status_sig_mldsa65" | "fresh_head" | "status_delegate_cert">;
+
+/** A passport this verifier has accepted, kept to be looked at again while something it was accepted for is still open
+ *  (D-128). Only {@link Verifier.hold} makes one, so it cannot be had for a passport that never verified. */
+export interface HeldPassport {
+  /** Is it still good at `now`, by this status publication? Never throws. */
+  recheck(status: StatusFields, now: number): Verdict;
+}
+
+/** Status publications whose signature this verifier has already checked, so many held passports share one check. */
+const LISTS_KEPT = 16;
+interface KnownList { sigEd: string; sigMl: string; list: string; len: number; issuedAt: number; uri: string; packed: Uint8Array }
+
 export class Verifier {
+  private readonly lists: KnownList[] = [];
   readonly anchors: TrustAnchors;
   readonly revokedDelegates: Set<string>;
   readonly epoch: number;
@@ -1455,6 +1471,57 @@ export class Verifier {
       // A structurally-broken bundle (missing field, bad base64) fails closed, never a crash or a wrong valid.
       return invalid("schema_violation");
     }
+  }
+
+  /** Verify a presentation, and on `valid` keep its passport to look at again later for a fraction of the cost (D-128).
+   *
+   *  A later look asks only what can have changed since: the signed status list and its age, the end of the passport,
+   *  the window of the certificate its checkpoint was signed under, and this gate's own policy. The signatures and the
+   *  log proof cover the same bytes as before, against the same directory. With a newer directory comes a new
+   *  `Verifier`: hold the passport again with that one. The running copy's proof is made per request and is not looked
+   *  at again; its credential's own end is the caller's to enforce. In currency mode every look is a full check. */
+  hold(bundle: PresentedBundle, now: number): { verdict: "valid"; held: HeldPassport } | { verdict: "invalid"; reason: Reason } {
+    // A copy: what is held is what was verified, whatever the caller does to its object afterwards.
+    let copy: PresentedBundle;
+    try { copy = structuredClone(bundle); } catch { return { verdict: "invalid", reason: "schema_violation" }; }
+    const first = this.verify(copy, now);
+    if (first.verdict !== "valid") return first;
+    const { instance: _door, ...passport } = copy;
+    const p = parseChecked(dec(passport.claims));
+    const info = this.anchors[parseDidRegistrar(p.iss) as string];
+    const signed = decodeCheckpointSig(passport.checkpoint_sig);
+    // A checkpoint pinned by the directory (D-111) stands without its certificate; it was the pinned one a moment ago.
+    const cert = signed.mode === "delegate" && info.distrustFromLeaf === undefined ? signed.cert : null;
+    const recheck = (status: StatusFields, t: number): Verdict => {
+      const b: PresentedBundle = { ...passport, ...status };
+      if (this.currency) return this.verify(b, t); // it compares fresh heads across presentations
+      try {
+        const list = this.knownList(info, p.statusUri, b);
+        // From here the order is verify's.
+        if (t < p.nbf) return invalid("not_yet_valid");
+        if (t >= p.exp) return invalid("expired");
+        if (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness]) return invalid("stale_status");
+        if (statusBit(list.packed, list.len, p.statusIdx)) return invalid("revoked");
+        if (cert && (t < cert.nbf || t >= cert.exp)) return invalid("checkpoint_invalid");
+        return applyGatePolicy(VALID, p.sub, this.directoryIssuedAt, t, this.policy);
+      } catch (e) {
+        return invalid(e instanceof Reject ? e.reason : "schema_violation");
+      }
+    };
+    return { verdict: "valid", held: { recheck } };
+  }
+
+  /** A status publication, authenticated once and remembered by every byte that was authenticated. */
+  private knownList(info: RegistrarInfo, claimedUri: string, b: PresentedBundle): KnownList {
+    const same = this.lists.find((l) => l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at
+      && l.len === b.status_len && l.uri === b.status_uri && l.uri === claimedUri && l.list === b.status_list);
+    if (same) return same;
+    authenticateStatus(info, claimedUri, b);
+    const made: KnownList = { sigEd: b.status_sig_ed25519 as string, sigMl: b.status_sig_mldsa65 as string, list: b.status_list, len: b.status_len,
+      issuedAt: b.status_issued_at, uri: b.status_uri as string, packed: unpackStatus(dec(b.status_list), b.status_len) };
+    this.lists.push(made);
+    if (this.lists.length > LISTS_KEPT) this.lists.shift();
+    return made;
   }
 
   /** Check a registrar's receipt for a gate's logged decision head (D-081) against this verifier's accredited

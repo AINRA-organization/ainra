@@ -20,7 +20,8 @@ import { toMarkdown, headingTexts, PAGES } from "./site-mirrors.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => readFileSync(join(ROOT, p), "utf8");
-const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+  "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
 const num = (w) => (/^\d+$/.test(w) ? Number(w) : WORDS.indexOf(w.toLowerCase()));
 
 // ── the checks, as pure functions over text, so the negative controls can feed them fixtures ────────────────────────
@@ -49,7 +50,7 @@ function drillCounts(script, files) {
   const head = script.match(/^#\s*(\w+) drills prove/m);
   if (!head || num(head[1]) !== real) out.push(`tools/live-drills.sh's header says "${head?.[1] ?? "?"} drills", it runs ${real}`);
   for (const [name, text] of Object.entries(files))
-    for (const m of text.matchAll(/\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?:live )?drills\b/gi))
+    for (const m of text.matchAll(/\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|twenty) (?:live )?drills\b/gi))
       if (num(m[1]) !== real) out.push(`${name} says "${m[0]}" — tools/live-drills.sh runs ${real}`);
   return out;
 }

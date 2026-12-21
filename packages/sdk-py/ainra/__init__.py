@@ -39,6 +39,7 @@ from .instance import (
 from .decision import DecisionLog
 from .middleware import AinraGate, AinraLinkGate, PresentationStore, ainra_gate, check_binding
 from .presentation import presentation_ref, sign_presentation
+from .stream import StreamCut, Streams, watch_passport
 from .verdict import Verdict
 from .verifier import Verifier
 
@@ -71,6 +72,10 @@ __all__ = [
     "PresentationStore",
     "check_binding",
     "ainra_gate",
+    # D-128 — cut an answer that is still open when its agent is switched off.
+    "Streams",
+    "StreamCut",
+    "watch_passport",
     "reasons",
 ]
 

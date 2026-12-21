@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT
+// D-128 — an answer still open when its agent is switched off. Real sockets on loopback, and real signed lists: the
+// two fixtures are one passport with the registrar's status list before and after it was revoked.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { deflateSync } from "node:zlib";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Verifier, createDecisionLog, verifyDecisionChain } from "@ainra/sdk";
+import { ainraGate, ainraLinkGate, watchPassport, holdStream, shareSource } from "../dist/index.js";
+
+const fx = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}`, import.meta.url), "utf8"));
+const NOW = 1776729600;
+const valid = fx("bundle-valid.json"), revoked = fx("bundle-revoked.json"), roots = fx("roots.json");
+const verifier = Verifier.fromDirectoryB64(fx("directory.json"), roots.root_ed25519, roots.root_slh);
+const asServed = (b) => ({ uri: b.status_uri, status_list_b64: b.status_list, bit_len: b.status_len, issued_at: b.status_issued_at, sig_ed25519: b.status_sig_ed25519, sig_mldsa65: b.status_sig_mldsa65 });
+const CLEAR = asServed(valid), REVOKED = asServed(revoked);
+const EVERY = 40;
+const until = async (f, ms = 3000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) return false; await sleep(5); } return true; };
+
+/** A server that streams a line every 10 ms for ever, behind the gate. `read()` follows it as a client does. */
+async function streaming(gate) {
+  const open = new Set();
+  const server = http.createServer({ maxHeaderSize: 256 * 1024 }, (req, res) => { // whole bundles travel in a header here; real agents send them once
+    res.status = (c) => { res.statusCode = c; return res; };
+    res.json = (b) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(b)); };
+    gate(req, res, () => {
+      const t = setInterval(() => res.write("word\n"), 10);
+      open.add(t);
+      res.on("close", () => { clearInterval(t); open.delete(t); });
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const read = (headers) => new Promise((resolve) => {
+    const got = { bytes: 0, ended: false, dropped: false, status: 0 };
+    http.get({ port: server.address().port, path: "/orders", headers, agent: false }, (r) => {
+      got.status = r.statusCode;
+      r.on("data", (d) => { got.bytes += d.length; });
+      r.on("end", () => { got.ended = r.complete; });
+      r.on("error", () => { got.dropped = true; });
+      got.stop = () => r.destroy();
+      resolve(got);
+    });
+  });
+  return { read, open, close: () => { server.closeAllConnections(); server.close(); } };
+}
+const header = (b) => ({ "x-ainra-passport": Buffer.from(JSON.stringify(b)).toString("base64url") });
+
+test("the gap itself: without `streams`, a stream opened before the switch-off keeps talking after it", async () => {
+  const s = await streaming(ainraGate(verifier, { now: () => NOW }));
+  try {
+    const got = await s.read(header(valid));
+    await sleep(EVERY * 6);
+    const then = got.bytes;
+    await sleep(EVERY * 2);
+    assert.ok(got.bytes > then && !got.dropped, "nothing looks again, so it flows on");
+  } finally { s.close(); }
+});
+
+test("switched off: the open stream is dropped, unfinished, and the cut is on the record", async () => {
+  const sdkRequire = createRequire(new URL("../../sdk-ts/package.json", import.meta.url));
+  const { ed25519 } = await import(pathToFileURL(sdkRequire.resolve("@noble/curves/ed25519")).href);
+  const secret = ed25519.utils.randomPrivateKey(), pub = ed25519.getPublicKey(secret), lines = [];
+  const decisions = createDecisionLog({ gatePublic: pub, sign: (m) => ed25519.sign(m, secret), append: (l) => lines.push(l), freshness: "F2" });
+  let list = CLEAR; const cuts = [];
+  const s = await streaming(ainraGate(verifier, { now: () => NOW, decisions, streams: { everyMs: EVERY, source: () => list, onCut: (r) => cuts.push(r) } }));
+  try {
+    const got = await s.read(header(valid));
+    await sleep(EVERY * 6);
+    assert.ok(got.bytes > 0 && !got.dropped, "an agent in good standing is not disturbed");
+    list = REVOKED;
+    assert.ok(await until(() => got.dropped), "the stream must be cut");
+    assert.equal(got.ended, false, "half an answer must not look like a whole one");
+    assert.deepEqual(cuts, ["revoked"]);
+    assert.ok(await until(() => s.open.size === 0), "the handler hears the close and stops working");
+    assert.deepEqual(verifyDecisionChain(lines, pub), { ok: true, count: 2 });
+    const [a, b] = lines.map((l) => JSON.parse(l));
+    assert.deepEqual([a.verdict, b.verdict, b.reason, b.operator], ["valid", "invalid", "revoked", undefined]);
+  } finally { s.close(); }
+});
+
+test("the agent is refused at the door too, as before", async () => {
+  const s = await streaming(ainraGate(verifier, { now: () => NOW, streams: { everyMs: EVERY, source: () => REVOKED } }));
+  try { assert.equal((await s.read(header(revoked))).status, 403); } finally { s.close(); }
+});
+
+test("a source that lies, breaks or goes silent buys time only until the last genuine list is too old", async () => {
+  const forged = { ...CLEAR, issued_at: NOW + 299, status_list_b64: deflateSync(Buffer.alloc(512)).toString("base64url") };
+  for (const [what, source] of [
+    ["a forged all-clear", () => forged],
+    ["an error", () => { throw new Error("down"); }],
+    ["a refused call", () => Promise.reject(new Error("down"))],
+    ["silence", () => new Promise(() => {})],
+    ["rubbish", () => null],
+    ["the same old list for ever", () => CLEAR],
+  ]) {
+    let now = NOW;
+    const w = watchPassport(verifier, valid, { source, everyMs: 15, now: () => now });
+    await sleep(80);
+    assert.equal(w.reason, undefined, `${what}: still inside the freshness class (5 minutes)`);
+    now = NOW + 299; // the list was signed at NOW - 1: 300 seconds old, the last second it counts
+    await sleep(60);
+    assert.equal(w.reason, undefined, `${what}: 300 seconds old`);
+    now = NOW + 300;
+    assert.ok(await until(() => w.reason !== undefined), `${what}: must be cut when nothing genuine is left`);
+    assert.equal(w.reason, "stale_status", what);
+    assert.ok(w.signal.aborted);
+    w.stop();
+  }
+});
+
+test("news that comes late still cuts", async () => {
+  let tell;
+  const w = watchPassport(verifier, valid, { source: () => new Promise((r) => { tell ??= r; }), everyMs: 15, now: () => NOW });
+  await sleep(70);
+  assert.equal(w.reason, undefined);
+  tell(REVOKED);
+  assert.ok(await until(() => w.reason === "revoked"));
+});
+
+test("the passport or the running copy's credential ends while the stream is open", async () => {
+  const exp = JSON.parse(Buffer.from(valid.claims, "base64url").toString("utf8")).exp;
+  assert.ok(exp > NOW);
+  let now = NOW;
+  const copy = watchPassport(verifier, { ...valid, instance: { exp: NOW + 60 } }, { source: () => CLEAR, everyMs: 15, now: () => now });
+  await sleep(50);
+  assert.equal(copy.reason, undefined);
+  now = NOW + 60;
+  assert.ok(await until(() => copy.reason === "instance_expired"));
+  const odd = watchPassport(verifier, { ...valid, instance: {} }, { source: () => CLEAR, everyMs: 15, now: () => NOW });
+  assert.ok(await until(() => odd.reason === "instance_expired"), "a credential with no end is not an endless one");
+});
+
+test("a verifier replaced on a directory refresh is the one that judges", async () => {
+  let current = verifier;
+  const w = watchPassport(() => current, valid, { source: () => CLEAR, everyMs: 15, now: () => NOW });
+  await sleep(50);
+  assert.equal(w.reason, undefined);
+  current = { hold: () => ({ verdict: "invalid", reason: "denied_by_policy" }) };
+  assert.ok(await until(() => w.reason === "denied_by_policy"));
+  const broken = watchPassport({ hold: () => { throw new Error("bug"); } }, valid, { source: () => CLEAR, everyMs: 15, now: () => NOW });
+  assert.ok(await until(() => broken.reason === "schema_violation"), "a judge that breaks does not keep a stream open");
+});
+
+test("a process that slept does not send one more piece on an old decision", async () => {
+  let now = NOW;
+  const w = watchPassport(verifier, valid, { source: () => CLEAR, everyMs: 30, now: () => now });
+  now = NOW + 3600;
+  const end = performance.now() + 60; while (performance.now() < end); // the timers cannot run here
+  assert.equal(w.check(), false);
+  assert.equal(w.reason, "stale_status");
+});
+
+test("a stream that ended is not watched; many streams ask the source once", async () => {
+  let asked = 0;
+  const source = shareSource(() => { asked++; return CLEAR; }, 1000);
+  const many = Array.from({ length: 20 }, () => watchPassport(verifier, valid, { source, everyMs: 20, now: () => NOW }));
+  await sleep(60);
+  assert.equal(asked, 1);
+  many.forEach((w) => w.stop());
+  let after = 0;
+  const w = watchPassport(verifier, valid, { source: () => { after++; return REVOKED; }, everyMs: 15, now: () => NOW });
+  w.stop();
+  await sleep(60);
+  assert.equal(after, 0);
+  assert.equal(w.signal.aborted, false, "an answer that finished is not called cut");
+});
+
+test("a web stream: the reader gets an error, never a quiet end, and the source is cancelled", async () => {
+  let list = CLEAR, cancelled = false, timer;
+  const body = new ReadableStream({
+    start(c) { timer = setInterval(() => c.enqueue(new TextEncoder().encode("word\n")), 5); },
+    cancel() { cancelled = true; clearInterval(timer); },
+  });
+  const w = watchPassport(verifier, valid, { source: () => list, everyMs: 20, now: () => NOW });
+  const reader = holdStream(body, w).getReader();
+  for (let i = 0; i < 10; i++) assert.equal((await reader.read()).done, false);
+  list = REVOKED;
+  await assert.rejects(async () => { for (;;) if ((await reader.read()).done) return; }, /revoked/);
+  assert.ok(await until(() => cancelled));
+  const short = holdStream(new Response("whole").body, watchPassport(verifier, valid, { source: () => CLEAR, everyMs: 20, now: () => NOW }));
+  assert.equal(await new Response(short).text(), "whole");
+});
+
+test("a gate asked to cut answers on something that cannot be cut says so at once", () => {
+  const res = { status: () => res, json() {}, setHeader() {} };
+  const gate = ainraGate(verifier, { now: () => NOW, streams: { source: () => CLEAR } });
+  assert.throws(() => gate({ headers: header(valid) }, res, () => assert.fail("must not pass")), /Node response/);
+});
+
+test("link mode: a linked key's stream is cut when its link is revoked", async () => {
+  const vec = (n) => JSON.parse(readFileSync(new URL(`../../../vectors/v1-link/${n}.json`, import.meta.url), "utf8"));
+  const ok = vec("l01-valid"), off = vec("l05-link-revoked");
+  const served = (v, link = ok.link) => ({
+    index: { registrar: "", checkpoint: link.checkpoint, checkpoint_sig: link.checkpoint_sig, links: [{ thumbprint: JSON.parse(Buffer.from(link.claims, "base64url")).subject.thumbprint, claims: link.claims, registrar_sig: link.registrar_sig, leaf_index: link.leaf_index, inclusion_proof: link.inclusion_proof }] },
+    status: asServed(v.link),
+  });
+  let now = served(ok); const cuts = [];
+  const v = Verifier.fromDirectoryB64(ok.directory, ok.roots.root_ed25519, ok.roots.root_slh, ok.freshness);
+  const s = await streaming(ainraLinkGate(v, { verifiedKey: () => Buffer.from(ok.presented_key, "base64url"), source: () => now, now: () => ok.now, streams: { everyMs: EVERY, onCut: (r) => cuts.push(r) } }));
+  try {
+    const got = await s.read({});
+    assert.equal(got.status, 200);
+    await sleep(EVERY * 5);
+    assert.ok(got.bytes > 0 && !got.dropped);
+    now = served(off, off.link);
+    assert.ok(await until(() => got.dropped, 4000));
+    assert.deepEqual(cuts, ["revoked"]);
+  } finally { s.close(); }
+});

@@ -243,6 +243,29 @@ app = AinraGate(app, verifier, require_signature=True, seen_nonce=cache.seen, st
 - The request-signature profile is the one `ainra-core` generates `vectors/v1-presentation` from, and this package
   agrees with it on every vector (`make diff`).
 
+## Answers that stay open (D-128)
+
+A gate decides when a request arrives. With `streams`, an answer still being sent is cut when its agent is switched off:
+
+```python
+from ainra import AinraGate, Streams
+
+def newest(uri):                       # a plain function runs in a thread, so it may block; async works too
+    return json.load(urllib.request.urlopen("https://registrar.example/status-list", timeout=5))
+
+app = AinraGate(app, verifier, streams=Streams(newest, every=10))
+```
+
+- Your app is cancelled and `StreamCut` leaves the gate, so the server drops the connection. Half an answer can't pass
+  for a whole one. Checked with uvicorn and hypercorn. An answer that had not begun gets a normal 403.
+- It is cut within about `every`, plus a second and the time your source takes. If the source is down, silent or lying,
+  the answer goes on only until the last list the registrar really signed is too old for the verifier's `freshness`.
+- Each look is a full check, about 3 ms.
+- `AinraLinkGate` takes `streams=Streams(every=10)` and asks its own `source` again.
+
+**A WebSocket handshake is a request** (D-129). Both gates check it like any other, refuse it before your app sees it,
+and with `streams` close an open socket with code 1008. Releases up to 0.10.2 passed WebSockets on without a check.
+
 ## Be the agent (D-071)
 
 An agent written in Python can make the whole journey with this package. Keys stay with you: every function that

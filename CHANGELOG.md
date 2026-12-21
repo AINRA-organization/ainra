@@ -10,6 +10,22 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Security — the Python gates let WebSockets through unchecked
+
+- `AinraGate` and `AinraLinkGate` (PyPI `ainra`, every release up to 0.10.2) passed WebSocket connections to the app
+  without looking for a passport. HTTP requests were always checked. If your app serves WebSockets behind either gate,
+  check those routes yourself until you upgrade. They are now checked like any request and refused before the app sees
+  them (D-129). A WebSocket client that sends no passport will stop working.
+
+### Added — an open answer is cut when its agent is switched off
+
+- With `streams`, the Node, edge and Python gates look again every ten seconds while an answer is still being sent, and
+  drop the connection when the passport is revoked or nothing the registrar signed is fresh any more (D-128). Without it
+  the gates behave as before: new requests are refused, and an open answer runs to its end.
+- `@ainra/sdk`: `Verifier.hold(bundle, now)` does the full check once and returns a `HeldPassport`, whose
+  `recheck(status, now)` takes about a microsecond.
+- `make stream-cut` shows it end to end, with a gate without `streams` beside it.
+
 ### Added — the root signs a suite policy, and retiring a suite is drilled (reference CLI 0.4.0)
 
 - `ainra policy sign` has the root sign one suite policy (MTS §14, N12; D-127). It names each signature suite as

@@ -23,6 +23,7 @@
 // delegates come from the gate and its directory, never from the presenter (D-068).
 
 import { initAinra, engineReady, core } from "./_engine.mjs";
+import { watchBundle, shareSource, holdResponse } from "./watch.mjs";
 
 export { initAinra };
 
@@ -146,11 +147,18 @@ function accreditAtLeast(directoryJson, rootsJson, minEpoch) {
  * `policy` (D-100): this gate's own `{ deny, maxDirectoryAgeS }`. `deny` lists registrar ids, lineages or exact names
  * refused even when genuine; `maxDirectoryAgeS` refuses once the signed directory is older than that (off unless set,
  * so an offline gate keeps working on the directory it holds). Either only turns an accept into `denied_by_policy`.
+ *
+ * `streams: { source, everyMs, onCut }` (D-128): an accepted request's result also carries `hold(response)`. Return what
+ * it gives back, and an answer still being sent is cut when the agent is switched off. `source(uri)` fetches the
+ * registrar's newest status publication (`GET /status-list`; under currency also `fresh_head` and
+ * `status_delegate_cert`), asked every `everyMs` (10 s) while an answer is open. Without `streams` the gate decides
+ * once, when the request arrives.
  */
 export async function createAinraEdgeGate({ directory, roots, audience, freshness = "F2",
   now = () => Math.floor(Date.now() / 1000), store = createStore(), nonces = createNonceCache(),
   primePath = PRIME_PATH, maxPrimeBytes = 256 * 1024, maxBodyBytes = 1024 * 1024, decisions = null, minEpoch = 0, currency = false,
-  policy = {} } = {}) {
+  policy = {}, streams = null } = {}) {
+  if (streams && typeof streams.source !== "function") throw new Error("createAinraEdgeGate: streams.source must be a function");
   if (typeof audience !== "string" || !audience) throw new Error("createAinraEdgeGate: `audience` is required — the gate must know who it is (ADR-019)");
   if (!["F1", "F2", "F3"].includes(freshness)) throw new Error(`createAinraEdgeGate: freshness must be F1, F2 or F3, not ${freshness}`);
   if (!engineReady()) throw new Error("@ainra/edge: call initAinra(wasm) before creating a gate");
@@ -200,6 +208,28 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
     return g;
   };
 
+  // Judge a presentation by itself, without the request it came on: at prime, and while an answer is open.
+  const judge = (bundleJson, t) => {
+    let event;
+    if (currency) {
+      // Under currency the prime is judged as the request will be — and the heads it carries reach the gate's memory,
+      // so a revocation seen at prime refuses an older snapshot on the very next request (PLAN-M51 review).
+      const r = JSON.parse(core.credential_currency(bundleJson, trust, t, audience, freshness, seen));
+      if (r.seen && typeof r.seen === "object") seen = JSON.stringify(r.seen);
+      event = r.event;
+    } else {
+      event = JSON.parse(core.credential(bundleJson, trust, t, audience, freshness));
+    }
+    return event.status === "valid" && refusedByPolicy(event.name, t) ? byPolicy(event) : event;
+  };
+
+  const source = streams && shareSource(streams.source);
+  const watchFor = (request, url, bundle, event) => watchBundle({ judge, bundle, source, everyMs: streams.everyMs, now,
+    onCut: (reason, held) => {
+      void record(request, url, held, { allow: false, reason, event }, now());
+      streams.onCut?.(reason);
+    } });
+
   return async function gate(request) {
     const t = now();
     const url = new URL(request.url);
@@ -214,18 +244,8 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
       try { bundle = JSON.parse(text); } catch { return deny(403, "schema_violation", null); }
       if (!bundle || typeof bundle !== "object" || Array.isArray(bundle)) return deny(403, "schema_violation", null);
       const bundleJson = JSON.stringify(bundle);
-      // Under currency the prime is judged as the request will be — and the heads it carries reach the gate's memory,
-      // so a revocation seen at prime refuses an older snapshot on the very next request (PLAN-M51 review).
-      let event;
-      if (currency) {
-        const r = JSON.parse(core.credential_currency(bundleJson, trust, t, audience, freshness, seen));
-        if (r.seen && typeof r.seen === "object") seen = JSON.stringify(r.seen);
-        event = r.event;
-      } else {
-        event = JSON.parse(core.credential(bundleJson, trust, t, audience, freshness));
-      }
+      const event = judge(bundleJson, t);
       if (event.status !== "valid") return deny(403, event.reason ?? "schema_violation", event);
-      if (refusedByPolicy(event.name, t)) return deny(403, "denied_by_policy", byPolicy(event));
       const ref = core.presentation_ref(bundleJson);
       if (!ref) return deny(403, "schema_violation", event);
       const stable = bundle.instance ? { ...bundle, instance: { ...bundle.instance } } : { ...bundle };
@@ -265,7 +285,15 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
     if (!r.allow) return record(request, url, bundle, deny(403, r.reason ?? "schema_violation", r.event), t);
     // Last, and only now that the signature holds: a nonce check before it would let anyone fill this cache.
     if (nonces.seen(r.nonce, t)) return record(request, url, bundle, deny(403, "presentation_replayed", r.event), t);
-    return record(request, url, bundle, { allow: true, event: r.event, nonce: r.nonce }, t);
+    const accepted = { allow: true, event: r.event, nonce: r.nonce };
+    if (streams) {
+      let watch;
+      // The work behind the answer can stop too: pass `signal` to it before there is a response to hold.
+      const open = () => (watch ??= watchFor(request, url, bundle, r.event));
+      Object.defineProperty(accepted, "signal", { enumerable: true, get: () => open().signal });
+      accepted.hold = (response) => holdResponse(response, open());
+    }
+    return record(request, url, bundle, accepted, t);
   };
 }
 

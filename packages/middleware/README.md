@@ -50,6 +50,33 @@ On refusal the gate answers **403** with `{ error, reason }`. Every response —
 Options: `header` (default `x-ainra-passport`), `now` (your clock, for tests and fixed demo windows), and `onDeny`
 for logging. It never receives secrets and never throws.
 
+## Answers that stay open
+
+A gate decides when a request arrives. A streamed answer can stay open for an hour after that. Turn on `streams`, and
+an answer still being sent is cut when its agent is switched off:
+
+```js
+const list = () => fetch("https://registrar.example/status-list").then((r) => r.json());
+app.use("/agent", ainraGate(verifier, { streams: { source: list, everyMs: 10_000 } }));
+```
+
+- **Your handler doesn't change.** The gate looks again every `everyMs` while the answer is open. When the passport is
+  revoked it drops the connection. It never ends the answer politely, so half an answer can't pass for a whole one.
+- **`req.ainraWatch.signal`** aborts at the same moment. Pass it to the model call or query behind the answer, so that
+  work stops too.
+- **How fast:** within about `everyMs`, plus a second (all open answers share one question to the source) and the time
+  your source takes.
+- **If the source is down, silent or lying,** the answer goes on only until the last list the registrar really signed is
+  too old for the gate's freshness class (five minutes by default). Then it is cut as `stale_status`.
+- **What it costs:** one more look takes about a microsecond; the full check stays at the door. In currency mode every
+  look is a full check, about 15 ms.
+- A cut is written to `decisions` like a refusal, with its reason.
+- `ainraLinkGate` takes `streams: { everyMs, onCut }` and asks its own `source` again.
+- **A WebSocket upgrade does not pass through Connect middleware.** Check it in your `upgrade` handler with
+  `checkRequest`, then `watchPassport(verifier, bundle, { source })`, and close the socket when its `signal` aborts.
+
+Without `streams` nothing changes: new requests are refused, and an answer already open runs to its end.
+
 ## Any other framework
 
 `checkRequest` is the same decision without the Connect shape — hand it the bundle, get a result:

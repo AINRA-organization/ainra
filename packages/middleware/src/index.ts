@@ -13,9 +13,15 @@ import {
   isPresentationRef, splitPresentation, joinPresentation, presentationRef, POP_HEADER, PRIME_PATH,
   decisionRequestDigest, linkFromIndex, presentedKeyThumbprint,
   type LinkIndex, type StatusPublication, type LinkVerdict,
-  type PresentationBundle, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
+  type PresentationBundle, type HeldPassport, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
 } from "@ainra/sdk";
 import { createHash } from "node:crypto";
+import { watchPassport, createWatch, shareSource, holdResponse, canHold, turn, type StreamOptions, type Watch } from "./stream.js";
+
+export {
+  watchPassport, createWatch, shareSource, holdResponse, holdStream, STREAM_EVERY_MS,
+  type StreamOptions, type FreshStatus, type Watch, type PassportJudge,
+} from "./stream.js";
 
 /** The verdict event as an HTTP header value (2026-11-12). The event's `name` comes from the presenter's own claims,
  *  also when the bundle is refused, and `serializeVerdictEvent` keeps non-ASCII as it is (it must byte-match the Rust
@@ -96,6 +102,10 @@ export interface GateOptions {
    *  recorded. The operator is recorded only on a valid decision: on an invalid one, the name in the claims is
    *  the presenter's word. Never receives the request body. */
   decisions?: DecisionLog;
+  /** D-128: go on checking while an answer is still being sent, and cut it when the agent is switched off. Without
+   *  this the gate decides once, when the request arrives. `req.ainraWatch.signal` aborts at the same moment, for the
+   *  work behind the answer. A cut is recorded in `decisions` like a refusal. */
+  streams?: StreamOptions;
 }
 
 /** What `requireSignature` needs from the request, beyond the bundle. A framework-agnostic shape so an edge
@@ -151,6 +161,16 @@ export function checkRequest(
   bundle: unknown,
   opts: GateOptions & { binding?: RequestBinding; pop?: string } = {},
 ): GateResult {
+  return judgeRequest(verifier, bundle, opts);
+}
+
+/** `checkRequest`, handing back the presentation it read as well (`seen`), which a stream is watched by. */
+function judgeRequest(
+  verifier: Verifier,
+  bundle: unknown,
+  opts: GateOptions & { binding?: RequestBinding; pop?: string },
+  seen?: (parsed: PresentationBundle, held: HeldPassport) => void,
+): GateResult {
   const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
   let parsed: PresentationBundle;
   // M36 (D-065): the request names a bundle it sent earlier. Look it up and put the per-request proof of possession
@@ -179,7 +199,12 @@ export function checkRequest(
   } catch {
     return { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, now) };
   }
-  const verdict = verifier.verify(parsed, now); // never throws; invalid on any failure
+  let verdict: Verdict;
+  if (seen) { // the same check, keeping what it found
+    const h = verifier.hold(parsed, now);
+    verdict = h.verdict === "valid" ? { verdict: "valid" } : h;
+    if (h.verdict === "valid") seen(parsed, h.held);
+  } else verdict = verifier.verify(parsed, now); // never throws; invalid on any failure
   let allow = verdict.verdict === "valid";
   let reason: string | undefined = verdict.verdict === "valid" ? undefined : verdict.reason;
 
@@ -206,6 +231,8 @@ interface ReqLike {
    *  body-parser's `verify` hook (`(req, _res, buf) => { req.rawBody = buf; }`). */
   rawBody?: Uint8Array;
   ainra?: GateResult;
+  /** The watch over this request's answer, when the gate has `streams` (D-128). */
+  ainraWatch?: Watch;
 }
 interface ResLike {
   status(code: number): ResLike;
@@ -287,25 +314,41 @@ function recordDecision(log: DecisionLog, raw: unknown, result: GateResult, req:
 export function ainraGate(verifier: Verifier, opts: GateOptions = {}) {
   const header = (opts.header ?? "x-ainra-passport").toLowerCase();
   const popHeader = (opts.popHeader ?? POP_HEADER).toLowerCase();
+  const source = opts.streams && shareSource(opts.streams.source);
   return (req: ReqLike, res: ResLike, next: Next): void => {
     const raw = req.headers[header] ?? (req.body as { ainra_passport?: unknown } | undefined)?.ainra_passport;
     const popRaw = req.headers[popHeader];
     // A signed request whose body the gate cannot see is refused, not checked as if it had none: a signature captured
     // on a bodyless request would otherwise pass with any body attached (2026-11-07 review).
     const blind = opts.requireSignature === true && bodyUnseen(req);
+    let bundle: PresentationBundle | undefined, held: HeldPassport | undefined;
     const result: GateResult =
       raw === undefined || blind
         ? { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) }
-        : checkRequest(verifier, Array.isArray(raw) ? raw[0] : raw, {
+        : judgeRequest(verifier, Array.isArray(raw) ? raw[0] : raw, {
             ...opts,
             binding: opts.requireSignature ? bindingFromReq(req) : undefined,
             pop: Array.isArray(popRaw) ? popRaw[0] : popRaw,
-          });
+          }, opts.streams ? (p, h) => { bundle = p; held = h; } : undefined);
     req.ainra = result;
     if (opts.decisions) recordDecision(opts.decisions, raw, result, req, opts);
     // Emit the canonical verdict event on every request (allow or deny) — one event shape everywhere (PRESENTATION.md).
     res.setHeader("x-ainra-verdict", verdictHeaderValue(result.event));
     if (result.allow) {
+      if (opts.streams && source && bundle) {
+        // Asked to cut answers on a response that cannot be cut: say so now, not on the day somebody is switched off.
+        if (!canHold(res)) throw new TypeError("ainraGate: `streams` needs a Node response (write, end, destroy, once)");
+        const s = opts.streams;
+        const watch = watchPassport(verifier, bundle as unknown as Record<string, unknown>, {
+          source, everyMs: s.everyMs, now: opts.now, held,
+          onCut: (reason) => {
+            if (opts.decisions) recordDecision(opts.decisions, raw, { ...result, allow: false, reason }, req, opts);
+            s.onCut?.(reason);
+          },
+        });
+        holdResponse(res, watch);
+        req.ainraWatch = watch;
+      }
       next();
       return;
     }
@@ -381,6 +424,9 @@ export interface LinkGateOptions {
   now?: () => number;
   decisions?: DecisionLog;
   onDeny?: (reason: string) => void;
+  /** D-128: go on checking while an answer is still being sent, by asking `source` again, and cut it when the key's
+   *  passport is revoked. See {@link GateOptions.streams}. */
+  streams?: Omit<StreamOptions, "source">;
 }
 
 /** What `verifiedToken` returns: the issuer key that verified the request's token, and the issuer name in the token. */
@@ -397,6 +443,7 @@ export interface VerifiedToken { key: Uint8Array; issuer: string }
 export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
   if (!opts.verifiedKey === !opts.verifiedToken) throw new Error("ainraLinkGate: give verifiedKey or verifiedToken, one of them");
   const clock = opts.now ?? (() => Math.floor(Date.now() / 1000));
+  const again = opts.streams && shareSource(() => opts.source());
   return async (req: ReqLike & { ainraLink?: LinkVerdict }, res: ResLike, next: Next): Promise<void> => {
     const t = clock();
     let key: Uint8Array | null = null;
@@ -412,6 +459,7 @@ export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
     } catch { key = null; }
     let r: LinkVerdict | { verdict: "invalid"; reason: string };
     let tp: string | null = null;
+    let held: NonNullable<ReturnType<typeof linkFromIndex>> | null = null;
     // A key of any Link algorithm: 32 bytes Ed25519, 33 a compressed secp256k1 point (D-082), 65 an uncompressed
     // P-256 point (D-108). Anything else, or bytes that are no point on the curve, is not a key this gate verified.
     tp = key ? presentedKeyThumbprint(key) : null;
@@ -423,14 +471,16 @@ export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
         const { index, status } = await opts.source();
         link = linkFromIndex(index, status, tp);
       } catch { link = null; }
+      held = link;
       r = link ? verifier.verifyLink(link, key, t, opts.capability?.(req), issuer) : { verdict: "invalid", reason: "not_linked" };
     }
-    if (opts.decisions && tp) {
+    const recordLink = (at: number, r: LinkVerdict | { verdict: "invalid"; reason: string }) => {
+      if (!opts.decisions || !tp) return;
       try {
         const binding = bindingFromReq(req);
         const cd = binding.headers["content-digest"];
         opts.decisions.record({
-          at: t, kind: "link", subject: tp,
+          at, kind: "link", subject: tp,
           ...(r.verdict === "valid" ? { passport: r.passport, operator: r.operator } : {}),
           verdict: r.verdict,
           ...(r.verdict === "valid" ? {} : { reason: r.reason }),
@@ -439,9 +489,36 @@ export function ainraLinkGate(verifier: Verifier, opts: LinkGateOptions) {
       } catch (e) {
         console.error(`ainra: decision not recorded: ${(e as Error).message}`);
       }
-    }
+    };
+    recordLink(t, r);
     if (r.verdict === "valid") {
       req.ainraLink = r;
+      if (opts.streams && again && key && held && tp) {
+        if (!canHold(res)) throw new TypeError("ainraLinkGate: `streams` needs a Node response (write, end, destroy, once)");
+        const s = opts.streams, k = key, print = tp;
+        const judge = (l: NonNullable<typeof held>) => {
+          const v = verifier.verifyLink(l, k, clock(), opts.capability?.(req), issuer);
+          return v.verdict === "valid" ? null : v.reason;
+        };
+        let last = held;
+        const watch = createWatch({
+          everyMs: s.everyMs,
+          held: () => judge(last),
+          news: async () => {
+            const { index, status } = await again("");
+            await turn();
+            const l = linkFromIndex(index, status, print);
+            const why = l ? judge(l) : null;
+            if (why === "revoked") return why;
+            if (!l || why !== null || !(l.status_issued_at >= last.status_issued_at)) return undefined;
+            last = l;
+            return null;
+          },
+          onCut: (reason) => { recordLink(clock(), { verdict: "invalid", reason }); s.onCut?.(reason); },
+        });
+        holdResponse(res, watch);
+        req.ainraWatch = watch;
+      }
       next();
       return;
     }
