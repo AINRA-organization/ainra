@@ -4436,3 +4436,57 @@ middleware never sees upgrades (Connect does not pass them on) and its README no
 them, because there an upgrade is an ordinary `Request`.
 
 *Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its eight tests failed on the code before.
+
+## D-130 — The root can pin a stolen registrar's last honest status list
+
+*Problem:* a thief who copies a registrar's disk has its issuer key, its log and its status key. The root's answer was a
+cutoff and a pinned log head (D-044, D-111). That stops every passport the thief makes up, because none is in the pinned
+history. It says nothing about status. The thief signs a clean list with the real key, and a passport the registrar had
+revoked, which *is* in the pinned history, is valid again at every gate. Currency mode only delays it: the thief signs
+heads too, and passes the honest `seq` with a few events. Measured on 21 December 2026 with throwaway keys; the drill keeps
+both gaps in view.
+
+*Decision:* a directory entry may carry `distrust_status`: base64url SHA-256 of the bytes a status publication signs
+(`bit_len`, `issued_at`, `status_list`, `uri`). It stands only beside `distrust_root`; without one, or not 32 bytes, the
+entry is malformed and the directory accredits no one. Where it stands:
+
+- that one publication counts for this registrar, for passports and links alike, and any other is `registrar_distrusted`,
+  whoever signed it;
+- the pin replaces the registrar's signature, the freshness window and the fresh head. The list counts for as long as the
+  directory does;
+- a passport or link that names a status address other than the directory's stays `stale_status`, and a pinned list that
+  cannot be read is `stale_status` too.
+
+*Filing one:* `DISTRUST_FROM_LEAF` takes `change.status` beside `change.head` (`cutoff-status`). It must be signed by the
+status key the directory lists. Once pinned it is never dropped. A new one needs the old one's text beside it
+(`change.status_was`) and may only add revocations.
+
+*Rejected:* the root signing a status list of its own (a new role for the root's key, and a list for it to run); treating
+all of a distrusted registrar's passports as revoked (its honest agents did nothing); letting a gate remember every
+revocation it has seen (useful, but a gate that never saw one is still fooled, and gates would then disagree).
+
+*Limits, said plainly:* nothing happens until the root signs and a gate loads the new directory. The root chooses which
+history stands; the tool cannot tell an honest list from one the thief signed, so people compare it with a mirror's copy
+from before the theft. One more revocation needs one more epoch. Whoever presents a passport must carry the pinned list's
+exact text. A new key for the same registrar is still not built. Releases up to 0.10.2: the Rust core and the edge gate
+refuse a directory with the field, the TypeScript and Python SDKs ignore the pin. So a release that reads it comes before
+any directory that carries one, as with D-111 and D-113.
+
+*Held to:* `vectors/v1-gate` g46 to g53, `vectors/v1-currency` c19 and c20, `vectors/v1-link` l93 and l94, on the existing
+seeds, the earlier vectors unchanged; the ceremony tool's own tests, one refusal per rule; and `make registrar-theft`
+([drill](drills/REGISTRAR-KEY-THEFT.md)): a real registrar, copied and run by a thief, at the Node, edge and Python gates.
+
+## D-131 — A Python gate reads the chain rule out of the directory
+
+*Problem:* `Verifier.from_directory` copies each directory entry field by field, and `chains_bound_from_leaf` (D-113) was
+not among them. The rule itself was in `ainra.verify` and passed its vectors, whose anchors are written out by hand. A
+gate built from a signed directory never applied it: a delegation chain without its parties' passports was accepted, and
+an honest one that carried them was refused. From 0.10.0 to 0.10.2. Found by us on 21 December 2026, reading the same
+function for D-130. The core, the TypeScript SDK and the edge gate were right.
+
+*Decision:* the field is carried, and three gate vectors ask the question through a signed directory: g54 (parties shown),
+g55 (left out), g56 (each at the other's hop). The Python gate failed all three before.
+
+*The lesson:* this function had dropped fields before (the status key, its address and the distrust cutoff). A rule is not
+shipped until a vector reaches it the way a gate does, so a new directory field needs a `v1-gate` vector, not only a `v1`
+one. A Python test now also reads the core's list of entry fields and fails if one is not carried.

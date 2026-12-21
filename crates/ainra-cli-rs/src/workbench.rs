@@ -31,7 +31,8 @@ use crate::ctl::{archive_into, archive_last, opt, opt_all, sha256_hex};
 pub const USAGE: &str = "usage: ainra directory digest <directory.json>
        ainra directory archive <directory.json> --roots <roots.json> --into <dir>
        ainra directory request <TYPE> --filed-at <T> --out <request.json> (--registrar <dir> | --subject <id> --filer <name>)
-                               [--leaf <n>] [--cert <delegate-cert.json>] [--evidence <evidence.json>] [--test-root]
+                               [--leaf <n> [--head <checkpoint.json> [--status <publication.json> [--status-was <publication.json>]]]]
+                               [--cert <delegate-cert.json>] [--evidence <evidence.json>] [--test-root]
        ainra directory check-request <request.json> [--directory <current signed directory> --roots <roots.json>] [--accreditation <file>]
        ainra directory check-request --list-checks
        ainra directory propose [--base <epoch N signed directory> --roots <roots.json>] --request <r1> [--request <r2>]… --issued-at <T> --out <proposal.json>
@@ -225,6 +226,35 @@ fn request(args: &[String]) -> Result<(), i32> {
                     eprintln!("{p}: --head is a {{checkpoint, checkpoint_sig}} or a presentation record (ainra present)");
                     return Err(2);
                 };
+            }
+            // D-130: the last status publication the root should still believe, and the one it replaces if one is
+            // pinned: as the registrar serves it, or a presentation that carries it.
+            for (name, field) in [("status", "status"), ("status-was", "status_was")] {
+                let Some(p) = opt(args, name) else { continue };
+                let v: Value = serde_json::from_str(&read(p)?).map_err(|e| {
+                    eprintln!("{p}: {e}");
+                    2
+                })?;
+                let pick = |served: &str, bundled: &str| {
+                    v.get(served)
+                        .or_else(|| v.get(bundled))
+                        .cloned()
+                        .unwrap_or(Value::Null)
+                };
+                change[field] = json!({
+                    "uri": pick("uri", "status_uri"), "bit_len": pick("bit_len", "status_len"),
+                    "issued_at": pick("issued_at", "status_issued_at"),
+                    "status_list_b64": pick("status_list_b64", "status_list"),
+                    "sig_ed25519": pick("sig_ed25519", "status_sig_ed25519"),
+                    "sig_mldsa65": pick("sig_mldsa65", "status_sig_mldsa65"),
+                });
+                if change[field]
+                    .as_object()
+                    .is_some_and(|o| o.values().any(Value::is_null))
+                {
+                    eprintln!("{p}: --{name} is a status publication {{uri, bit_len, issued_at, status_list_b64, sig_ed25519, sig_mldsa65}} or a presentation that carries one");
+                    return Err(2);
+                }
             }
         }
         "REVOKE_DELEGATE" => {

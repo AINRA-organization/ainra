@@ -155,6 +155,31 @@ class TestDirectoryPolicyIsCarried(unittest.TestCase):
             self.assertIn("status_uri", info, f"{reg}: status URI dropped — the triple binding cannot be checked")
             self.assertIn("distrust_from_leaf", info, f"{reg}: D-044 graduated-distrust cutoff dropped")
 
+    def test_no_field_of_a_directory_entry_is_dropped(self):
+        # A field the root signs and this package never copies is a rule nobody applies (D-131). The names on the right
+        # are where each one goes.
+        kept = {"registrar": None, "issuer_ed25519": "issuer_key", "issuer_mldsa65": "issuer_key",
+                "log_root_slh": "log_root_key"}
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        info = next(iter(v._anchors.values()))
+        rust = (ROOT / "crates/ainra-core/src/directory.rs").read_text()
+        body = rust.split("pub struct DirectoryEntry {", 1)[1].split("\n}", 1)[0]
+        fields = [ln.split("pub ", 1)[1].split(":", 1)[0] for ln in body.splitlines() if ln.strip().startswith("pub ")]
+        self.assertGreaterEqual(len(fields), 11)
+        for f in fields:
+            where = kept.get(f, f)
+            if where is not None:
+                self.assertIn(where, info, f"{f}: the core's directory entry has it and from_directory drops it")
+
+    def test_a_status_member_of_the_wrong_shape_is_an_answer_and_not_an_exception(self):
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))
+        for status in ("x", ["a"], 5, {"status_list": "x"}):
+            claims = base64.urlsafe_b64encode(json.dumps({**c, "status": status}).encode()).rstrip(b"=").decode()
+            self.assertEqual(v.verify({**bundle, "claims": claims}, now).reason, "schema_violation", status)
+
     def test_the_shipped_verifier_kit_bundle_verifies(self):
         """The artifacts an external verifier is handed must actually verify in this SDK."""
         v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])

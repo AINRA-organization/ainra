@@ -62,6 +62,14 @@ pub struct DirectoryEntry {
     /// Present only beside `distrust_from_leaf`; omitted when absent, so every earlier directory keeps its bytes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distrust_root: Option<String>,
+    /// **The last status publication the root vouches for (D-130).** base64url of the SHA-256 of its signing bytes
+    /// ([`crate::status::publication_signing_bytes`]). A thief holding a distrusted registrar's status key can sign a
+    /// clean list and bring a revoked passport back, below the cutoff and against the pinned head. With this, a gate
+    /// accepts that registrar's passports only beside this exact publication, whatever its age: the root's word stands
+    /// in for the registrar's signature and freshness, as `distrust_root` does for its checkpoint signature. Present
+    /// only beside `distrust_root`; omitted when absent, so every earlier directory keeps its bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distrust_status: Option<String>,
     /// **Delegation parties are bound from this log position on (D-113, PLAN-M53 R2).** Present = every passport
     /// this registrar logged at leaf index `>= n` that carries a delegation chain must present each delegator's own
     /// passport, and the keys that signed its hops must be those parties' keys. Omitted when absent, so every earlier
@@ -181,6 +189,12 @@ impl Directory {
                 }
                 (Some(_), None) => return Err(Reason::UnknownRegistrar),
             };
+            // The same for a pinned status publication, which means nothing without the pinned head beside it.
+            if let Some(pin) = &e.distrust_status {
+                if distrust_root.is_none() || b64::decode_array::<32>(pin).is_err() {
+                    return Err(Reason::UnknownRegistrar);
+                }
+            }
             anchors.registrars.insert(
                 e.registrar.clone(),
                 RegistrarInfo {
@@ -336,6 +350,7 @@ mod tests {
             status_uri: alloc::format!("status://{id}/1"),
             distrust_from_leaf: None,
             distrust_root: None,
+            distrust_status: None,
             chains_bound_from_leaf: None,
         }
     }

@@ -30,7 +30,7 @@ from ._crypto import (ED25519_SIG_LEN, MLDSA65_SIG_LEN, RSA_EXPONENT, RSA_MAX_BI
                       secp256k1_point, sha256)
 from ._merkle import leaf_hash, root_from_inclusion
 from .verify import (FRESHNESS, MAX_CAPABILITIES, MAX_STATUS_BITS, _decode_proof, _verify_delegate_checkpoint,
-                     pinned_head_holds)
+                     pinned_head_holds, pinned_status_holds)
 
 LINK_V = "ainra-link-1"
 LINK_POP_PURPOSE = "ainra-link-pop-1"
@@ -236,10 +236,16 @@ def issuer_pop_signing_bytes(registrar: str, passport: str, thumbprint: str, iss
                         "thumbprint": thumbprint, "iss": iss, "nbf": nbf})
 
 
-def _authenticate_publication(info: dict, claimed_uri: str, link: dict) -> None:
-    """The status publication must be the one the registrar signed (D-020), bound three ways by URI."""
+def _authenticate_publication(info: dict, claimed_uri: str, link: dict) -> bool:
+    """The status publication must be the one the registrar signed (D-020), bound three ways by URI. ``True`` when it is
+    instead the one the root pinned (D-130): that one has no age of its own."""
     if not info.get("status_ed25519") or not info.get("status_mldsa65"):
         raise _Reject(R.STALE_STATUS)
+    pinned = pinned_status_holds(info, claimed_uri, link)
+    if pinned is True:
+        return True
+    if pinned is not False:
+        raise _Reject(pinned)
     uri, sig_ed, sig_ml = link.get("status_uri"), link.get("status_sig_ed25519"), link.get("status_sig_mldsa65")
     if not isinstance(uri, str) or not isinstance(sig_ed, str) or not isinstance(sig_ml, str):
         raise _Reject(R.STALE_STATUS)
@@ -256,6 +262,7 @@ def _authenticate_publication(info: dict, claimed_uri: str, link: dict) -> None:
         raise _Reject(R.STALE_STATUS) from None
     if not ed25519_verify(pub_ed, ed, msg) or not mldsa65_verify(pub_ml, ml, msg):
         raise _Reject(R.STALE_STATUS)
+    return False
 
 
 def _unpack_status(link: dict) -> tuple[bytes, int]:
@@ -294,7 +301,7 @@ def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: b
     info = anchors.get(c["registrar"])
     if info is None:
         raise _Reject(R.UNKNOWN_REGISTRAR)
-    _authenticate_publication(info, c["status"]["uri"], link)
+    by_root = _authenticate_publication(info, c["status"]["uri"], link)
     bits, n = _unpack_status(link)
     # Every remaining field decodes, or the link is malformed.
     rsig = link.get("registrar_sig")
@@ -352,7 +359,7 @@ def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: b
     if capability is not None and c["scope"] and capability not in c["scope"]:
         raise _Reject(R.CEILING_EXCEEDED)
     # status: fresh, then the link's own bit, then the operator's lineage
-    age = now - link["status_issued_at"]
+    age = 0 if by_root else now - link["status_issued_at"]
     if freshness not in FRESHNESS or age < 0 or age > FRESHNESS[freshness]:
         raise _Reject(R.STALE_STATUS)
     if _bit(bits, n, c["status"]["idx"]) or _bit(bits, n, c["passport_status"]["idx"]):

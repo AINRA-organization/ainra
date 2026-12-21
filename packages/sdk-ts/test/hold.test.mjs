@@ -97,3 +97,16 @@ test("what is held is what was verified, whatever happens to the caller's object
   mine.claims = "x"; mine.checkpoint_sig = null;
   assert.equal(h.held.recheck(LISTS.clear, NOW).verdict, "valid");
 });
+
+test("D-130: a held passport of a distrusted registrar stands beside the list the root pinned, and no other", () => {
+  const g = (n) => JSON.parse(readFileSync(new URL(`../../../vectors/v1-gate/${n}.json`, import.meta.url), "utf8"));
+  const honest = g("g49-status-pinned-honest-work-stands"), clean = g("g50-status-pinned-redated");
+  for (const currency of [false, true]) {
+    const v = Verifier.fromDirectoryB64(honest.directory, honest.roots.root_ed25519, honest.roots.root_slh, "F2", currency);
+    const h = v.hold(honest.bundle, honest.now);
+    assert.equal(h.verdict, "valid");
+    // The pinned list has no age of its own; another one is refused although the registrar's key signed it.
+    assert.deepEqual(h.held.recheck(status(honest.bundle), honest.now + 86400), { verdict: "valid" });
+    assert.deepEqual(h.held.recheck(status(clean.bundle), honest.now), { verdict: "invalid", reason: "registrar_distrusted" });
+  }
+});

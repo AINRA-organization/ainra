@@ -507,6 +507,8 @@ pub struct GateTrust {
 pub struct StatusAuthority {
     pub key: crypto::HybridPublic,
     pub uri: String,
+    /// D-130: the one publication the root still vouches for, when it has distrusted this registrar and its status key.
+    pub pin: Option<[u8; 32]>,
 }
 
 /// Authenticate the presented status list against the registrar's directory-published status key (D-020) — the
@@ -521,7 +523,7 @@ pub struct StatusAuthority {
 ///   (c) the signature verifies over [`status::publication_signing_bytes`] under the registrar's status key.
 ///
 /// It reads the claims and the status TEXT only: nothing is decompressed before the signature holds.
-fn authenticate_status(p: &WirePresentation, trust: &GateTrust) -> Result<(), Reason> {
+fn authenticate_status(p: &WirePresentation, trust: &GateTrust) -> Result<Vouched, Reason> {
     let claims = bad(b64::decode(&p.claims))?;
     let passport = ainra_core::passport::Passport::parse_checked(&claims)?;
     let (registrar, _, _) =
@@ -555,6 +557,26 @@ struct Publication<'a> {
     list: &'a str,
 }
 
+/// Whose word an authentic status list rests on, and so whether its age says anything.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Vouched {
+    /// The registrar signed it: it counts for as long as it is fresh.
+    Registrar,
+    /// The root pinned it in the directory (D-130): it counts for as long as the directory does, and no fresh head of
+    /// that registrar's is asked for, because the root no longer believes one.
+    Root,
+}
+
+impl Vouched {
+    /// The issue time the freshness rule is applied to.
+    fn issued_at(self, presented: u64, now: u64) -> u64 {
+        match self {
+            Vouched::Registrar => presented,
+            Vouched::Root => now,
+        }
+    }
+}
+
 /// Steps (a)–(c) of [`authenticate_status`], for any credential that names a status URI: a passport or a link
 /// (D-078). One definition, so the two can never come to disagree about what an authentic list is.
 fn authenticate_publication(
@@ -562,8 +584,24 @@ fn authenticate_publication(
     registrar: &str,
     claimed_uri: &str,
     p: Publication,
-) -> Result<(), Reason> {
+) -> Result<Vouched, Reason> {
     let authority = trust.status.get(registrar).ok_or(Reason::StaleStatus)?;
+    if let Some(pin) = authority.pin {
+        use sha2::{Digest, Sha256};
+        if claimed_uri != authority.uri {
+            return Err(Reason::StaleStatus);
+        }
+        // The URI is the directory's own: a publication under any other cannot have the pinned digest.
+        let signing =
+            status::publication_signing_bytes(&authority.uri, p.bit_len, p.issued_at, p.list)
+                .map_err(|_| Reason::RegistrarDistrusted)?;
+        if p.uri != Some(authority.uri.as_str())
+            || <[u8; 32]>::from(Sha256::digest(signing.as_bytes())) != pin
+        {
+            return Err(Reason::RegistrarDistrusted);
+        }
+        return readable(&p).map(|()| Vouched::Root);
+    }
     let (Some(uri), Some(ed), Some(ml)) = (p.uri, p.sig_ed25519, p.sig_mldsa65) else {
         return Err(Reason::StaleStatus);
     };
@@ -581,6 +619,10 @@ fn authenticate_publication(
         &crypto::HybridSig { ed25519, mldsa65 },
     )
     .map_err(|_| Reason::StaleStatus)?;
+    readable(&p).map(|()| Vouched::Registrar)
+}
+
+fn readable(p: &Publication) -> Result<(), Reason> {
     // A signed list whose bytes disagree with its own declared length is no status at all: the passport is fine,
     // the status cannot be read, and that fails closed as status (PLAN-M50 step 2), as in every SDK.
     let list = b64::decode(p.list).map_err(|_| Reason::StaleStatus)?;
@@ -610,11 +652,13 @@ pub fn verify_gate(
     audience: &str,
     freshness: status::Freshness,
 ) -> Verdict {
-    if let Err(reason) = authenticate_status(p, trust) {
-        return Verdict::invalid(reason);
-    }
+    let vouched = match authenticate_status(p, trust) {
+        Ok(v) => v,
+        Err(reason) => return Verdict::invalid(reason),
+    };
     let mut q = p.clone();
     q.mandate_revocations.clear();
+    q.status_issued_at = vouched.issued_at(p.status_issued_at, now);
     verify_wire_policy(
         &q,
         &trust.anchors,
@@ -701,14 +745,18 @@ pub fn verify_gate_currency(
     freshness: status::Freshness,
     seen: &mut SeqSeen,
 ) -> Verdict {
-    if let Err(reason) = authenticate_status(p, trust) {
-        return Verdict::invalid(reason);
-    }
-    if let Err(reason) = authenticate_currency(p, trust, now, seen) {
-        return Verdict::invalid(reason);
+    let vouched = match authenticate_status(p, trust) {
+        Ok(v) => v,
+        Err(reason) => return Verdict::invalid(reason),
+    };
+    if vouched == Vouched::Registrar {
+        if let Err(reason) = authenticate_currency(p, trust, now, seen) {
+            return Verdict::invalid(reason);
+        }
     }
     let mut q = p.clone();
     q.mandate_revocations.clear();
+    q.status_issued_at = vouched.issued_at(p.status_issued_at, now);
     verify_wire_policy(
         &q,
         &trust.anchors,
@@ -1320,7 +1368,10 @@ fn trust_json(
         .map(|e| {
             (
                 e.registrar.clone(),
-                json!({ "key": { "ed25519": e.status_ed25519, "mldsa65": e.status_mldsa65 }, "uri": e.status_uri }),
+                match &e.distrust_status {
+                    None => json!({ "key": { "ed25519": e.status_ed25519, "mldsa65": e.status_mldsa65 }, "uri": e.status_uri }),
+                    Some(pin) => json!({ "key": { "ed25519": e.status_ed25519, "mldsa65": e.status_mldsa65 }, "uri": e.status_uri, "pin": pin }),
+                },
             )
         })
         .collect();
@@ -1448,6 +1499,11 @@ fn gate_trust(trust_json: &str) -> Option<GateTrust> {
                     mldsa65: b64::decode(a["key"]["mldsa65"].as_str()?).ok()?,
                 },
                 uri: a["uri"].as_str()?.to_string(),
+                // Present and unreadable is a malformed trust object, never "no pin".
+                pin: match a.get("pin") {
+                    None => None,
+                    Some(p) => Some(b64::decode_array::<32>(p.as_str()?).ok()?),
+                },
             },
         );
     }
@@ -1799,7 +1855,7 @@ pub fn verify_link_gate(
     if !trust.anchors.registrars.contains_key(&c.registrar) {
         return Err(Reason::UnknownRegistrar);
     }
-    authenticate_publication(
+    let vouched = authenticate_publication(
         trust,
         &c.registrar,
         &c.status.uri,
@@ -1838,7 +1894,7 @@ pub fn verify_link_gate(
             presented_key: *presented_key,
             now,
             status_list: &list,
-            status_issued_at: w.status_issued_at,
+            status_issued_at: vouched.issued_at(w.status_issued_at, now),
             freshness,
             checkpoint: &checkpoint,
             checkpoint_sig: &checkpoint_sig,

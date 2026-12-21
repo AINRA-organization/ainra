@@ -28,7 +28,11 @@ from ._canon import CanonError, canon_bytes
 from ._crypto import ed25519_verify, mldsa65_verify
 from .directory import verify_directory
 from .verdict import Verdict, invalid
+from .verify import pinned_status_holds
 from .verify import verify as _verify
+
+#: What ``_authenticate_status`` answers for a list the ROOT pinned (D-130) instead of one the registrar signed.
+PINNED = "pinned"
 
 
 def _authenticate_status(anchors: dict, pres: dict, mandatory: bool = True) -> str | None:
@@ -39,6 +43,9 @@ def _authenticate_status(anchors: dict, pres: dict, mandatory: bool = True) -> s
     registrar's all-clear list can be spliced in), and the hybrid signature must verify over the canonical
     ``{bit_len, issued_at, status_list, uri}``. Every failure is ``stale_status`` — status we cannot authenticate
     is status we do not have.
+
+    D-130: when the root pinned one publication of this registrar, that one is the answer (``PINNED``) and any other is
+    ``registrar_distrusted``, whoever signed it.
     """
     claims_b64 = pres.get("claims")
     raw = b64d(claims_b64) if isinstance(claims_b64, str) else None
@@ -59,11 +66,18 @@ def _authenticate_status(anchors: dict, pres: dict, mandatory: bool = True) -> s
         # authenticated → fail closed, exactly as the TS SDK does. From the raw constructor the caller supplied
         # anchors without one on purpose (the trusted-input mode) — see the note on `_anchors_authenticated`.
         return R.STALE_STATUS if mandatory else None
+    entry = claims.get("status")
+    entry = entry.get("status_list") if isinstance(entry, dict) else None
+    if not isinstance(entry, dict):
+        return None  # a passport with no readable status member is malformed: the main path's business, never a raise
+    claimed = entry.get("uri")
+    pinned = pinned_status_holds(info, claimed, pres)
+    if pinned is not False:
+        return PINNED if pinned is True else pinned
     uri = pres.get("status_uri")
     sig_ed, sig_ml = pres.get("status_sig_ed25519"), pres.get("status_sig_mldsa65")
     if not isinstance(uri, str) or not isinstance(sig_ed, str) or not isinstance(sig_ml, str):
         return R.STALE_STATUS
-    claimed = ((claims.get("status") or {}).get("status_list") or {}).get("uri")
     if uri != info.get("status_uri") or claimed != info.get("status_uri"):
         return R.STALE_STATUS
     ed, ml = b64f(sig_ed, 64), b64d(sig_ml)
@@ -246,6 +260,11 @@ class Verifier:
                 "distrust_from_leaf": e.get("distrust_from_leaf"),
                 # D-111: the log head pinned beside the cutoff (shape checked when the directory was accepted).
                 "distrust_root": e.get("distrust_root"),
+                # D-130: the one status publication the root still believes of this registrar (shape checked there too).
+                "distrust_status": e.get("distrust_status"),
+                # D-113: from which log position a chain's parties are bound to their own passports. Dropped here until
+                # 0.10.2, so a gate built from a directory never asked for them (vectors g54 to g56).
+                "chains_bound_from_leaf": e.get("chains_bound_from_leaf"),
                 "status_ed25519": e.get("status_ed25519"),
                 "status_mldsa65": e.get("status_mldsa65"),
                 "status_uri": e.get("status_uri"),
@@ -292,7 +311,10 @@ class Verifier:
         # The frozen 9-step verify still receives status bits as a trusted input (exactly like `now`) — the
         # authentication belongs here in the GA layer, which is where TS puts it too.
         bad = _authenticate_status(self._anchors, pres, self._status_mandatory)
-        if bad is None and self._currency:
+        if bad is PINNED:
+            bad = None
+            pres["status_issued_at"] = now  # D-130: the root's own list is as current as its directory
+        elif bad is None and self._currency:
             bad = _authenticate_currency(self._anchors, pres, now, self._seq_seen, self._revoked)
         if bad is not None:
             return invalid(bad)

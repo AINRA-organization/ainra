@@ -722,6 +722,7 @@ fn diff(args: &[String]) -> i32 {
                     "status_uri",
                     "distrust_from_leaf",
                     "distrust_root",
+                    "distrust_status",
                 ]
                 .into_iter()
                 .filter(|f| old[*f] != e[*f])

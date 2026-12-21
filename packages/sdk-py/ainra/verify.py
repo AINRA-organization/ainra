@@ -101,6 +101,27 @@ def pinned_head_holds(anchor: dict, checkpoint: dict):
     return R.REGISTRAR_DISTRUSTED
 
 
+def pinned_status_holds(anchor: dict, claimed_uri, pub: dict):
+    """D-130, mirroring the pin in ``authenticate_publication``. ``False``: the root pinned no status publication of this
+    registrar; authenticate the list as always. ``True``: it pinned one and this is it, so the list stands without the
+    registrar's signature, without an age of its own (it counts for as long as the directory does) and without a fresh
+    head. A reason string: ``registrar_distrusted`` for any other list, whoever signed it (the registrar's status key may
+    be in a thief's hands); ``stale_status`` when the credential names another status URI than the directory does."""
+    if anchor.get("distrust_status") is None:
+        return False
+    uri = anchor.get("status_uri")
+    if claimed_uri != uri:
+        return R.STALE_STATUS
+    try:
+        digest = sha256(canon_bytes({"bit_len": pub.get("status_len"), "issued_at": pub.get("status_issued_at"),
+                                     "status_list": pub.get("status_list"), "uri": uri}))
+    except Exception:  # CanonError, and e.g. a lone surrogate that cannot be encoded as UTF-8
+        return R.REGISTRAR_DISTRUSTED
+    if pub.get("status_uri") != uri or digest != b64f(anchor.get("distrust_status"), 32):
+        return R.REGISTRAR_DISTRUSTED
+    return True
+
+
 def verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     """Verify a passport presentation, returning a :class:`Verdict`."""
     try:

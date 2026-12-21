@@ -20,7 +20,7 @@
 use std::collections::BTreeSet;
 
 use ainra_core::directory::{Directory, DirectoryEntry};
-use ainra_core::{b64, canon, checkpoint, crypto};
+use ainra_core::{b64, canon, checkpoint, crypto, status};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -84,9 +84,11 @@ pub const CHECKS: &[Check] = &[
     Check { id: "delegate-owned", stage: "check-request", built: true,
         rule: "REVOKE_DELEGATE is filed by the registrar itself and carries the delegate certificate; the certificate is signed by that registrar's log root (SLH-DSA) as the current directory lists it, and its fingerprint is not already revoked. The fingerprint is derived from the certificate, never taken from the request." },
     Check { id: "cutoff-monotone", stage: "check-request", built: true,
-        rule: "DISTRUST_FROM_LEAF never lifts a cutoff or moves one later; an existing cutoff can only move earlier (until the owner rules otherwise, PLAN-M52 item 12). Filing again at the same leaf is accepted only to pin a head on a cutoff that has none (D-111)." },
+        rule: "DISTRUST_FROM_LEAF never lifts a cutoff or moves one later; an existing cutoff can only move earlier (until the owner rules otherwise, PLAN-M52 item 12). Filing again at the same leaf is accepted only to pin a head on a cutoff that has none (D-111), or a status publication beside a pinned head (D-130)." },
     Check { id: "cutoff-head", stage: "check-request", built: true,
         rule: "DISTRUST_FROM_LEAF may carry the log head at its cutoff (`change.head`): a checkpoint of the registrar's own log (origin `ainra-log/<registrar>`) at exactly the cutoff's size, signed under the log root epoch N lists for it (directly, or by a delegate it certified that epoch N has not revoked). An adverse one must carry it, checked after every other rule; a registrar distrusting itself may set a cutoff its log has not reached yet and pin the head later. Once a cutoff carries a pinned head, every later cutoff for that registrar carries one too. The new directory pins the head's root beside the cutoff, and verifiers prove that registrar's earlier work against it (D-111)." },
+    Check { id: "cutoff-status", stage: "check-request", built: true,
+        rule: "DISTRUST_FROM_LEAF may carry, beside the head, the last status publication the root still believes (`change.status`): signed by the registrar's status key as epoch N lists it, for its status URI, and readable. The new directory pins its SHA-256, and from then on verifiers count that registrar's passports only beside exactly that list, whoever signed another. Once pinned, every later cutoff carries one. A new one replaces the pinned one only with more revocations: the request also carries the pinned publication (`change.status_was`, matched by its digest), every bit set there is still set, and the list is no shorter. The tool cannot tell an honest first list from one a thief signed with a stolen status key; the operators compare it with a mirror's copy from before the theft (D-130)." },
     Check { id: "self-signature", stage: "check-request", built: true,
         rule: "A request a registrar files about its own entry (REVOKE_DELEGATE, its own DISTRUST_FROM_LEAF or WITHDRAW) carries a hybrid signature (Ed25519 and ML-DSA-65) over the request message by the registrar's CURRENT issuer key, as the current directory lists it." },
     Check { id: "adverse-proof", stage: "check-request", built: true,
@@ -100,7 +102,7 @@ pub const CHECKS: &[Check] = &[
     Check { id: "chains-bound", stage: "check-request", built: true,
         rule: "A BIND_CHAINS is filed by the registrar about itself, names the leaf from which its delegation chains are bound to their parties' passports (change.leaf), and only for a registrar that does not bind them yet: a binding is never moved (D-113)." },
     Check { id: "entry-shape", stage: "check-request", built: true,
-        rule: "An ACCREDIT entry is for the request's registrar, decodes every key at its exact size (Ed25519 32 B, ML-DSA-65 1952 B, SLH-DSA 32 B), carries status keys and a status URI, and sets no distrust cutoff or pinned head." },
+        rule: "An ACCREDIT entry is for the request's registrar, decodes every key at its exact size (Ed25519 32 B, ML-DSA-65 1952 B, SLH-DSA 32 B), carries status keys and a status URI, and sets no distrust cutoff, pinned head or pinned status." },
     Check { id: "proof-of-possession", stage: "check-request", built: true,
         rule: "An ACCREDIT proves possession of every new key: a hybrid signature by the issuer key, a hybrid signature by the status key, and an SLH-DSA signature by the log root, each over the request message." },
     Check { id: "accreditation-match", stage: "check-request", built: true,
@@ -247,7 +249,7 @@ pub struct ChangeRequest {
     pub proofs: Proofs,
 }
 
-/// What changes. ACCREDIT carries `entry`, DISTRUST_FROM_LEAF `leaf` (and `head`), REVOKE_DELEGATE `cert`.
+/// What changes. ACCREDIT carries `entry`, DISTRUST_FROM_LEAF `leaf` (and `head`, `status`), REVOKE_DELEGATE `cert`.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -262,6 +264,51 @@ pub struct Change {
     /// every verifier then proves that registrar's earlier work against it. Required on an adverse request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub head: Option<SignedCheckpoint>,
+    /// D-130: the last status publication the root still believes of this registrar. The directory pins its digest
+    /// beside the head, and a clean list signed with a stolen status key brings no revoked passport back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<Publication>,
+    /// D-130: the publication epoch N pins, when `status` replaces it: the directory holds only its digest, and this is
+    /// how a reader sees that nothing revoked there is alive again here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_was: Option<Publication>,
+}
+
+/// A status publication as a registrar serves it.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Publication {
+    pub uri: String,
+    pub bit_len: u64,
+    pub issued_at: u64,
+    pub status_list_b64: String,
+    pub sig_ed25519: String,
+    pub sig_mldsa65: String,
+}
+
+impl Publication {
+    fn signing_bytes(&self) -> Option<String> {
+        status::publication_signing_bytes(
+            &self.uri,
+            self.bit_len,
+            self.issued_at,
+            &self.status_list_b64,
+        )
+        .ok()
+    }
+
+    /// What the directory pins: base64url SHA-256 of the bytes the registrar signed.
+    fn pin(&self) -> Option<String> {
+        self.signing_bytes()
+            .map(|m| b64::encode(&Sha256::digest(m.as_bytes())))
+    }
+
+    fn bits(&self) -> Option<Vec<bool>> {
+        let list = b64::decode(&self.status_list_b64).ok()?;
+        status::StatusList::decode(&list, usize::try_from(self.bit_len).ok()?)
+            .ok()
+            .map(status::StatusList::into_bits)
+    }
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -521,6 +568,9 @@ fn changed_fields(a: &DirectoryEntry, b: &DirectoryEntry) -> Vec<&'static str> {
     if a.distrust_root != b.distrust_root {
         f.push("distrust_root");
     }
+    if a.distrust_status != b.distrust_status {
+        f.push("distrust_status");
+    }
     if a.chains_bound_from_leaf != b.chains_bound_from_leaf {
         f.push("chains_bound_from_leaf");
     }
@@ -534,6 +584,81 @@ pub struct Accepted {
     pub change_type: String,
     pub registrar: String,
     pub passed: Vec<&'static str>,
+}
+
+/// D-130: the status publication pinned beside the head. See the rule `cutoff-status`.
+fn cutoff_status(
+    r: &ChangeRequest,
+    cur: &DirectoryEntry,
+    passed: &mut Vec<&'static str>,
+) -> Result<(), Refusal> {
+    let no = |why: String| refuse("cutoff-status", why);
+    let Some(p) = r.change.status.as_ref() else {
+        if cur.distrust_status.is_some() {
+            return no(format!(
+                "{}'s cutoff carries a pinned status publication, so a new cutoff carries one too (change.status)",
+                r.registrar
+            ));
+        }
+        if r.change.status_was.is_some() {
+            return no("change.status_was stands beside a change.status that replaces it".into());
+        }
+        return Ok(());
+    };
+    if r.change.head.is_none() {
+        return no(
+            "a status publication is pinned only beside the log head at the cutoff (change.head)"
+                .into(),
+        );
+    }
+    let sig = WireSig {
+        ed25519: p.sig_ed25519.clone(),
+        mldsa65: p.sig_mldsa65.clone(),
+    };
+    let signed = p.uri == cur.status_uri
+        && p.signing_bytes().is_some_and(|m| {
+            verify_hybrid_b64(&cur.status_ed25519, &cur.status_mldsa65, m.as_bytes(), &sig)
+        });
+    if !signed {
+        return no(format!(
+            "the status publication is not one {} signed for {} with its status key as the directory lists it",
+            r.registrar, cur.status_uri
+        ));
+    }
+    let Some(bits) = p.bits() else {
+        return no("the status publication's list cannot be read at the length it declares".into());
+    };
+    match (cur.distrust_status.as_ref(), r.change.status_was.as_ref()) {
+        (None, None) => {}
+        (None, Some(_)) => {
+            return no("change.status_was names a pinned publication and epoch N pins none".into())
+        }
+        (Some(_), None) => {
+            return no("this replaces a pinned status publication, so it carries that one too (change.status_was)".into())
+        }
+        (Some(pin), Some(was)) => {
+            if was.pin().as_ref() != Some(pin) {
+                return no("change.status_was is not the publication epoch N pins".into());
+            }
+            let Some(old) = was.bits() else {
+                return no("the pinned publication's list cannot be read, so nothing can be shown to be kept".into());
+            };
+            if bits.len() < old.len() {
+                return no(format!(
+                    "the new list has {} places and the pinned one {}: a place that is gone is a revocation that is gone",
+                    bits.len(),
+                    old.len()
+                ));
+            }
+            if let Some(i) = old.iter().zip(&bits).position(|(a, b)| *a && !*b) {
+                return no(format!(
+                    "place {i} is revoked in the pinned publication and not in this one; a pin only ever gains revocations"
+                ));
+            }
+        }
+    }
+    passed.push("cutoff-status");
+    Ok(())
 }
 
 /// Check one request against the current directory (`None` for the first epoch), and, if given, a copy of the
@@ -666,6 +791,12 @@ pub fn check_request(
             format!("{t} carries change.head, which is DISTRUST_FROM_LEAF's (the log head at its cutoff)"),
         );
     }
+    if (r.change.status.is_some() || r.change.status_was.is_some()) && t != "DISTRUST_FROM_LEAF" {
+        return refuse(
+            "request-shape",
+            format!("{t} carries change.status or change.status_was, which are DISTRUST_FROM_LEAF's (the status publication pinned with its head)"),
+        );
+    }
     let digest = request_digest(r)?;
     let msg = request_message(&digest);
     passed.push("request-shape");
@@ -737,7 +868,8 @@ pub fn check_request(
             && b64::decode(&entry.status_mldsa65).is_ok_and(|v| v.len() == crypto::MLDSA65_PK)
             && !entry.status_uri.is_empty()
             && entry.distrust_from_leaf.is_none()
-            && entry.distrust_root.is_none();
+            && entry.distrust_root.is_none()
+            && entry.distrust_status.is_none();
         if !sizes_ok {
             return refuse(
                 "entry-shape",
@@ -977,13 +1109,20 @@ pub fn check_request(
                 // D-111: an existing cutoff with no pinned head may be filed again at the same leaf to pin one.
                 let pins_existing =
                     leaf == old && cur.distrust_root.is_none() && r.change.head.is_some();
-                if leaf > old || (leaf == old && !pins_existing) {
+                // D-130: or, with that same head, to pin a status publication (`cutoff-status` holds what it may say).
+                let pins_status = leaf == old
+                    && r.change.status.is_some()
+                    && r.change
+                        .head
+                        .as_ref()
+                        .is_some_and(|h| cur.distrust_root.as_ref() == Some(&h.checkpoint.root));
+                if leaf > old || (leaf == old && !pins_existing && !pins_status) {
                     return refuse(
                         "cutoff-monotone",
                         format!(
                             "{} is already distrusted from leaf {old}; a cutoff is never lifted or moved later (asked: leaf {leaf}){}",
                             r.registrar,
-                            if leaf == old { "; filing it again at the same leaf only pins a head it does not have yet" } else { "" }
+                            if leaf == old { "; filing it again at the same leaf only pins a head it does not have yet, or a status publication beside the head it has" } else { "" }
                         ),
                     );
                 }
@@ -1018,6 +1157,7 @@ pub fn check_request(
                 }
                 passed.push("cutoff-head");
             }
+            cutoff_status(r, cur, &mut passed)?;
         }
         if self_filed {
             let ok = r.proofs.filer.as_ref().is_some_and(|s| {
@@ -1317,6 +1457,7 @@ fn apply(
                 // D-111: the head's root is pinned beside the cutoff. A cutoff moved without a head carries none: a
                 // root pinned at the old cutoff names a different tree size and would refuse everything.
                 let pin = r.change.head.as_ref().map(|h| h.checkpoint.root.clone());
+                let list = r.change.status.as_ref().and_then(Publication::pin); // D-130
                 for e in entries.iter_mut().filter(|e| e.registrar == id) {
                     let was = e
                         .distrust_from_leaf
@@ -1324,10 +1465,22 @@ fn apply(
                         .unwrap_or_else(|| "none".into());
                     e.distrust_from_leaf = Some(leaf);
                     e.distrust_root = pin.clone();
+                    e.distrust_status = list.clone();
                     diff.push(line(format!(
-                        "~ distrust {id} from leaf {leaf} (was {was}){}",
+                        "~ distrust {id} from leaf {leaf} (was {was}){}{}",
                         pin.as_deref()
                             .map(|p| format!(", the log head there pinned as {p}"))
+                            .unwrap_or_default(),
+                        r.change
+                            .status
+                            .as_ref()
+                            .zip(list.as_deref())
+                            .map(|(s, p)| format!(
+                                ", its status list of {} pinned as {p} ({} revoked of {})",
+                                s.issued_at,
+                                s.bits().map_or(0, |b| b.iter().filter(|x| **x).count()),
+                                s.bit_len
+                            ))
                             .unwrap_or_default()
                     )));
                 }
@@ -1683,6 +1836,16 @@ pub fn check_proposal(
                                     "changed"
                                 },
                                 p.epoch
+                            ),
+                        );
+                    }
+                    // D-130: nor is a pinned status publication. (What may replace one is the request's own check.)
+                    if old.distrust_status.is_some() && new.distrust_status.is_none() {
+                        return refuse(
+                            "proposal-cutoff",
+                            format!(
+                                "{}'s status publication pinned in epoch {n} is dropped in epoch {}",
+                                old.registrar, p.epoch
                             ),
                         );
                     }
@@ -2046,6 +2209,7 @@ mod tests {
                 status_mldsa65: b64::encode(&s.mldsa65),
                 distrust_from_leaf: None,
                 distrust_root: None,
+                distrust_status: None,
                 chains_bound_from_leaf: None,
                 status_uri: format!("status://{}/1", self.id),
             }
@@ -2565,7 +2729,102 @@ mod tests {
                 "{:?}",
                 check(&self_signed(r, &w.b)).err().map(|e| e.to_string())
             );
-            // D-094 item 11's numbers: one notice; notices 10 days apart; a 20-day cure window
+            // D-130 cutoff-status. registrar-11 files about itself: its status key is stolen, and it asks the root to
+            // pin the last list it stands behind (places 2 and 5 revoked).
+            let list = |key: &crypto::HybridKeypair, n: usize, revoked: &[usize], uri: &str| {
+                let bits = (0..n).map(|i| revoked.contains(&i)).collect();
+                let l = b64::encode(&status::StatusList::from_bits(bits).encode().unwrap());
+                let m = status::publication_signing_bytes(uri, n as u64, 1_900_000, &l).unwrap();
+                let s = wsig(&key.sign(m.as_bytes()).unwrap());
+                Publication {
+                    uri: uri.into(),
+                    bit_len: n as u64,
+                    issued_at: 1_900_000,
+                    status_list_b64: l,
+                    sig_ed25519: s.ed25519,
+                    sig_mldsa65: s.mldsa65,
+                }
+            };
+            let u = "status://registrar-11/1";
+            let last = list(&w.b.status, 16, &[2, 5], u);
+            // Signed once: a log root's signature is slow in a debug build.
+            let head30 = signed_cp(&w.b.log, o, 30, [6; 32]);
+            let head40 = signed_cp(&w.b.log, o, 40, [6; 32]);
+            let file = |leaf: u64, status: Option<Publication>, was: Option<Publication>| {
+                let mut r = base_request("DISTRUST_FROM_LEAF", "registrar-11", "registrar-11");
+                r.change.leaf = Some(leaf);
+                r.change.head = Some(if leaf == 30 {
+                    head30.clone()
+                } else {
+                    head40.clone()
+                });
+                r.change.status = status;
+                r.change.status_was = was;
+                self_signed(r, &w.b)
+            };
+            let passes = |r: &ChangeRequest, d: &Directory| {
+                let a = check_request(r, Some(d), None);
+                assert!(a.is_ok(), "{:?}", a.err().map(|e| e.to_string()));
+                assert!(a.unwrap().passed.contains(&"cutoff-status"));
+            };
+            passes(&file(30, Some(last.clone()), None), &w.base);
+            passes(&file(40, Some(last.clone()), None), &w.base); // the cutoff it has, now with a head and a list
+            let refused = |status, was| refused_by(check(&file(30, status, was)), "cutoff-status");
+            refused(Some(list(&w.a.status, 16, &[2, 5], u)), None); // another registrar's status key
+            refused(
+                Some(list(&w.b.status, 16, &[2, 5], "status://registrar-07/1")),
+                None,
+            ); // another list
+            let mut redated = last.clone();
+            redated.issued_at += 1;
+            refused(Some(redated), None);
+            let mut short = list(&w.b.status, 16, &[2, 5], u);
+            short.bit_len = 4096;
+            let m = short.signing_bytes().unwrap();
+            let s = wsig(&w.b.status.sign(m.as_bytes()).unwrap());
+            (short.sig_ed25519, short.sig_mldsa65) = (s.ed25519, s.mldsa65);
+            refused(Some(short), None); // signed, and shorter than it says
+            refused(None, Some(last.clone())); // what is replaced, with nothing to replace it
+            refused(Some(last.clone()), Some(last.clone())); // nothing is pinned yet
+            let mut r = base_request("DISTRUST_FROM_LEAF", "registrar-11", "registrar-11");
+            r.change.leaf = Some(30);
+            r.change.status = Some(last.clone());
+            refused_by(check(&self_signed(r, &w.b)), "cutoff-status"); // no head beside it
+            let mut r = revoke(w);
+            r.change.status = Some(last.clone());
+            refused_by(check(&r), "request-shape");
+            // Once pinned: never dropped, and replaced only by a list that revokes at least as much.
+            let mut held = w.base.clone();
+            for e in held
+                .entries
+                .iter_mut()
+                .filter(|e| e.registrar == "registrar-11")
+            {
+                e.distrust_root = Some(b64::encode(&[6u8; 32]));
+                e.distrust_status = last.pin();
+            }
+            let more = list(&w.b.status, 32, &[2, 5, 7], u);
+            passes(&file(40, Some(more.clone()), Some(last.clone())), &held); // the same leaf and head
+            passes(&file(30, Some(last.clone()), Some(last.clone())), &held); // an earlier cutoff, the same list
+            for (status, was) in [
+                (None, None),
+                (Some(more.clone()), None),
+                (Some(more.clone()), Some(more.clone())), // not the one that is pinned
+                (Some(list(&w.b.status, 32, &[2, 7], u)), Some(last.clone())), // 5 is alive again
+                (Some(list(&w.b.status, 4, &[2], u)), Some(last.clone())), // 5 is off the end
+            ] {
+                refused_by(
+                    check_request(&file(30, status, was), Some(&held), None),
+                    "cutoff-status",
+                );
+            }
+            let mut r = file(40, Some(more), Some(last.clone()));
+            r.change.head = Some(signed_cp(&w.b.log, o, 40, [7; 32]));
+            refused_by(
+                check_request(&self_signed(r, &w.b), Some(&held), None),
+                "cutoff-monotone",
+            ); // the same leaf under another head
+               // D-094 item 11's numbers: one notice; notices 10 days apart; a 20-day cure window
             let mut r = adverse(w);
             r.evidence.compliance.as_mut().unwrap().notices.pop();
             refused_by(check(&r), "adverse-notice-chain");
@@ -2594,6 +2853,9 @@ mod tests {
             // entry-shape: a cutoff set on a new entry
             let mut r = w.accredit_new.clone();
             r.change.entry.as_mut().unwrap().distrust_from_leaf = Some(1);
+            refused_by(check(&r), "entry-shape");
+            let mut r = w.accredit_new.clone();
+            r.change.entry.as_mut().unwrap().distrust_status = Some(b64::encode(&[1u8; 32]));
             refused_by(check(&r), "entry-shape");
             // proof-of-possession: none; one key missing; a signature over another request
             let mut r = w.accredit_new.clone();

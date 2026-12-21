@@ -402,6 +402,11 @@ export interface RegistrarInfo {
    *  log to place new work below the cutoff. The head is the root's statement, so the registrar's checkpoint
    *  signature is not asked for. Undefined beside a cutoff: a directory from before D-111, checked as before. */
   distrustRoot?: Uint8Array;
+  /** D-130: the one status publication the root still believes of this registrar, as SHA-256 of the bytes a status
+   *  publication signs. The registrar's status key may be in a thief's hands, who could sign a clean list; so when this
+   *  is set its signature counts for nothing: that publication is the answer for as long as this directory is, and any
+   *  other is `registrar_distrusted`. Only beside {@link distrustRoot}. */
+  distrustStatus?: Uint8Array;
   /** D-113 (PLAN-M53 R2): delegation parties are bound for this registrar's passports logged at leaf index >= it.
    *  Each delegator must present its own passport (same registrar, same checkpoint, in its window) and the key that
    *  signed its hop must be one of that passport's keys; the last hop's delegatee must be one of the subject's own
@@ -1217,9 +1222,26 @@ export type FreshnessClass = "F1" | "F2" | "F3";
  *       so a presenter cannot splice in another registrar's (all-clear) list;
  *   (c) the hybrid signature verifies over the canonical `{bit_len, issued_at, status_list, uri}` (mirrors the Rust
  *       `StatusSigning` body) under the registrar's status key.
+ *
+ * D-130: when the root pinned a publication ({@link RegistrarInfo.distrustStatus}), that one is the answer and every
+ * other is `registrar_distrusted`, whoever signed it. Returns who vouched for the list: a list the `root` pinned has no
+ * age of its own (it counts for as long as the directory does), and no fresh head of that registrar's is asked for.
  */
-function authenticateStatus(info: RegistrarInfo, claimedUri: string, bundle: PresentedBundle): void {
+function authenticateStatus(info: RegistrarInfo, claimedUri: string, bundle: PresentedBundle): "registrar" | "root" {
   const uri = bundle.status_uri;
+  if (info.distrustStatus !== undefined) {
+    if (claimedUri !== info.statusUri) throw new Reject("stale_status");
+    let digest: Uint8Array;
+    try {
+      digest = sha256(new TextEncoder().encode(
+        canonicalize({ bit_len: bundle.status_len, issued_at: bundle.status_issued_at, status_list: bundle.status_list, uri: info.statusUri as string }),
+      ));
+    } catch {
+      throw new Reject("registrar_distrusted");
+    }
+    if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
+    return "root";
+  }
   const sigEd = bundle.status_sig_ed25519;
   const sigMl = bundle.status_sig_mldsa65;
   if (typeof uri !== "string" || typeof sigEd !== "string" || typeof sigMl !== "string")
@@ -1239,6 +1261,7 @@ function authenticateStatus(info: RegistrarInfo, claimedUri: string, bundle: Pre
   }
   // (c) any hybrid-verify failure (bad sig or algorithm downgrade) ⇒ status unauthenticated ⇒ fail closed.
   if (verifyHybrid(info.statusKey as HybridPublic, signing, { ed25519: ed, mldsa65: ml })) throw new Reject("stale_status");
+  return "registrar";
 }
 
 /**
@@ -1358,7 +1381,7 @@ export interface HeldPassport {
 
 /** Status publications whose signature this verifier has already checked, so many held passports share one check. */
 const LISTS_KEPT = 16;
-interface KnownList { sigEd: string; sigMl: string; list: string; len: number; issuedAt: number; uri: string; packed: Uint8Array }
+interface KnownList { by: "registrar" | "root"; sigEd: string; sigMl: string; list: string; len: number; issuedAt: number; uri: string; packed: Uint8Array }
 
 export class Verifier {
   private readonly lists: KnownList[] = [];
@@ -1442,10 +1465,10 @@ export class Verifier {
       // An accredited registrar with no status key cannot have its revocations authenticated → fail closed. Every
       // real directory entry carries a status key, so this only bites a malformed/legacy directory.
       if (!info.statusKey) throw new Reject("stale_status");
-      authenticateStatus(info, p.statusUri, bundle); // over compressed bytes — no decompression yet
+      const by = authenticateStatus(info, p.statusUri, bundle); // over compressed bytes — no decompression yet
       // Currency mode (D-021): additionally require+verify the fresh head, bind it to this list, enforce monotonic
       // seq — closing genuine-snapshot replay. Also cheap (no decompression). Fails closed to stale_status.
-      if (this.currency) authenticateCurrency(info, bundle, now, this.seqSeen, this.revokedDelegates);
+      if (this.currency && by === "registrar") authenticateCurrency(info, bundle, now, this.seqSeen, this.revokedDelegates);
 
       // The status list is now proven to be exactly what the registrar signed; decompress it and run full verify.
       const pres = decodePresentation(bundle, this.revokedDelegates, now, this.audience);
@@ -1459,6 +1482,7 @@ export class Verifier {
       //    it exceeds the window — that is the stapled-snapshot model's inherent latency, closed to sub-window by the
       //    (M6) fresh-head binding. Choose F1 for hot revocation paths.
       pres.freshness = this.freshness;
+      if (by === "root") pres.statusIssuedAt = now; // D-130: the root's own list is as current as its directory
       //  · AUDIENCE (ADR-019) — supplied as an ARGUMENT to decodePresentation above, never read off the bundle.
       //    The bundle carries an `audience` field so the CONFORMANCE CORPUS can pin audience cases
       //    deterministically, and the first version of this class passed that field straight through: a presenter
@@ -1500,7 +1524,7 @@ export class Verifier {
         // From here the order is verify's.
         if (t < p.nbf) return invalid("not_yet_valid");
         if (t >= p.exp) return invalid("expired");
-        if (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness]) return invalid("stale_status");
+        if (list.by === "registrar" && (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness])) return invalid("stale_status");
         if (statusBit(list.packed, list.len, p.statusIdx)) return invalid("revoked");
         if (cert && (t < cert.nbf || t >= cert.exp)) return invalid("checkpoint_invalid");
         return applyGatePolicy(VALID, p.sub, this.directoryIssuedAt, t, this.policy);
@@ -1516,8 +1540,8 @@ export class Verifier {
     const same = this.lists.find((l) => l.sigEd === b.status_sig_ed25519 && l.sigMl === b.status_sig_mldsa65 && l.issuedAt === b.status_issued_at
       && l.len === b.status_len && l.uri === b.status_uri && l.uri === claimedUri && l.list === b.status_list);
     if (same) return same;
-    authenticateStatus(info, claimedUri, b);
-    const made: KnownList = { sigEd: b.status_sig_ed25519 as string, sigMl: b.status_sig_mldsa65 as string, list: b.status_list, len: b.status_len,
+    const by = authenticateStatus(info, claimedUri, b);
+    const made: KnownList = { by, sigEd: b.status_sig_ed25519 as string, sigMl: b.status_sig_mldsa65 as string, list: b.status_list, len: b.status_len,
       issuedAt: b.status_issued_at, uri: b.status_uri as string, packed: unpackStatus(dec(b.status_list), b.status_len) };
     this.lists.push(made);
     if (this.lists.length > LISTS_KEPT) this.lists.shift();
@@ -1656,6 +1680,8 @@ export interface WireDirectoryEntry {
   distrust_from_leaf?: number;
   /** D-111: the log head pinned at the cutoff (base64url, 32 bytes). Only beside `distrust_from_leaf`. */
   distrust_root?: string;
+  /** D-130: the status publication pinned with that head (base64url SHA-256 of its signing bytes). Only beside `distrust_root`. */
+  distrust_status?: string;
   /** D-113: delegation parties are bound from this log position on. Absent on every earlier directory. */
   chains_bound_from_leaf?: number;
   registrar: string;
@@ -1748,6 +1774,12 @@ export function verifyDirectory(d: WireDirectory, rootEd25519: Uint8Array, rootS
       const pr = typeof e.distrust_root === "string" ? strictB64u(e.distrust_root) : null;
       if (pr === null || pr.length !== 32 || info.distrustFromLeaf === undefined) return null;
       info.distrustRoot = pr;
+    }
+    // D-130: a pinned status publication only beside a pinned head, and exactly 32 bytes, by the same rule.
+    if (e.distrust_status !== undefined) {
+      const ps = typeof e.distrust_status === "string" ? strictB64u(e.distrust_status) : null;
+      if (ps === null || ps.length !== 32 || info.distrustRoot === undefined) return null;
+      info.distrustStatus = ps;
     }
     // Status-signing key (D-020) — extracted opportunistically. It does NOT participate in the directory-accept
     // decision (Rust `Directory::accredit` ignores these fields entirely, so phase-E accept/reject stays byte-parity);
@@ -2244,7 +2276,7 @@ function verifyLinkInner(
   if (!Object.hasOwn(anchors, c.registrar)) throw new Reject("unknown_registrar");
   const reg = anchors[c.registrar];
   if (!reg.statusKey) throw new Reject("stale_status");
-  authenticateStatus(reg, c.statusUri, w as unknown as PresentationBundle);
+  const by = authenticateStatus(reg, c.statusUri, w as unknown as PresentationBundle);
   const packed = (() => {
     const z = strictB64u(w.status_list);
     if (z === null) throw new Reject("stale_status");
@@ -2286,7 +2318,7 @@ function verifyLinkInner(
   // scope
   if (capability !== undefined && c.scope.length > 0 && !c.scope.includes(capability)) throw new Reject("ceiling_exceeded");
   // status: fresh, then the link's own bit, then the operator's lineage
-  if (freshnessStale(freshness, now, w.status_issued_at)) throw new Reject("stale_status");
+  if (freshnessStale(freshness, now, by === "root" ? now : w.status_issued_at)) throw new Reject("stale_status");
   if (statusBit(packed, w.status_len, c.statusIdx)) throw new Reject("revoked");
   if (statusBit(packed, w.status_len, c.passportIdx)) throw new Reject("revoked");
   // logged before valid (D-111: a distrusted registrar with a pinned head is proven against that head and no other)

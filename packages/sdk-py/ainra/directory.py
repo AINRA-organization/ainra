@@ -68,6 +68,10 @@ def _verify_directory(v: dict) -> dict:
             cut = e.get("distrust_from_leaf")
             if b64f(e.get("distrust_root"), 32) is None or not isinstance(cut, int) or isinstance(cut, bool):
                 return _reject()
+        # D-130: a pinned status publication only beside a pinned head, and exactly 32 bytes, by the same rule.
+        if "distrust_status" in e:
+            if b64f(e.get("distrust_status"), 32) is None or "distrust_root" not in e:
+                return _reject()
         reg = e["registrar"]
         if prev is not None and not (prev < reg):
             return _reject()  # unsorted or duplicate

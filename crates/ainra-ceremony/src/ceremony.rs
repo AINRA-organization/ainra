@@ -91,6 +91,7 @@ impl Genesis {
                 // Accreditation at genesis is unconditional; a cutoff is added later, by root decision.
                 distrust_from_leaf: None,
                 distrust_root: None,
+                distrust_status: None,
                 chains_bound_from_leaf: None,
             });
             registrars.push(RegistrarKeys {

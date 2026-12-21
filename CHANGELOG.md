@@ -17,6 +17,28 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   check those routes yourself until you upgrade. They are now checked like any request and refused before the app sees
   them (D-129). A WebSocket client that sends no passport will stop working.
 
+### Security — Python gates did not ask for a delegation chain's passports
+
+- `Verifier.from_directory` (PyPI `ainra`, every release up to 0.10.2 that knows the rule, so 0.10.0 on) dropped
+  `chains_bound_from_leaf` from the signed directory. Where a registrar binds its chains (D-113), Node and edge gates ask
+  each delegator for its own passport; a Python gate accepted a chain without them, and refused one that had them. Fixed,
+  and three new gate vectors (g54 to g56) hold every gate to it (D-131).
+- `Verifier.verify` in Python raised on a passport whose `status` member has the wrong shape. It now answers
+  `schema_violation`, as it promises never to raise.
+
+### Security — a stolen registrar can no longer bring a revoked agent back once the root has acted
+
+- The root could already distrust a registrar and pin its real log head (D-111), which stops passports a thief makes up.
+  A thief with the status key could still sign a clean status list and bring back an agent the registrar had switched
+  off. The directory can now also pin the last honest status list (`distrust_status`), and every gate then counts that
+  registrar's passports only beside exactly that list (D-130). Agents passed honestly keep working.
+- `ainra directory request DISTRUST_FROM_LEAF` takes `--status` and, to replace a pinned list, `--status-was`. A new pin
+  can only add revocations.
+- Releases up to 0.10.2 do not read the field: the Rust core refuses such a directory, the TypeScript and Python SDKs
+  ignore the pin. No published directory carries one.
+- `make registrar-theft` steals a registrar and shows each gap and what closes it, at the three gates
+  (`docs/drills/REGISTRAR-KEY-THEFT.md`).
+
 ### Added — an open answer is cut when its agent is switched off
 
 - With `streams`, the Node, edge and Python gates look again every ten seconds while an answer is still being sent, and

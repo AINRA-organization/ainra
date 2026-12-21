@@ -2896,6 +2896,7 @@ fn dir_entry(id: &str, rng: &mut ChaCha20Rng) -> ainra_core::directory::Director
         status_uri: format!("status://{id}/1"),
         distrust_from_leaf: None,
         distrust_root: None,
+        distrust_status: None,
         chains_bound_from_leaf: None,
     }
 }
@@ -4344,6 +4345,13 @@ fn check_presentation(dir: &str) {
 // clock, audience and class — and the answer is what `verify_gate` says after `accredit`. Each declares the answer
 // it exists to test (`want`); the generator refuses to write one whose core verdict disagrees.
 
+/// D-130: what the root pins of a status publication — the SHA-256 of the bytes the registrar signed.
+fn status_pin(uri: &str, len: u64, issued_at: u64, list: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let msg = status::publication_signing_bytes(uri, len, issued_at, list).expect("status bytes");
+    b64::encode(&Sha256::digest(msg.as_bytes()))
+}
+
 /// Sign a status publication the way a registrar's status service does, and put it on the bundle.
 fn gate_sign_status(p: &mut WirePresentation, uri: &str, key: &crypto::HybridKeypair) {
     let msg =
@@ -4386,6 +4394,7 @@ fn gate_vectors() -> Vec<Value> {
         status_uri: uri.clone(),
         distrust_from_leaf: None,
         distrust_root: None,
+        distrust_status: None,
         chains_bound_from_leaf: None,
     };
     let dir = |entries: Vec<ainra_core::directory::DirectoryEntry>,
@@ -4986,6 +4995,7 @@ fn gate_vectors() -> Vec<Value> {
             status_uri: other_uri.clone(),
             distrust_from_leaf: None,
             distrust_root: None,
+            distrust_status: None,
             chains_bound_from_leaf: None,
         };
         let two = dir(vec![entry(Some(&status_key)), other], vec![]);
@@ -5010,6 +5020,137 @@ fn gate_vectors() -> Vec<Value> {
             });
             let got = ainra_adapter::gate_vector_result(&v);
             if got["reason"] != json!(want) {
+                eprintln!("GATE VECTOR {name} exists to test `{want}` but the core says {got}");
+                std::process::exit(1);
+            }
+            v["expect"] = got;
+            out.push(v);
+        }
+    }
+
+    // ── D-130: a distrusted registrar whose status key is stolen ─────────────────────────────────────────────────
+    // The pinned head (D-111) stops new work below the cutoff. It says nothing about status: a thief with the status
+    // key signs a clean list and an old, revoked passport is back. The root pins the last publication it vouches for,
+    // and that registrar's passports count only beside exactly that one, whatever its age. The first case is the gap,
+    // kept as the control. No new seed: every earlier gate vector keeps its bytes.
+    {
+        let cut = good.checkpoint.size;
+        let pinned = |head: Option<&str>, status: Option<String>| {
+            let mut e = entry(Some(&status_key));
+            e.distrust_from_leaf = Some(cut);
+            e.distrust_root = head.map(str::to_string);
+            e.distrust_status = status;
+            dir(vec![e], vec![])
+        };
+        let head = Some(good.checkpoint.root.as_str());
+        let pin_of = |p: &WirePresentation| {
+            Some(status_pin(
+                &uri,
+                p.status_len,
+                p.status_issued_at,
+                &p.status_list,
+            ))
+        };
+        let mut thief = bad.clone(); // the revoked passport, with a clean list the real status key signed just now
+        thief.status_list = good.status_list.clone();
+        thief.status_issued_at = now;
+        gate_sign_status(&mut thief, &uri, &status_key);
+        let mut unsigned = good.clone();
+        unsigned.status_sig_ed25519 = None;
+        unsigned.status_sig_mldsa65 = None;
+        let mut redated = good.clone();
+        redated.status_issued_at += 1;
+        gate_sign_status(&mut redated, &uri, &status_key);
+        let mut elsewhere = good.clone();
+        elsewhere.status_uri = Some("status://someone-else/1".into());
+        let status_cases: Vec<(&str, &str, Value, Value, u64, &str)> = vec![
+            ("g46-stolen-status-key-with-only-the-head-pinned",
+             "THE GAP D-130 CLOSES, kept as the control: the registrar is distrusted with a pinned head, its status key is stolen, and a revoked passport comes with a clean list that key signed now. Nothing in the directory speaks of status, so it is accepted",
+             pinned(head, None), val(&thief), now, "valid"),
+            ("g47-status-pinned-refuses-the-clean-list",
+             "the same bundle where the root also pinned the last honest publication: the clean list is not that one",
+             pinned(head, pin_of(&bad)), val(&thief), now, "registrar_distrusted"),
+            ("g48-status-pinned-revocation-stands",
+             "the revoked passport beside the pinned publication: revoked, as it was before the theft",
+             pinned(head, pin_of(&bad)), val(&bad), now, "revoked"),
+            ("g49-status-pinned-honest-work-stands",
+             "an honest passport beside the pinned publication, an hour old at an F2 gate and with the registrar's signature left out: the root's pin stands in for both",
+             pinned(head, pin_of(&good)), val(&unsigned), now + 3600, "valid"),
+            ("g50-status-pinned-redated",
+             "the pinned list under an issue time one second later, signed by the stolen key: the pin covers every field",
+             pinned(head, pin_of(&good)), val(&redated), now, "registrar_distrusted"),
+            ("g51-status-pinned-another-uri",
+             "the pinned publication presented under another URI",
+             pinned(head, pin_of(&good)), val(&elsewhere), now, "registrar_distrusted"),
+            ("g52-status-pin-without-a-pinned-head",
+             "a pinned publication with no pinned head beside it is a malformed entry, and a directory with one accredits no one",
+             pinned(None, pin_of(&good)), val(&good), now, "no_gate"),
+            ("g53-status-pin-not-32-bytes",
+             "a status pin that is not a 32-byte digest is a malformed entry: the directory accredits no one",
+             pinned(head, Some(b64::encode(&[7u8; 31]))), val(&good), now, "no_gate"),
+        ];
+        for (name, what, directory, bundle, now, want) in status_cases {
+            let mut v = json!({
+                "name": name, "description": what, "directory": directory, "roots": roots, "bundle": bundle,
+                "now": now, "audience": "", "freshness": "F2",
+            });
+            let got = ainra_adapter::gate_vector_result(&v);
+            let ok = match want {
+                "valid" | "no_gate" => got["verdict"] == json!(want),
+                reason => got["reason"] == json!(reason),
+            };
+            if !ok {
+                eprintln!("GATE VECTOR {name} exists to test `{want}` but the core says {got}");
+                std::process::exit(1);
+            }
+            v["expect"] = got;
+            out.push(v);
+        }
+    }
+
+    // ── D-113 at a gate: the directory says from where a chain's parties are bound ───────────────────────────────
+    // `v1` holds the rule itself; nothing held a GATE to reading it out of the signed directory, and one of the three
+    // did not (found with D-130).
+    {
+        let bound = |tweak| {
+            let (b, parties) = build_bound(1, tweak);
+            let mut e = entry(Some(&status_key));
+            e.registrar = b.registrar.clone();
+            e.issuer_ed25519 = b64::encode(&b.issuer_pub.ed25519);
+            e.issuer_mldsa65 = b64::encode(&b.issuer_pub.mldsa65);
+            e.log_root_slh = b64::encode(&b.root_pub);
+            e.status_uri = format!("status://{}/1", b.registrar);
+            e.chains_bound_from_leaf = Some(0);
+            let mut p = bound_vector("-", &b, parties, Some(0)).presentation;
+            gate_sign_status(&mut p, &e.status_uri, &status_key);
+            (dir(vec![e], vec![]), p)
+        };
+        let (directory, honest) = bound(BoundTweak::Ok);
+        let mut alone = honest.clone();
+        alone.chain_parties = Vec::new();
+        let mut borrowed = honest.clone();
+        borrowed.chain_parties.swap(0, 1);
+        for (name, what, bundle, want) in [
+            ("g54-bound-chain-with-its-parties",
+             "the directory binds this registrar's chains, and both delegators present their own passports",
+             &honest, "valid"),
+            ("g55-bound-chain-without-its-parties",
+             "the same passport with its delegators' passports left out: the directory asks for them, so a gate does",
+             &alone, "schema_violation"),
+            ("g56-bound-chain-with-the-wrong-party",
+             "each delegator's passport is genuine and stands at the other's hop",
+             &borrowed, "chain_party_unbound"),
+        ] {
+            let mut v = json!({
+                "name": name, "description": what, "directory": directory, "roots": roots, "bundle": val(bundle),
+                "now": bundle.now, "audience": "", "freshness": "F2",
+            });
+            let got = ainra_adapter::gate_vector_result(&v);
+            let ok = match want {
+                "valid" => got["verdict"] == json!(want),
+                reason => got["reason"] == json!(reason),
+            };
+            if !ok {
                 eprintln!("GATE VECTOR {name} exists to test `{want}` but the core says {got}");
                 std::process::exit(1);
             }
@@ -5114,6 +5255,7 @@ fn currency_vectors() -> Vec<Value> {
         status_uri: uri.clone(),
         distrust_from_leaf: None,
         distrust_root: None,
+        distrust_status: None,
         chains_bound_from_leaf: None,
     };
     let directory = |revoked_delegates: Vec<String>| {
@@ -5374,6 +5516,49 @@ fn currency_vectors() -> Vec<Value> {
         vec!["stale_status"],
     ));
 
+    // D-130: the root pinned this registrar's last honest publication, because its online keys are stolen: the thief
+    // signs heads too, and no head of that registrar's is asked for or believed.
+    {
+        let last = base(&revoked);
+        let mut e = entry();
+        e.distrust_from_leaf = Some(clear.cp.tree_size);
+        e.distrust_root = Some(b64::encode(&clear.cp.root));
+        e.distrust_status = Some(status_pin(
+            &uri,
+            last.status_len,
+            last.status_issued_at,
+            &last.status_list,
+        ));
+        let mut honest_entry = e.clone();
+        let ok = base(&clear);
+        honest_entry.distrust_status = Some(status_pin(
+            &uri,
+            ok.status_len,
+            ok.status_issued_at,
+            &ok.status_list,
+        ));
+        let signed = |e| {
+            serde_json::to_value(dir_sign(dir_base(vec![e], vec![]), &root_ed, &root_slh))
+                .expect("ser dir")
+        };
+        cases.push((
+            "c19-status-pinned-a-stolen-head-is-not-believed",
+            "a revoked passport with a clean list and a newer fresh head, both signed with the stolen keys, is refused; beside the pinned publication, with no head at all, it is revoked",
+            signed(e),
+            "F1",
+            vec![(honest(&clear, 99), now), (val(&last), now)],
+            vec!["registrar_distrusted", "revoked"],
+        ));
+        cases.push((
+            "c20-status-pinned-honest-work-needs-no-head",
+            "an honest passport beside the pinned publication, an hour later and with no fresh head: the root's pin stands in for both",
+            signed(honest_entry),
+            "F1",
+            vec![(val(&ok), now + 3600)],
+            vec!["valid"],
+        ));
+    }
+
     let mut out = Vec::new();
     for (name, what, dir, freshness, steps, want) in cases {
         let mut v = json!({
@@ -5476,7 +5661,7 @@ fn emit_gate(dir: &str) {
         "count": vectors.len(),
         "accept": accept,
         "reject": vectors.len() - accept,
-        "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
+        "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
     });
     std::fs::write(
         Path::new(dir).join("manifest.json"),
@@ -5710,6 +5895,7 @@ fn link_vectors() -> Vec<Value> {
         status_uri: format!("status://{id}/1"),
         distrust_from_leaf: distrust,
         distrust_root: None,
+        distrust_status: None,
         chains_bound_from_leaf: None,
     };
     let dir = |entries, revoked: Vec<String>| {
@@ -6872,6 +7058,35 @@ fn link_vectors() -> Vec<Value> {
         }
     }
 
+    // ── D-130: the same distrust, and the registrar's status key is stolen ───────────────────────────────────────
+    {
+        let cp = &good["checkpoint"];
+        let dead = link_status(&[5], 64, now - 10, &uri, &w.status_key);
+        let old = clear(now - 10);
+        let pinned = |st: &Value| {
+            let mut e = entry(&reg, Some(cp["size"].as_u64().expect("size")));
+            e.distrust_root = Some(cp["root"].as_str().expect("root").to_string());
+            e.distrust_status = Some(status_pin(
+                &uri,
+                st["status_len"].as_u64().expect("len"),
+                st["status_issued_at"].as_u64().expect("at"),
+                st["status_list"].as_str().expect("list"),
+            ));
+            dir(vec![e], vec![])
+        };
+        for (name, what, directory, st, at, want) in [
+            ("l93-status-pinned-refuses-a-clean-list",
+             "the root pinned the last honest publication; the link comes with a newer clean list the stolen status key signed",
+             pinned(&dead), clear(now), now, "registrar_distrusted"),
+            ("l94-status-pinned-honest-link-stands",
+             "the link beside the pinned publication, an hour old at an F2 gate: the root's pin stands in for freshness",
+             pinned(&old), old.clone(), now + 3600, "valid"),
+        ] {
+            cases.push(Case { name, what, directory, link: with_status(good.clone(), st), presented: key(&agent),
+                now: at, freshness: "F2", capability: None, want });
+        }
+    }
+
     // ── D-112: RSA keys, as RS256 and PS256 — how the large identity providers sign ─────────────────────────────
     // Fixed test keys (rsa_test_keys.rs), signed by hand (rsa_sign.rs) with a salt derived from the message, so the
     // corpus regenerates byte for byte. The presented key is the DER SubjectPublicKeyInfo in its one canonical form,
@@ -7092,7 +7307,7 @@ fn emit_link(dir: &str) {
         "count": vectors.len(),
         "accept": accept,
         "reject": vectors.len() - accept,
-        "note": "CC0 AINRA Link conformance vectors (D-078, D-082, D-108, D-110, D-111, D-112): a dual-root-signed directory, one link as a gate receives it (record, registrar signature, inclusion proof, checkpoint, signed status publication), the key the gate already verified a signature with — 32 bytes is Ed25519, 33 a compressed secp256k1 point (ES256K, RFC 8812; l37-l43), 65 an uncompressed P-256 point (ES256, RFC 7518; l44-l53), and anything longer the canonical DER SubjectPublicKeyInfo of a 2048- to 4096-bit RSA key with exponent 65537 (RS256 or PS256, RFC 7518; l78-l92) — and the gate's own clock, freshness class and capability. From l54 a vector may carry `issuer` (D-110): the gate verified a TOKEN with the key, and this is the issuer name in that token; with no `issuer` member the key signed the request itself. A valid answer names the registrar, operator, passport and scope, and for an issuer link the issuer. Real signing throughout; expect computed by ainra-adapter::link_vector_result after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
+        "note": "CC0 AINRA Link conformance vectors (D-078, D-082, D-108, D-110, D-111, D-112, D-130): a dual-root-signed directory, one link as a gate receives it (record, registrar signature, inclusion proof, checkpoint, signed status publication), the key the gate already verified a signature with — 32 bytes is Ed25519, 33 a compressed secp256k1 point (ES256K, RFC 8812; l37-l43), 65 an uncompressed P-256 point (ES256, RFC 7518; l44-l53), and anything longer the canonical DER SubjectPublicKeyInfo of a 2048- to 4096-bit RSA key with exponent 65537 (RS256 or PS256, RFC 7518; l78-l92) — and the gate's own clock, freshness class and capability. From l54 a vector may carry `issuer` (D-110): the gate verified a TOKEN with the key, and this is the issuer name in that token; with no `issuer` member the key signed the request itself. A valid answer names the registrar, operator, passport and scope, and for an issuer link the issuer. Real signing throughout; expect computed by ainra-adapter::link_vector_result after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
     });
     std::fs::write(
         Path::new(dir).join("manifest.json"),
@@ -7556,6 +7771,7 @@ fn decision_vectors() -> Vec<Value> {
                 status_uri: format!("status://{reg}/1"),
                 distrust_from_leaf: None,
                 distrust_root: None,
+                distrust_status: None,
                 chains_bound_from_leaf: None,
             }],
             vec![],
