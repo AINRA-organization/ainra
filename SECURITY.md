@@ -212,9 +212,10 @@ add a body to a request the agent had signed without one, and the two gates pass
 path, the service it is meant for and the time are signed too, and a body that was changed was always refused. A service
 is harmed only if it reads a body where the agent sent none, or acts on a request whose body is missing.
 
-**What was not affected.** A Node server that speaks HTTP/1.1, also behind a proxy that takes HTTP/2 from the world:
-there a request always says that it has a body, and since 0.8.0 the gate has refused one it cannot see. The Python gate,
-which reads the body itself: we asked it on uvicorn, with both of its parsers, and on hypercorn over HTTP/2.
+**What was not affected.** The Node gate on a server that speaks HTTP/1.1, also behind a proxy that takes HTTP/2 from
+the world: there a request always says that it has a body, and since 0.8.0 the gate has refused one it cannot see. The
+Python gate, which reads the body itself: we asked it on uvicorn, with both of its parsers, and on hypercorn over
+HTTP/2.
 
 **How it was found.** By us, on 22 December 2026: `verifyWimseRequest` by reading it beside the newest version of the
 draft it follows, and the gates when we then asked the same of real servers. Our tests had not shown it. They gave the
