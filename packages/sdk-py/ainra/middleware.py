@@ -108,7 +108,7 @@ class AinraGate:
     """ASGI3 middleware that denies any request without a VALID passport. A WebSocket handshake is a request: it is
     checked the same way, and refused before the app sees it (D-129).
 
-    Options (all off by default, so existing integrations behave exactly as before):
+    Options (off by default, but for the two limits on a body):
       * ``require_signature`` — the REQUEST must be signed by the running copy's instance key (RFC 9421, D-062).
       * ``seen_nonce`` — ``callable(nonce) -> bool``; closes the replay window completely. Asked only after the
         signature verified.
@@ -117,10 +117,15 @@ class AinraGate:
       * ``decisions`` — a :class:`ainra.decision.DecisionLog`; every decision about a named passport is recorded,
         signed and chained (D-079). The operator is recorded only on a valid decision; recording never changes the
         decision.
+      * ``max_body`` — the longest body the gate reads, in bytes (1 MiB). It reads one to find a passport that is not in
+        the header, and with ``require_signature``. A longer one is refused with 413. ``max_prime`` (256 KiB) is the same
+        for a bundle sent once.
     """
 
     def __init__(self, app, verifier: Verifier, now=None, *, require_signature: bool = False, seen_nonce=None,
-                 store: PresentationStore | None = None, prime_path: str = PRIME_PATH, decisions=None) -> None:
+                 store: PresentationStore | None = None, prime_path: str = PRIME_PATH, decisions=None,
+                 max_body: int = 1 << 20, max_prime: int = 1 << 18) -> None:
+        self.max_body, self.max_prime = max_body, max_prime
         self.app = app
         self.verifier = verifier
         self.require_signature = bool(require_signature)
@@ -140,6 +145,13 @@ class AinraGate:
         _record_decision(self.decisions, scope, headers, bundle, verdict, reason, now)
 
     async def __call__(self, scope, receive, send):
+        try:
+            await self._gate(scope, receive, send)
+        except _TooLarge:  # raised only while the gate itself reads, before the app is called
+            await _respond(_refusal(scope, send), 413, {"error": "the body is too large", "reason": "schema_violation"},
+                           [(b"x-ainra-reason", b"schema_violation")])
+
+    async def _gate(self, scope, receive, send):
         if scope.get("type") == "lifespan":  # the server starting and stopping: no request, nobody to check
             await self.app(scope, receive, send)
             return
@@ -151,7 +163,7 @@ class AinraGate:
 
         # ── send once (D-065): verify in full, keep the stable part, answer with its digest ─────────────────────
         if self.store is not None and scope.get("method") == "POST" and scope.get("path") == self.prime_path:
-            body, receive = await _buffer_body(receive)
+            body, receive = await _buffer_body(scope, receive, self.max_prime)
             bundle = parse_bundle(body)
             if bundle is None:
                 await _deny(refuse, "schema_violation", b"{}")
@@ -180,7 +192,7 @@ class AinraGate:
         if raw is None and scope["type"] == "http":
             # No header: the JSON body field, buffering and replaying the body. A header that is there is the presentation,
             # whatever it says, as at the Node gate.
-            body, receive = await _buffer_body(receive)
+            body, receive = await _buffer_body(scope, receive, self.max_body)
             sent = parse_bundle(body) if body else None
             raw = sent.get(BODY_FIELD) if sent is not None else None
 
@@ -215,7 +227,7 @@ class AinraGate:
         # The credential is good; bind it to THIS request before anything else sees it (D-062).
         if self.require_signature:
             if not body and scope["type"] == "http":
-                body, receive = await _buffer_body(receive)
+                body, receive = await _buffer_body(scope, receive, self.max_body)
             reason = check_binding(scope, body, bundle, now, self.seen_nonce)
             if reason is not None:
                 self._record(scope, headers, bundle, verdict, reason, now)
@@ -298,16 +310,27 @@ def _refusal(scope, send):
     return refuse
 
 
-async def _buffer_body(receive):
+class _TooLarge(Exception):
+    """A body longer than this gate reads."""
+
+
+async def _buffer_body(scope, receive, most: int):
     """Consume the request body, returning (bytes, a replaying receive). After the replay the app hears the server itself:
-    an app that streams its answer listens for the client going away, and must not be told so while the client is there."""
-    chunks, gone = [], False
+    an app that streams its answer listens for the client going away, and must not be told so while the client is there.
+    Nobody has been checked yet, so a body longer than ``most`` is refused, and not kept while it comes (D-139)."""
+    said = next((v for k, v in scope.get("headers") or [] if bytes(k).lower() == b"content-length"), b"")
+    if said.isdigit() and int(said) > most:
+        raise _TooLarge
+    chunks, size, gone = [], 0, False
     more = True
     while more:
         message = await receive()
         gone = message["type"] != "http.request"  # the client left before its request was whole
         if not gone:
             chunks.append(message.get("body", b"") or b"")
+            size += len(chunks[-1])
+            if size > most:
+                raise _TooLarge
         more = not gone and message.get("more_body", False)
     body = b"".join(chunks)
     delivered = False

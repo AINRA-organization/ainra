@@ -244,3 +244,12 @@ test("a full nonce cache refuses rather than forgets a live nonce", () => {
   assert.equal(n.seen("captured", T + 2), true, "the captured nonce was not evicted, so its replay is still refused");
   assert.equal(n.seen("later", T + 400), false, "once the window has passed, room returns");
 });
+
+test("a body over the limit that says no length is answered, also with a real Request on Node (INC-2026-021)", { timeout: 5_000 }, async () => {
+  const gate = await make({ maxBodyBytes: 8, maxPrimeBytes: 8 });
+  for (const path of ["/agent", "/.well-known/ainra-presentation"]) {
+    const parts = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(6)); } }); // it never ends by itself
+    const r = await gate(new Request(`https://shop.example${path}`, { method: "POST", headers: { "x-ainra-passport": "{}" }, body: parts, duplex: "half" }));
+    assert.equal(r.response.status, 413, path);
+  }
+});

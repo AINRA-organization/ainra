@@ -171,7 +171,14 @@ export function members(field: string): string[] | null {
   out.push(trimOws(field.slice(start)));
   return out.every((m) => /^[a-z*][a-z0-9_.*-]*$/.test(memberKey(m))) ? out : null;
 }
-const trimOws = (s: string) => s.replace(/^[ \t]+|[ \t]+$/g, "");
+/** By index and not by a pattern: `[ \t]+$` tries again from every blank it meets, so 180,000 of them took 22 s (D-139). */
+const trimOws = (s: string): string => {
+  const blank = (i: number) => s[i] === " " || s[i] === "\t";
+  let a = 0, b = s.length;
+  while (a < b && blank(a)) a++;
+  while (b > a && blank(b - 1)) b--;
+  return s.slice(a, b);
+};
 /** @internal shared with wimse.ts */
 export const memberKey = (m: string) => m.slice(0, m.search(/[=;]/) < 0 ? m.length : m.search(/[=;]/));
 

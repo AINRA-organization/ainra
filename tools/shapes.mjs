@@ -563,7 +563,7 @@ async def step(door, s):
                 "headers": [(k.encode("latin1"), v.encode("latin1")) for k, v in s["headers"]]}, receive, send)
     return " ".join(x for x in (got["status"], got["headers"].get(b"x-ainra-reason", b"").decode(), json.loads(got["body"]).get("ref")) if x)
 async def through(c):
-    door = AinraGate(app, gate(c["directory"]), now=q["now"], require_signature=not c.get("unsigned"), store=PresentationStore())
+    door = AinraGate(app, gate(c["directory"]), now=q["now"], require_signature=not c.get("unsigned"), store=PresentationStore(), max_prime=1 << 24)
     return ", then ".join([await step(door, s) for s in c["steps"]])
 def say(c):
     if c["kind"] == "door": return asyncio.run(through(c))

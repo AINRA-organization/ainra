@@ -13,10 +13,10 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 ## [0.10.3] — 2026-12-23
 
 The release commit; its board is `docs/releases/v0.10.3-board.md`. A security release for the 0.10 line (incidents
-INC-2026-016, INC-2026-017, INC-2026-018 and INC-2026-020, HIGH, and INC-2026-019, MEDIUM), beside 0.11.0, published to
-npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI from the tag on the operator's instruction. It
-carries every security fix of 0.11.0 that needs no new rule, and none of its new features. The Python, Node, edge and
-Rust code all change:
+INC-2026-016, INC-2026-017, INC-2026-018 and INC-2026-020, HIGH, and INC-2026-019 and INC-2026-021, MEDIUM), beside
+0.11.0, published to npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI from the tag on the operator's
+instruction. It carries every security fix of 0.11.0 that needs no new rule, and none of its new features. The Python,
+Node, edge and Rust code all change:
 - **the Python gates check WebSockets** (D-129): `AinraGate` and `AinraLinkGate` passed WebSocket connections to the app
   unchecked, in every release up to 0.10.2. A handshake is now checked like any request and refused before the app sees
   it.
@@ -24,13 +24,14 @@ Rust code all change:
   from a signed directory dropped `chains_bound_from_leaf`. A directory entry whose cutoff is not a log position is now
   refused by the Python and TypeScript packages, as the core always did.
 - **one request header can no longer stop a Node server** (INC-2026-019),
-- **a signed request is checked with its body, at every door** (D-134, INC-2026-020), and
-- **the gates give one answer about a malformed record** (D-133, INC-2026-018), all three below.
+- **a signed request is checked with its body, at every door** (D-134, INC-2026-020),
+- **one request can no longer hold up a server** (D-139, INC-2026-021), and
+- **the gates give one answer about a malformed record** (D-133, INC-2026-018), all four below.
 
-One fault that was no security fault is fixed too: answers streamed behind the Python gate stopped after their first
-part.
+Two faults that were no security faults are fixed too: the Node gate refused the signed requests of ordinary HTTP/2
+clients, and answers streamed behind the Python gate stopped after their first part.
 
-All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
+All six post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
 
 ### Security — one request header could stop a Node server
 
@@ -66,6 +67,22 @@ All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fi
   the draft wants a service that does not to answer 501.
 - `make shapes` puts bodies to the three gates, the tests ask Node's own servers and workerd, and `make wimse-check`
   puts 281 odd requests to our verifier and an independent one: what theirs refuses, ours refuses.
+
+### Security — one request could hold up a server
+
+- Three packages did work for a request without a limit (INC-2026-021, D-139). `@ainra/sdk` (0.5.0 to 0.10.2) took a
+  time that grows with the square of a run of blanks in a signature header: 22 seconds for 180,000, on a server that
+  accepts headers that long. The Python gate (`ainra` 0.3.0 to 0.10.2) read a body of any size into memory before it had
+  checked anybody. `@ainra/edge` (0.8.0 to 0.10.2) on Node never answered a body over its limit that did not say its
+  length.
+- **The Python gate now refuses a body over 1 MiB with 413 where it reads one:** when no passport stands in the header,
+  and with `require_signature`. Set `max_body` if your clients send more, and `max_prime` for bundles sent once (256
+  KiB).
+
+### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
+
+- They name the host in `:authority` and send no `host`. `ainraGate` read only `host`. It now takes `:authority`, and
+  refuses a request in which the two differ (D-139).
 
 ### Fixed — answers streamed behind the Python gate stopped after their first part
 
@@ -135,6 +152,10 @@ All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fi
 - `signPresentation` raises when it is given a parsed body. It used to sign the request as one without a body. Give it
   the bytes you send, or their text.
 - An honest `GET` or `HEAD` that brings a signed body was refused by the edge gate, and is no longer.
+- A Python gate refuses a body over 1 MiB with 413 when it has to read it: when no passport stands in the header, and
+  with `require_signature`. A bundle sent once may have 256 KiB. `max_body` and `max_prime` set other limits.
+- An ordinary HTTP/2 client that signs its requests was refused by the Node gate, and is no longer. One that sends a
+  `host` other than its `:authority` is refused.
 
 ## [0.10.2] — 2026-12-14
 

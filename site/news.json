@@ -13,14 +13,15 @@
       "date": "2026-12-23",
       "kind": "security",
       "major": true,
-      "title": "0.10.3: five security fixes, for the 0.10 line",
+      "title": "0.10.3: six security fixes, for the 0.10 line",
       "body": [
-        "If you run our packages on the 0.10 line and don't want to move to 0.11 yet, this release has the same five security fixes and no new features. None of the five faults lets anyone forge a passport.",
+        "If you run our packages on the 0.10 line and don't want to move to 0.11 yet, this release has the same six security fixes and no new features. None of the six faults lets anyone forge a passport.",
         "Two were in our Python package. Up to 0.10.2 its gates passed WebSocket connections to the app without asking for a passport, so anybody could open one. And where a registrar requires every party in a chain of handed-over authority to show its own passport, a gate built from the signed directory now asks for them; releases 0.10.0 to 0.10.2 did not.",
         "One was in our Node gate. A request whose passport header decodes to just the word null made it raise an error instead of refusing: nobody got in, but a plain Node server that does not catch errors stopped.",
         "One was about the body of a signed request. An agent signs each request it sends, body and all, and whoever checks the signature has to know whether a body came. Our Node gate could miss one that the request did not announce: HTTP/2 allows that, and an older Node can be made to hide it. Our edge gate did not look at the body of a GET or HEAD. And functions in our library believed a caller who did not pass the body on, or passed it in a form they could not read. So somebody between the agent and the service could add a body nobody signed or, with the function for the IETF's WIMSE drafts, cut one out. The passport, the method, the address and the time are signed and could not be changed.",
         "The fifth was in all of our gates: they gave different answers when part of a passport was written in the wrong form. They now read it through one table of what each part must be, and a new check asks all three of them and the browser's copy about 11,300 questions. They give one answer to each, but for 39 that we list with their reasons.",
-        "After the upgrade, a WebSocket client that sends no passport is refused, and so is a passport sent in padded base64, which the Node and edge gates used to take. If your Node server speaks HTTP/2, read the body before the gate and hand it the bytes; if you call our functions yourself, always give them the raw bytes. The changelog lists the rest of what you may notice."
+        "The sixth was work without a limit. A signature header with a very long run of blanks held a Node server for 22 seconds, if the server accepts headers that long. Our Python gate read a request's whole body into memory before it had checked anybody. And our edge gate, on Node, never answered a body over its limit that did not say its length. Nobody got in with any of this.",
+        "After the upgrade, a WebSocket client that sends no passport is refused, and so is a passport sent in padded base64, which the Node and edge gates used to take. If your Node server speaks HTTP/2, read the body before the gate and hand it the bytes; if you call our functions yourself, always give them the raw bytes. A Python gate now refuses a body over 1 MiB where it has to read one; you can set another limit. The changelog lists the rest of what you may notice."
       ],
       "proof": [
         {
@@ -28,11 +29,11 @@
           "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
         },
         {
-          "label": "Incidents INC-2026-016 to INC-2026-020",
+          "label": "Incidents INC-2026-016 to INC-2026-021",
           "href": "incidents.json"
         },
         {
-          "label": "Decisions D-129, D-131, D-133 and D-134",
+          "label": "Decisions D-129, D-131, D-133, D-134 and D-139",
           "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
         },
         {
@@ -49,7 +50,8 @@
           "INC-2026-017",
           "INC-2026-018",
           "INC-2026-019",
-          "INC-2026-020"
+          "INC-2026-020",
+          "INC-2026-021"
         ]
       }
     },

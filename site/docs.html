@@ -345,7 +345,7 @@ $ pip install ainra       <span class="c"># PEP 740 attestations, published toke
     <p>Point at a <span class="nw">root-signed</span> directory, verify the bundle, gate on the verdict. <code>VALID</code> proceeds; anything else returns a named reason — <code>revoked</code>, <code>stale_status</code>, <code>alg_downgrade</code>, … The decision stays yours.</p>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">typescript · @ainra/sdk</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0"><span class="w">import</span> { Verifier } <span class="w">from</span> <span class="g">"@ainra/sdk"</span>;
 
-<span class="w">const</span> v = Verifier.fromDirectory(dir, rootEd, rootSlh);  <span class="c">// null: the directory is not authentic</span>
+<span class="w">const</span> v = Verifier.fromDirectoryB64(dir, roots.root_ed25519, roots.root_slh);  <span class="c">// null: the directory is not authentic</span>
 <span class="w">if</span> (!v) <span class="w">throw new</span> Error(<span class="g">"untrusted directory"</span>);
 <span class="w">const</span> verdict = v.verify(bundle, now);
 <span class="c">// → { verdict: "valid" } — or { verdict: "invalid", reason }</span></pre></div></div>
@@ -380,9 +380,11 @@ app.use(<span class="g">"/agent"</span>, ainraGate(verifier));</pre></div></div>
       <li><b>The gate says why when it refuses.</b> <code>presentation_unsigned</code> · <code>presentation_sig_invalid</code> (moved, altered or wrong key) · <code>presentation_stale</code> · <code>presentation_replayed</code> · and <code>428 presentation_unknown</code> if it doesn't hold the bundle yet, meaning "send it, then retry".</li>
     </ol>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">node · @ainra/middleware</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0"><span class="w">const</span> store = createPresentationStore();
-app.post(PRIME_PATH, express.json({ limit: <span class="g">"256kb"</span> }), ainraPrime(verifier, { store }));
+<span class="w">const</span> raw = (req, _res, buf) =&gt; { req.rawBody = buf; };  <span class="c">// the bytes as sent: a signature covers them</span>
+app.use(express.json({ limit: <span class="g">"256kb"</span>, verify: raw }));
+app.post(PRIME_PATH, ainraPrime(verifier, { store }));  <span class="c">// build the verifier with your own address as audience</span>
 app.use(<span class="g">"/agent"</span>, ainraGate(verifier, { store, requireSignature: <span class="w">true</span>, seenNonce }));</pre></div></div>
-    <p><b>At the edge.</b> <code>@ainra/edge</code> is the same gate for Workers, Deno and Node's fetch. It's a <code>Request</code> → decision function running <span class="nw"><code>ainra-core</code></span> itself, compiled to WebAssembly. It trusts only a directory signed by both ceremony roots, and it applies its own freshness policy, not the presenter's. It lives in the repository (<code>packages/edge</code>) and isn't on npm yet.</p>
+    <p><b>At the edge.</b> <code>@ainra/edge</code> is the same gate for Workers, Deno and Node's fetch. It's a <code>Request</code> → decision function running <span class="nw"><code>ainra-core</code></span> itself, compiled to WebAssembly. It trusts only a directory signed by both ceremony roots, and it applies its own freshness policy, not the presenter's. Install it with <code>npm i @ainra/edge</code>.</p>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">edge · @ainra/edge</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0"><span class="w">const</span> gate = <span class="w">await</span> createAinraEdgeGate({
   directory, roots, audience: <span class="g">"https://shop.example"</span> });
 <span class="w">const</span> g = <span class="w">await</span> gate(request);

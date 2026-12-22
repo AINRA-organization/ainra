@@ -136,7 +136,8 @@ async function served({ http2: two, before = () => {} }) {
   if (client) client.on("error", () => {});
   /** Send what was signed over `body`, with `sent` instead: null ends the request with its headers. */
   const ask = async (body, sent, more = {}) => {
-    const headers = { host, ...await sign(host, body && Buffer.from(body)), ...more };
+    // An ordinary HTTP/2 client says where it goes in `:authority`, and sends no `host`.
+    const headers = { ...(!two && { host }), ...await sign(host, body && Buffer.from(body)), ...more };
     return new Promise((done) => {
       let code, why, text = "";
       const take = (r) => r.on("data", (d) => { text += d; }).on("end", () => done(code === 200 ? text : [code, why].filter(Boolean).join(" ") || "cut"));
@@ -177,6 +178,17 @@ test("INC-2026-020: a body added on the way reaches no service, over HTTP/1.1 an
     assert.equal(await two.ask(null, "EVIL", { "content-length": "0" }), "cut", "HTTP/2, added, and said to be nothing: Node ends the connection");
     assert.deepEqual([one.reached, two.reached], [[], []], "and not one byte of it was read by the service");
   } finally { one.close(); two.close(); }
+});
+
+test("over HTTP/2 the host that was signed is the one in :authority, and another one beside it is refused", async () => {
+  const two = await served({ http2: true });
+  try {
+    const own = `127.0.0.1:${two.port}`;
+    assert.equal(await two.ask(null, null), "read: ", "an ordinary client");
+    assert.equal(await two.ask(null, null, { host: own.toUpperCase() }), "read: ", "the same said twice");
+    assert.equal(await two.ask(null, null, { host: "evil.example" }), "403 presentation_sig_invalid", "two hosts: the service might believe the other one");
+    assert.equal(await two.ask(null, null, { ":authority": "evil.example", host: own }), "403 presentation_sig_invalid", "the other way round");
+  } finally { two.close(); }
 });
 
 test("INC-2026-020: over HTTP/2 an empty body is one the gate must be shown, or told of", async () => {

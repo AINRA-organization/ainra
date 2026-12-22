@@ -4541,3 +4541,22 @@ followed are those of October, and a running copy's name is still its own and no
 in all three, and that is work of its own.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); to be released in 0.11.0 and 0.10.3.
+
+## D-139 — What a gate does for a request nobody has checked yet has a limit
+
+*Problem:* three packages worked for a stranger, or for one passport, as long as the request was long (INC-2026-021).
+The SDK trimmed blanks with a pattern that is quadratic. The Python gate buffered a body of any size. The edge gate has
+had a limit since the review of 7 November, and on Node it waited there for a stream that never ends.
+
+*Decision:*
+
+- Time and memory grow at most with the size of a request, and the size has a limit the gate sets: `max_body` 1 MiB and
+  `max_prime` 256 KiB in Python, as `maxBodyBytes` and `maxPrimeBytes` at the edge. Too long is 413 with
+  `schema_violation`. The Node gate reads no body itself: the limit there is the body parser's, as the README shows.
+- A header is read in one pass, without a pattern that can start again at every character.
+
+*A fault beside it, no incident, for nothing was let through by it:* over HTTP/2 a client names the host in
+`:authority`. The Node gate looked only at `host`, so it refused every signed request of an ordinary HTTP/2 client. It
+now reads `:authority`, and refuses a request in which the two differ.
+
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); to be released in 0.11.0 and 0.10.3.

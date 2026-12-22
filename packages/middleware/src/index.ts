@@ -286,13 +286,19 @@ function holdToTheBody(req: ReqLike): true {
  *  the gate refuses and goes on, for an error here would stop a server that does not catch it. */
 const surely = (ask: () => boolean): boolean => { try { return ask(); } catch { return false; } };
 
-/** Build the signed-over view of an Express/Node request. `authority` comes from the Host header, which is what
- *  the client addressed and therefore what it signed. */
+/** The host the client addressed and therefore signed. HTTP/1.1 has it in `host`; HTTP/2 in `:authority`, and an ordinary client
+ *  sends no `host` beside it. Two that differ are nobody's: the service might believe the other one. */
+function authorityOf(headers: ReqLike["headers"]): string {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v), host = one(headers.host), authority = one(headers[":authority"]);
+  if (authority === undefined) return host ?? "";
+  return host === undefined || host.toLowerCase() === authority.toLowerCase() ? authority : "";
+}
+
+/** Build the signed-over view of an Express/Node request. */
 function bindingFromReq(req: ReqLike): RequestBinding {
-  const host = Array.isArray(req.headers.host) ? req.headers.host[0] : req.headers.host;
   return {
     method: req.method ?? "GET",
-    authority: host ?? "",
+    authority: authorityOf(req.headers),
     path: req.originalUrl ?? req.url ?? "/",
     headers: req.headers,
     body: req.rawBody ?? undefined,
