@@ -6110,6 +6110,7 @@ var WIT_MAX_SECS = 3600;
 var WIMSE_SIG_MAX_SECS = 300;
 var SKEW = 30;
 var enc3 = new TextEncoder();
+var utf82 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 var strict = (s) => {
   if (typeof s !== "string" || !/^[A-Za-z0-9_-]+$/.test(s)) return null;
   try {
@@ -6126,6 +6127,10 @@ function trustDomainOf(name) {
 function wimseIdentifier(name, iid) {
   const td = trustDomainOf(name);
   return td && /^[A-Za-z0-9._~-]{1,64}$/.test(iid) ? `wimse://${td}/${iid}` : null;
+}
+function isWorkloadOf(td, id2) {
+  const start = `wimse://${td}/`;
+  return id2.startsWith(start) && id2.slice(start.length).split("/").every((s) => /^(?:[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+$/.test(s) && !/^(?:\.|%2e){1,2}$/i.test(s));
 }
 function passportOf(bundle) {
   try {
@@ -6206,14 +6211,27 @@ async function signWimseRequest(args) {
   out["signature"] = priorSig ? `${priorSig}, ${signature}` : signature;
   return out;
 }
+function bodyBytes(body) {
+  if (body === void 0 || body === null) return new Uint8Array(0);
+  if (typeof body === "string") return enc3.encode(body);
+  return ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength) : null;
+}
+function bodyIsWhatWasSigned(req) {
+  const body = bodyBytes(req.body), digest = headerValue(req.headers, "content-digest");
+  if (!body) return false;
+  if ((digest !== null || body.length > 0) && digest !== contentDigest(body)) return false;
+  if (req.body !== void 0 && req.body !== null) return true;
+  const length = headerValue(req.headers, "content-length");
+  return headerValue(req.headers, "transfer-encoding") === null && (length === null || length.trim() === "0");
+}
 function params(rest) {
   const out = /* @__PURE__ */ new Map();
-  const re = /^;([a-z*][a-z0-9_.*-]*)(?:=(?:(\d{1,15})|"((?:[^"\\]|\\.)*)"))?/;
+  const re = /^;([a-z*][a-z0-9_.*-]*)(?:=(?:(\d{1,15})|"((?:[^"\\]|\\.)*)"|\?([01])))?/;
   let s = rest;
   while (s.length) {
     const m = re.exec(s);
     if (!m || out.has(m[1])) return null;
-    out.set(m[1], m[2] !== void 0 ? Number(m[2]) : m[3] !== void 0 ? m[3] : true);
+    out.set(m[1], m[2] !== void 0 ? Number(m[2]) : m[3] !== void 0 ? m[3] : m[4] !== "0");
     s = s.slice(m[0].length);
   }
   return out;
@@ -6231,20 +6249,20 @@ function verifyWimseRequest(args) {
   try {
     const h = strict(parts[0]), c = strict(parts[1]);
     if (!h || !c) return { ok: false, reason: "instance_sig_invalid" };
-    header = JSON.parse(Buffer.from(h).toString("utf8"));
-    claims = JSON.parse(Buffer.from(c).toString("utf8"));
+    header = JSON.parse(utf82.decode(h));
+    claims = JSON.parse(utf82.decode(c));
     if (!header || !claims) return { ok: false, reason: "instance_sig_invalid" };
   } catch {
     return { ok: false, reason: "instance_sig_invalid" };
   }
   const witSig = strict(parts[2]);
-  if (header.typ !== WIT_TYP || header.alg !== "EdDSA" || !witSig || !ed25519Verify(passport.ed25519, enc3.encode(`${parts[0]}.${parts[1]}`), witSig))
+  if (header.typ !== WIT_TYP || header.alg !== "EdDSA" || "crit" in header || "b64" in header || !witSig || !ed25519Verify(passport.ed25519, enc3.encode(`${parts[0]}.${parts[1]}`), witSig))
     return { ok: false, reason: "instance_sig_invalid" };
   const td = trustDomainOf(passport.sub);
   const sub = typeof claims.sub === "string" ? claims.sub : "";
-  if (!td || !sub.startsWith(`wimse://${td}/`)) return { ok: false, reason: "instance_sig_invalid" };
-  const exp = claims.exp, iat = claims.iat;
-  if (typeof exp !== "number" || typeof iat !== "number" || exp - iat > WIT_MAX_SECS || iat > args.now + SKEW)
+  if (!td || !isWorkloadOf(td, sub)) return { ok: false, reason: "instance_sig_invalid" };
+  const exp = claims.exp, iat = claims.iat, nbf = "nbf" in claims ? claims.nbf : iat;
+  if (typeof exp !== "number" || typeof iat !== "number" || typeof nbf !== "number" || exp <= iat || exp - iat > WIT_MAX_SECS || iat > args.now + SKEW || nbf > args.now + SKEW)
     return { ok: false, reason: "instance_sig_invalid" };
   if (args.now >= exp) return { ok: false, reason: "instance_expired" };
   const jwk = claims.cnf?.jwk;
@@ -6267,13 +6285,13 @@ function verifyWimseRequest(args) {
   const p = params(m[2]);
   if (!p || components.includes("\0") || p.has("keyid") || p.has("alg")) return { ok: false, reason: "presentation_sig_invalid" };
   const need = ["@method", "@path", "@query", ...COVERED_IF_PRESENT.filter((h) => headerValue(args.req.headers, h) !== null)];
-  if (need.some((c) => !components.includes(c))) return { ok: false, reason: "presentation_sig_invalid" };
+  if (need.some((c) => !components.includes(c)) || new Set(components).size !== components.length)
+    return { ok: false, reason: "presentation_sig_invalid" };
   const created = p.get("created"), expires = p.get("expires"), nonce = p.get("nonce");
   if (typeof created !== "number" || typeof expires !== "number" || typeof nonce !== "string" || !nonce || p.get("wimse-aud") !== args.audience || expires - created > WIMSE_SIG_MAX_SECS || expires < created)
     return { ok: false, reason: "presentation_sig_invalid" };
   if (args.now > expires || created > args.now + SKEW) return { ok: false, reason: "presentation_stale" };
-  if (args.req.body && args.req.body.length && headerValue(args.req.headers, "content-digest") !== contentDigest(args.req.body))
-    return { ok: false, reason: "presentation_sig_invalid" };
+  if (!bodyIsWhatWasSigned(args.req)) return { ok: false, reason: "presentation_sig_invalid" };
   const sm = /^[a-z*][a-z0-9_.*-]*=:([A-Za-z0-9+/]+={0,2}):$/.exec(ownSig[0]);
   if (!sm) return { ok: false, reason: "presentation_sig_invalid" };
   const raw = new Uint8Array(Buffer.from(sm[1], "base64"));
@@ -6281,7 +6299,7 @@ function verifyWimseRequest(args) {
   const base = signatureBase2(args.req, components, `(${m[1]})${m[2]}`);
   if (base === null || !ed25519Verify(ikey, enc3.encode(base), raw)) return { ok: false, reason: "presentation_sig_invalid" };
   if (args.seenNonce && args.seenNonce(nonce)) return { ok: false, reason: "presentation_replayed" };
-  return { ok: true, sub, nonce };
+  return { ok: true, sub, nonce, signResponse: p.get("wimse-sign-response") === true };
 }
 
 // src/engine.ts
@@ -6391,7 +6409,7 @@ function scanForbidden(v) {
   }
 }
 var text = (x) => typeof x === "string" && readable(x);
-var u642 = (x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64 && !Object.is(x, -0);
+var u642 = (x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64;
 var list = (t) => (x) => Array.isArray(x) && x.every(t);
 var maybe = (t) => (x) => x === void 0 || x === null || t(x);
 var missing = (t) => (x) => x === void 0 || t(x);

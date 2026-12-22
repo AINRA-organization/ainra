@@ -8,6 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import {
   Verifier, mintWit, signWimseRequest, verifyWimseRequest, trustDomainOf, wimseIdentifier, WIT_HEADER,
@@ -101,7 +102,7 @@ test("the request signature is the draft's profile: tagged, covering the listed 
 });
 
 test("an AINRA-backed WIMSE request is accepted", async () => {
-  assert.deepEqual(verify(await signed()), { ok: true, sub: "wimse://invoicing.acme.registrar-01.ainra.org/i-0f3a2b71", nonce: "n-12345678" });
+  assert.deepEqual(verify(await signed()), { ok: true, sub: "wimse://invoicing.acme.registrar-01.ainra.org/i-0f3a2b71", nonce: "n-12345678", signResponse: false });
   const get = await signed({ req: { method: "GET", authority: "svcb.example", path: "/ledger", headers: {} } });
   assert.equal(verify(get).ok, true, "no body, no query: @query is '?', and no content-digest is required");
 });
@@ -154,6 +155,65 @@ test("one thing changed, one refusal", async () => {
   for (const [what, req, reason] of cases) assert.deepEqual(verify(req), { ok: false, reason }, what);
   assert.deepEqual(verify(good, { now: NOW + 121 }), { ok: false, reason: "presentation_stale" }, "past `expires`");
   assert.deepEqual(verify(good, { seenNonce: () => true }), { ok: false, reason: "presentation_replayed" }, "replayed");
+});
+
+test("the body at hand is the body that was signed, or the request is refused (INC-2026-020)", async () => {
+  const refused = { ok: false, reason: "presentation_sig_invalid" };
+  const good = await signed(), { body: _, ...without } = good;
+  assert.equal(verify(good).ok, true, "the control: as it was sent");
+  assert.equal(verify({ ...good, body: Buffer.from(BODY) }).ok, true, "a Node Buffer is the same bytes");
+  assert.equal(verify({ ...good, body: new TextDecoder().decode(BODY) }).ok, true, "and so is the text they spell");
+  assert.deepEqual(verify({ ...good, body: new Uint8Array(0) }), refused, "taken away on the way: what was signed is not the digest of nothing");
+  assert.deepEqual(verify(without), refused, "not passed on by the caller: unseen is not the same as right");
+  assert.deepEqual(verify({ ...good, body: null }), refused, "null is no body");
+  assert.deepEqual(verify({ ...good, body: { invoice: "INV-7", amount: 120 } }), refused, "a parsed body is not the bytes that were signed");
+
+  const bare = await signed({ req: { method: "POST", authority: "svcb.example", path: "/ledger/close", headers: {} } });
+  assert.equal(verify(bare).ok, true, "the control: signed with no body, and none came");
+  assert.equal(verify({ ...bare, headers: { ...bare.headers, "content-length": "0" } }).ok, true, "and the request says so");
+  assert.deepEqual(verify({ ...bare, body: BODY }), refused, "a body attached on the way");
+  for (const [k, v] of [["content-length", "31"], ["content-length", "x"], ["transfer-encoding", "chunked"]])
+    assert.deepEqual(verify({ ...bare, headers: { ...bare.headers, [k]: v } }), refused, `attached, and the caller passed none on: ${k}: ${v}`);
+  assert.equal(verify({ ...bare, body: new Uint8Array(0), headers: { ...bare.headers, "transfer-encoding": "chunked" } }).ok, true, "read to its end, and empty");
+
+  const ofNothing = `sha-256=:${createHash("sha256").digest("base64")}:`;
+  const said = await signed({ req: { method: "POST", authority: "svcb.example", path: "/ledger/close", headers: { "content-digest": ofNothing } } });
+  assert.equal(verify(said).ok, true, "a signed digest of nothing is true of a request with no body");
+  assert.deepEqual(verify({ ...said, body: BODY }), refused, "and false of one with a body");
+});
+
+test("a token a JOSE library refuses is refused here too, though the passport's own key signed it", async () => {
+  const w = await wit(), refused = { ok: false, reason: "instance_sig_invalid" };
+  const id = "wimse://invoicing.acme.registrar-01.ainra.org";
+  for (const [what, edit] of [
+    ["a critical parameter nobody here knows (RFC 7515 4.1.11)", (h) => { h.crit = ["x"]; }],
+    ["an unencoded payload (RFC 7797)", (h) => { h.crit = ["b64"]; h.b64 = false; }],
+    ["not before a time that has not come", (_, c) => { c.nbf = NOW + 600; }],
+    ["not before a word", (_, c) => { c.nbf = "soon"; }],
+    ["not before null", (_, c) => { c.nbf = null; }],
+    ["ends before it began", (_, c) => { c.iat = NOW + 20; c.exp = NOW + 10; }],
+    ["no path", (_, c) => { c.sub = `${id}/`; }],
+    ["an empty segment", (_, c) => { c.sub = `${id}/a//b`; }],
+    ["a query", (_, c) => { c.sub = `${id}/i-1?x=1`; }],
+    ["a fragment", (_, c) => { c.sub = `${id}/i-1#x`; }],
+    ["a segment that climbs", (_, c) => { c.sub = `${id}/../i-1`; }],
+    ["the same, escaped", (_, c) => { c.sub = `${id}/%2E%2e/i-1`; }],
+    ["a line break", (_, c) => { c.sub = `${id}/i-1\n`; }],
+  ]) assert.deepEqual(verify(await signed({ w: forge(w, edit) })), refused, what);
+  assert.equal(verify(await signed({ w: forge(w, (_, c) => { c.nbf = NOW; c.sub = `${id}/ns/billing/%C3%A9`; }) })).ok, true, "the control: its times in order, a longer path, an escaped letter");
+  const [h, p] = w.split("."), text = Buffer.from(p, "base64url").toString("latin1");
+  const bytes = `${h}.${b64u(Buffer.from(text.replace('"iss"', '"x":"\xff","iss"'), "latin1"))}`;
+  assert.deepEqual(verify(await signed({ w: `${bytes}.${b64u(control.sign(enc.encode(bytes)))}` })), refused, "bytes that are no UTF-8");
+});
+
+test("a client that asks for a signed answer is accepted, and the service is told (wimse-sign-response)", async () => {
+  const good = await signed();
+  const asks = (v) => verify(resign(good, ALL, `${PARAMS};wimse-sign-response${v}`));
+  assert.equal(asks("").signResponse, true);
+  assert.equal(asks("=?1").signResponse, true);
+  assert.equal(asks("=?0").signResponse, false, "present, and false");
+  assert.deepEqual(asks("=?2"), { ok: false, reason: "presentation_sig_invalid" });
+  assert.deepEqual(verify(resign(good, [...ALL, "@method"], PARAMS)), { ok: false, reason: "presentation_sig_invalid" }, "a part covered twice (RFC 9421 2)");
 });
 
 test("the profile's own rules: keyid/alg prohibited, one tagged signature, found by its tag", async () => {

@@ -36,11 +36,30 @@ test("JSON that is no presentation is refused by name at every door, never an ex
   for (const nothing of [null, undefined]) assert.equal(verdictEvent(nothing, { verdict: "invalid", reason: "schema_violation" }, 0).name, null);
 });
 
+test("two passports are no passport, on two lines of a header or in a list in the body", () => {
+  const good = b64(JSON.stringify(bundle)), gate = ainraGate(verifier, { now }), code = (req) => answer(gate, req).code;
+  assert.equal(code({ headers: { "x-ainra-passport": [good] } }), 200, "one line, handed over as a list of one");
+  assert.equal(code({ headers: { "x-ainra-passport": [good, good] } }), 403);
+  assert.equal(code({ headers: {}, body: { ainra_passport: bundle } }), 200);
+  assert.equal(code({ headers: {}, body: { ainra_passport: [bundle] } }), 403);
+  assert.equal(code({ headers: { "x-ainra-passport": "" }, body: { ainra_passport: bundle } }), 403, "the header is the presentation when there is one");
+});
+
+test("the bytes that were sent decide, not what a body parser made of them", () => {
+  const text = JSON.stringify(bundle), sent = (rawBody) => answer(ainraPrime(verifier, { store: createPresentationStore(), now }), { method: "POST", headers: {}, body: bundle, rawBody }).code;
+  assert.equal(sent(undefined), 201, "no bytes at hand: what the parser says");
+  assert.equal(sent(Buffer.from(text)), 201);
+  assert.equal(sent(Buffer.from(`\ufeff${text}`)), 403, "a byte order mark, which express.json() takes");
+  assert.equal(sent(Buffer.from(`\ufeff${text}`, "utf16le")), 403, "and UTF-16 that names itself");
+});
+
 test("a proof of possession that is no proof is refused by name", () => {
   const store = createPresentationStore(), ref = prime(JSON.stringify(bundle), store).body.ref;
-  const proof = (pop) => answer(ainraGate(verifier, { now, store }), { headers: { "x-ainra-passport": ref, "x-ainra-pop": pop } });
-  for (const t of ["null", "7", '"x"', "[]", "{}", "not json"]) for (const pop of [b64(t), t]) assert.ok([200, 403].includes(proof(pop).code), pop);
-  assert.equal(`${proof(`${b64("{}")}=`).code} ${proof(`${b64("{}")}=`).reason}`, "403 schema_violation", "padded: read as every other gate reads it");
+  const code = (pop) => answer(ainraGate(verifier, { now, store }), { headers: { "x-ainra-passport": ref, "x-ainra-pop": pop } }).code;
+  // The passport is presented directly and needs no proof: one that can be read is left aside, one that cannot is refused.
+  for (const t of ["null", "7", '"x"', "[]", "{}"]) assert.equal(code(b64(t)), 200, `${t}: read, and not needed`);
+  assert.equal(code("{}"), 200, "the JSON itself is one of the two ways to write it");
+  for (const pop of [b64("not json"), "null", "7", '"x"', "[]", "not json", ""]) assert.equal(code(pop), 403, `${pop}: no proof anybody can read`);
 });
 
 test("a good passport beside something no digest can hold passes the gate, and cannot be named by digest", () => {

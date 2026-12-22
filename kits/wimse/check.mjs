@@ -12,8 +12,8 @@
 //
 //   node check.mjs              both directions must accept
 //   node check.mjs --negative   WITNESS: flip one byte of the request signature, then of the WIT's signature, then
-//                               change the method — in both directions every one must be refused, or this check
-//                               could not have failed
+//                               change the method, then cut the body out (or put one in where there was none) — in both
+//                               directions every one must be refused, or this check could not have failed
 //
 // The passport beneath is not this check's subject: it is synthetic here and its verifier accepts. The passport step —
 // a revoked passport refused though its WIT is perfect — is held to the real gate corpus in packages/sdk-ts/test/
@@ -53,7 +53,8 @@ const flipWit = (w) => { const [h, p, s] = w.split("."); const r = Buffer.from(s
 const TAMPER = NEGATIVE
   ? [["request signature flipped", (h) => ({ ...h, signature: flipSig(h.signature) }), (r) => r],
      ["WIT signature flipped", (h) => ({ ...h, "workload-identity-token": flipWit(h["workload-identity-token"]) }), (r) => r],
-     ["method changed", (h) => h, (r) => ({ ...r, method: r.method === "GET" ? "DELETE" : "PUT" })]]
+     ["method changed", (h) => h, (r) => ({ ...r, method: r.method === "GET" ? "DELETE" : "PUT" })],
+     ["body cut out or put in", (h) => h, (r) => ({ ...r, body: r.body ? undefined : enc.encode("{}") })]]
   : [["as sent", (h) => h, (r) => r]];
 
 let bad = 0, n = 0;
@@ -67,9 +68,9 @@ for (const s of SHAPES) {
   const signed = await signWimseRequest({ req, wit, audience: AUD, nonce: "n-" + iid, created: NOW, instanceSignEd25519: instance.sign });
   for (const [how, th, tr] of TAMPER) {
     const r = tr(s);
-    const request = new Request(`https://svcb.example${s.path}`, { method: r.method, headers: th({ ...s.headers, ...signed }), body: s.body });
+    const request = new Request(`https://svcb.example${s.path}`, { method: r.method, headers: th({ ...s.headers, ...signed }) }); // the body is read apart, below
     let out;
-    try { out = { ok: true, sub: await wimseOnlyVerify(request, { trustDomain: trustDomainOf(NAME), issuerX: control.jwk.x, audience: AUD, now: NOW, body: s.body }) }; }
+    try { out = { ok: true, sub: await wimseOnlyVerify(request, { trustDomain: trustDomainOf(NAME), issuerX: control.jwk.x, audience: AUD, now: NOW, body: r.body }) }; }
     catch (e) { out = { ok: false, why: e.cause?.message ?? e.message }; }
     line(NEGATIVE ? !out.ok : out.ok && out.sub === wimseIdentifier(NAME, iid),
       `${s.what.padEnd(17)} ${how.padEnd(26)} → ${out.ok ? `accepted, ${out.sub}` : `refused (${out.why})`}`);
@@ -88,7 +89,7 @@ for (const s of SHAPES) {
   for (const [how, th, tr] of TAMPER) {
     const r = tr(s);
     const out = verifyWimseRequest({
-      req: { method: r.method, authority: "svcb.example", path: s.path, headers: th(headers), body: s.body },
+      req: { method: r.method, authority: "svcb.example", path: s.path, headers: th(headers), body: r.body },
       verifier: passportAccepted, bundle, audience: AUD, now: NOW,
     });
     line(NEGATIVE ? !out.ok : out.ok && out.sub === wimseIdentifier(NAME, iid),

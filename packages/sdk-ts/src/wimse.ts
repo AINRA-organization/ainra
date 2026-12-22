@@ -41,6 +41,8 @@ export type WimseReason =
   | "instance_sig_invalid" | "instance_expired";
 
 const enc = new TextEncoder();
+/** Bytes that are no UTF-8 are no token, and a byte order mark is not skipped: it is no JSON. */
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const strict = (s: unknown): Uint8Array | null => {
   if (typeof s !== "string" || !/^[A-Za-z0-9_-]+$/.test(s)) return null;
   try { const b = b64uDecode(s); return b64uEncode(b) === s ? b : null; } catch { return null; }
@@ -56,6 +58,14 @@ export function trustDomainOf(name: string): string | null {
 export function wimseIdentifier(name: string, iid: string): string | null {
   const td = trustDomainOf(name);
   return td && /^[A-Za-z0-9._~-]{1,64}$/.test(iid) ? `wimse://${td}/${iid}` : null;
+}
+
+/** Is `id` the identifier of a workload in the trust domain `td`? A path of at least one segment, and nothing else: no
+ *  query, no fragment, no port, no control character, and no segment that a reader could take for "." or "..". */
+function isWorkloadOf(td: string, id: string): boolean {
+  const start = `wimse://${td}/`;
+  return id.startsWith(start) && id.slice(start.length).split("/")
+    .every((s) => /^(?:[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+$/.test(s) && !/^(?:\.|%2e){1,2}$/i.test(s));
 }
 
 function passportOf(bundle: PresentationBundle): { sub: string; ed25519: Uint8Array } | null {
@@ -109,6 +119,8 @@ interface WimseRequest {
   /** path with its query, exactly as sent */
   path: string;
   headers: Record<string, string | string[] | undefined>;
+  /** the raw bytes, exactly as sent: a parsed body cannot be compared with `Content-Digest`. A request that has a body
+   *  and is checked without it is refused. */
   body?: Uint8Array;
 }
 
@@ -172,15 +184,33 @@ export async function signWimseRequest(args: {
   return out;
 }
 
-/** Parse the parameters after an inner list: `;k=v` with v an integer, a quoted string, or absent (boolean true). */
-function params(rest: string): Map<string, string | number | true> | null {
-  const out = new Map<string, string | number | true>();
-  const re = /^;([a-z*][a-z0-9_.*-]*)(?:=(?:(\d{1,15})|"((?:[^"\\]|\\.)*)"))?/;
+/** The bytes a caller handed over as the body. None is no bytes; text is its UTF-8; a parsed body is not what was sent. */
+function bodyBytes(body: unknown): Uint8Array | null {
+  if (body === undefined || body === null) return new Uint8Array(0);
+  if (typeof body === "string") return enc.encode(body);
+  return ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength) : null;
+}
+/** Is the body at hand the one the signature speaks of? The signature covers `Content-Digest` when the request carries it,
+ *  so a body that was changed or taken away on the way does not match, one that was attached has no digest at all, and one
+ *  the caller did not pass on is not taken for absent when the request says that it has one (INC-2026-020). */
+function bodyIsWhatWasSigned(req: WimseRequest): boolean {
+  const body = bodyBytes(req.body), digest = headerValue(req.headers, "content-digest");
+  if (!body) return false;
+  if ((digest !== null || body.length > 0) && digest !== contentDigest(body)) return false;
+  if (req.body !== undefined && req.body !== null) return true;
+  const length = headerValue(req.headers, "content-length");
+  return headerValue(req.headers, "transfer-encoding") === null && (length === null || length.trim() === "0");
+}
+
+/** Parse the parameters after an inner list: `;k=v` with v an integer, a quoted string or a boolean (absent is true). */
+function params(rest: string): Map<string, string | number | boolean> | null {
+  const out = new Map<string, string | number | boolean>();
+  const re = /^;([a-z*][a-z0-9_.*-]*)(?:=(?:(\d{1,15})|"((?:[^"\\]|\\.)*)"|\?([01])))?/;
   let s = rest;
   while (s.length) {
     const m = re.exec(s);
     if (!m || out.has(m[1])) return null;
-    out.set(m[1], m[2] !== undefined ? Number(m[2]) : m[3] !== undefined ? m[3] : true);
+    out.set(m[1], m[2] !== undefined ? Number(m[2]) : m[3] !== undefined ? m[3] : m[4] !== "0");
     s = s.slice(m[0].length);
   }
   return out;
@@ -195,7 +225,11 @@ function params(rest: string): Map<string, string | number | true> | null {
  *  3. the request signature, exactly as draft-ietf-wimse-http-signature requires — found by its tag, covering
  *     @method @path @query and every listed header present, `wimse-aud` equal to this verifier's audience, short-lived,
  *     by the WIT's `cnf` key, no `keyid` or `alg`.
- *  4. the nonce, last, and only once everything else holds. */
+ *     The body at hand must be the one that was signed: pass its raw bytes.
+ *  4. the nonce, last, and only once everything else holds.
+ *
+ *  `signResponse` is true when the client asked for a signed answer (`wimse-sign-response`). Nothing here signs one, and
+ *  the draft forbids an ordinary success without it: a service that does not sign answers 501. */
 export function verifyWimseRequest(args: {
   req: WimseRequest;
   verifier: { verify(bundle: PresentationBundle, now: number): Verdict };
@@ -203,7 +237,7 @@ export function verifyWimseRequest(args: {
   audience: string;
   now: number;
   seenNonce?: (nonce: string) => boolean;
-}): { ok: true; sub: string; nonce: string } | { ok: false; reason: string } {
+}): { ok: true; sub: string; nonce: string; signResponse: boolean } | { ok: false; reason: string } {
   // 1 · the passport
   const v = args.verifier.verify(args.bundle, args.now);
   if (v.verdict !== "valid") return { ok: false, reason: v.reason };
@@ -219,19 +253,21 @@ export function verifyWimseRequest(args: {
   try {
     const h = strict(parts[0]), c = strict(parts[1]);
     if (!h || !c) return { ok: false, reason: "instance_sig_invalid" };
-    header = JSON.parse(Buffer.from(h).toString("utf8"));
-    claims = JSON.parse(Buffer.from(c).toString("utf8"));
+    header = JSON.parse(utf8.decode(h));
+    claims = JSON.parse(utf8.decode(c));
     if (!header || !claims) return { ok: false, reason: "instance_sig_invalid" }; // `null` is JSON, and no token
   } catch { return { ok: false, reason: "instance_sig_invalid" }; }
   const witSig = strict(parts[2]);
-  if (header.typ !== WIT_TYP || header.alg !== "EdDSA" || !witSig ||
+  // RFC 7515 4.1.11: a token with a critical parameter its reader does not know is invalid, and this reader knows none
+  if (header.typ !== WIT_TYP || header.alg !== "EdDSA" || "crit" in header || "b64" in header || !witSig ||
       !ed25519Verify(passport.ed25519, enc.encode(`${parts[0]}.${parts[1]}`), witSig))
     return { ok: false, reason: "instance_sig_invalid" };
   const td = trustDomainOf(passport.sub);
   const sub = typeof claims.sub === "string" ? claims.sub : "";
-  if (!td || !sub.startsWith(`wimse://${td}/`)) return { ok: false, reason: "instance_sig_invalid" };
-  const exp = claims.exp, iat = claims.iat;
-  if (typeof exp !== "number" || typeof iat !== "number" || exp - iat > WIT_MAX_SECS || iat > args.now + SKEW)
+  if (!td || !isWorkloadOf(td, sub)) return { ok: false, reason: "instance_sig_invalid" };
+  const exp = claims.exp, iat = claims.iat, nbf = "nbf" in claims ? claims.nbf : iat;
+  if (typeof exp !== "number" || typeof iat !== "number" || typeof nbf !== "number" || exp <= iat || exp - iat > WIT_MAX_SECS ||
+      iat > args.now + SKEW || nbf > args.now + SKEW)
     return { ok: false, reason: "instance_sig_invalid" };
   if (args.now >= exp) return { ok: false, reason: "instance_expired" };
   const jwk = (claims.cnf as { jwk?: Record<string, unknown> } | undefined)?.jwk;
@@ -256,14 +292,14 @@ export function verifyWimseRequest(args: {
   const p = params(m[2]);
   if (!p || components.includes("\u0000") || p.has("keyid") || p.has("alg")) return { ok: false, reason: "presentation_sig_invalid" };
   const need = ["@method", "@path", "@query", ...COVERED_IF_PRESENT.filter((h) => headerValue(args.req.headers, h) !== null)];
-  if (need.some((c) => !components.includes(c))) return { ok: false, reason: "presentation_sig_invalid" };
+  if (need.some((c) => !components.includes(c)) || new Set(components).size !== components.length)
+    return { ok: false, reason: "presentation_sig_invalid" }; // each part once (RFC 9421 2)
   const created = p.get("created"), expires = p.get("expires"), nonce = p.get("nonce");
   if (typeof created !== "number" || typeof expires !== "number" || typeof nonce !== "string" || !nonce ||
       p.get("wimse-aud") !== args.audience || expires - created > WIMSE_SIG_MAX_SECS || expires < created)
     return { ok: false, reason: "presentation_sig_invalid" };
   if (args.now > expires || created > args.now + SKEW) return { ok: false, reason: "presentation_stale" };
-  if (args.req.body && args.req.body.length && headerValue(args.req.headers, "content-digest") !== contentDigest(args.req.body))
-    return { ok: false, reason: "presentation_sig_invalid" };
+  if (!bodyIsWhatWasSigned(args.req)) return { ok: false, reason: "presentation_sig_invalid" };
   const sm = /^[a-z*][a-z0-9_.*-]*=:([A-Za-z0-9+/]+={0,2}):$/.exec(ownSig[0]);
   if (!sm) return { ok: false, reason: "presentation_sig_invalid" };
   const raw = new Uint8Array(Buffer.from(sm[1], "base64"));
@@ -273,6 +309,6 @@ export function verifyWimseRequest(args: {
 
   // 4 · single use, last
   if (args.seenNonce && args.seenNonce(nonce)) return { ok: false, reason: "presentation_replayed" };
-  return { ok: true, sub, nonce };
+  return { ok: true, sub, nonce, signResponse: p.get("wimse-sign-response") === true };
 }
 

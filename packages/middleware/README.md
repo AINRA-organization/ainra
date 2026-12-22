@@ -29,7 +29,8 @@ app.post("/agent/order", (req, res) => {
 });
 ```
 
-The passport arrives in the `x-ainra-passport` header (raw JSON or base64url of it), or in `body.ainra_passport`.
+The passport arrives in the `x-ainra-passport` header (raw JSON, or base64url of it without padding). Only when there is
+no such header does the gate look in `body.ainra_passport`.
 
 **In production, send the bundle once** (M36, D-065). A full bundle is ~60 KB — over every common header limit —
 so a running copy posts it once and names it by digest after that:
@@ -37,7 +38,8 @@ so a running copy posts it once and names it by digest after that:
 ```ts
 import { ainraGate, ainraPrime, createPresentationStore, PRIME_PATH, Verifier } from "@ainra/middleware";
 const store = createPresentationStore();                         // bounded, in memory; share one behind a pool
-app.post(PRIME_PATH, express.json({ limit: "256kb" }), ainraPrime(verifier, { store }));   // 201 {ref}
+const raw = (req, _res, buf) => { req.rawBody = buf; };         // the bytes as sent: the gate reads these itself
+app.post(PRIME_PATH, express.json({ limit: "256kb", verify: raw }), ainraPrime(verifier, { store }));   // 201 {ref}
 app.use("/agent", ainraGate(verifier, { store, requireSignature: true, seenNonce }));      // requests name the ref
 ```
 
