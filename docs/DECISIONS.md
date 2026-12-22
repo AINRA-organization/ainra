@@ -4560,3 +4560,38 @@ had a limit since the review of 7 November, and on Node it waited there for a st
 now reads `:authority`, and refuses a request in which the two differ.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); to be released in 0.11.0 and 0.10.3.
+
+## D-142 — A passport key is never made from public facts
+
+*Problem:* when an agent brings no key, the registrar makes one. `ainra issue` seeded its generator with a hash of the
+lineage's name, `ainra renew` with a hash of the subject and the time, and `registrar-box` on a pinned clock with a hash
+of the registrar's id (INC-2026-022). Anybody could compute the secret half. The seeds were there so that a drill gives
+the same output each time. D-064 took the seed away on a real clock, and D-107 gave the TEST network keys of its own on
+a pinned one, and neither looked at the passport keys there. D-104 has `registrar-box` refuse registrar keys that come
+from the id on a real clock. It compared the seed with the id's hash, and `ainra init` sets that hash's lowest bit, so
+about every second id passed, and every number given with `--seed`.
+
+*Decision:*
+
+- `cmd_issue` and `cmd_renew` start from 32 bytes of the operating system, and stop with an error when they cannot read
+  them.
+- `registrar-box` gets the replayable seed only when its clock is pinned AND its own keys come from its id. What the
+  registrar is decides, not a switch, because a restart may come without `AINRA_FRESH_KEYS`.
+- What has to come out the same each time says so itself: `ainra demo`, the seeded worlds and the vectors pass their own
+  seed and do not change.
+- `ainra init` still makes a registrar's keys from its id, or from the number given with `--seed`. Such a registrar is
+  for trying things out. `registrar-box` on a real clock refuses every registrar whose keys come from a 64-bit seed,
+  whatever the number, and runs only on 32 bytes from the operating system. A drill that says so
+  (`AINRA_TEST_DERIVED_KEYS=1`) is let through, as before.
+- The passports of the TEST network that carry such a key are revoked and issued again once its node runs 0.11.0.
+
+*Limits:* neither the command nor `registrar-box` keeps a copy of the secret half, before and after, so an agent never
+receives a key made for it. An agent that signs its requests brings its own key, and only `registrar-box` takes one. A
+renewal does not keep that key yet; that is work of its own, on the newest line.
+
+*Held to:* `crates/ainra-cli-rs/tests/cli_keys_from_os_entropy.rs` for both commands, and in
+`services/ainra-services/tests/review_2026_11_07.rs`
+`a_registrar_with_keys_of_its_own_makes_no_passport_key_from_its_id`, for both doors of the service and after a restart
+without the switch, and `a_registrar_from_ainra_init_does_not_start_on_a_real_clock`. Each fails on the code of 0.10.2.
+
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-022); to be released in 0.11.0 and 0.10.3.

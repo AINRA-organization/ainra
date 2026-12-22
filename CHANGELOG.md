@@ -13,10 +13,10 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 ## [0.10.3] — 2026-12-23
 
 The release commit; its board is `docs/releases/v0.10.3-board.md`. A security release for the 0.10 line (incidents
-INC-2026-016, INC-2026-017, INC-2026-018 and INC-2026-020, HIGH, and INC-2026-019 and INC-2026-021, MEDIUM), beside
-0.11.0, published to npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI from the tag on the operator's
-instruction. It carries every security fix of 0.11.0 that needs no new rule, and none of its new features. The Python,
-Node, edge and Rust code all change:
+INC-2026-016, INC-2026-017, INC-2026-018 and INC-2026-020, HIGH, and INC-2026-019, INC-2026-021 and INC-2026-022,
+MEDIUM), beside 0.11.0, published to npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI from the tag on
+the operator's instruction. It carries every security fix of 0.11.0 that needs no new rule, and none of its new
+features. The Python, Node, edge and Rust code all change:
 - **the Python gates check WebSockets** (D-129): `AinraGate` and `AinraLinkGate` passed WebSocket connections to the app
   unchecked, in every release up to 0.10.2. A handshake is now checked like any request and refused before the app sees
   it.
@@ -25,13 +25,14 @@ Node, edge and Rust code all change:
   refused by the Python and TypeScript packages, as the core always did.
 - **one request header can no longer stop a Node server** (INC-2026-019),
 - **a signed request is checked with its body, at every door** (D-134, INC-2026-020),
-- **one request can no longer hold up a server** (D-139, INC-2026-021), and
-- **the gates give one answer about a malformed record** (D-133, INC-2026-018), all four below.
+- **one request can no longer hold up a server** (D-139, INC-2026-021),
+- **a passport key is never made from public facts** (D-142, INC-2026-022), and
+- **the gates give one answer about a malformed record** (D-133, INC-2026-018), all five below.
 
 Two faults that were no security faults are fixed too: the Node gate refused the signed requests of ordinary HTTP/2
 clients, and answers streamed behind the Python gate stopped after their first part.
 
-All six post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
+All seven post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
 
 ### Security — one request header could stop a Node server
 
@@ -78,6 +79,20 @@ All six post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fiv
 - **The Python gate now refuses a body over 1 MiB with 413 where it reads one:** when no passport stands in the header,
   and with `require_signature`. Set `max_body` if your clients send more, and `max_prime` for bundles sent once (256
   KiB).
+
+### Security — our registrar tools made passport keys that anybody could compute
+
+- `ainra issue` made a passport's key from the lineage's name, and `ainra renew` from the passport's name and its first
+  second, in every release from 0.2.0 to 0.10.2. `registrar-box` made it from the registrar's id: on every clock up to
+  0.4.1, and on a pinned clock up to 0.10.2, as our TEST network runs (INC-2026-022, D-142). Whoever had seen the
+  passport could sign as the agent. The commands now draw from the operating system and stop if they cannot, and
+  `registrar-box` repeats itself only in a drill whose registrar has keys from its id.
+- If you issued or renewed with the command on a registrar with keys of its own, or ran one on a pinned clock, revoke
+  those passports and issue new ones. Neither the command nor `registrar-box` keeps a copy of a key it makes: for an
+  agent that signs its requests, issue for the agent's own key.
+- `registrar-box` on a real clock no longer starts a registrar made by `ainra init`, whose own keys anybody can compute.
+  It was meant to refuse them since 0.8.0 and let about every second id through, and every `--seed`. For a new
+  registrar, let `registrar-box` make it in a new data directory. `ainra init` would give it the same keys again.
 
 ### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
 
@@ -154,6 +169,8 @@ All six post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fiv
 - An honest `GET` or `HEAD` that brings a signed body was refused by the edge gate, and is no longer.
 - A Python gate refuses a body over 1 MiB with 413 when it has to read it: when no passport stands in the header, and
   with `require_signature`. A bundle sent once may have 256 KiB. `max_body` and `max_prime` set other limits.
+- `ainra issue` and `ainra renew` make another passport key each time. A script that counted on the same one has to
+  read it from the passport. `registrar-box` on a real clock no longer starts a registrar made by `ainra init`.
 - An ordinary HTTP/2 client that signs its requests was refused by the Node gate, and is no longer. One that sends a
   `host` other than its `:authority` is refused.
 
