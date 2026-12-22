@@ -210,6 +210,7 @@ interface ReqLike {
   httpVersionMajor?: number;
   stream?: unknown;
   readableLength?: number;
+  readableBuffer?: Iterable<Uint8Array | string>;
   readableDidRead?: boolean;
   ainra?: GateResult;
 }
@@ -224,16 +225,27 @@ type Next = () => void;
  *  framework that hands over a list means the same. Two passports are no passport, whichever comes first. */
 const oneField = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v.join(", ") : v);
 
+/** The bytes in `rawBody`; none when there is none. */
+const shownBytes = (raw: RequestBody | null | undefined): Buffer =>
+  raw === undefined || raw === null ? Buffer.alloc(0) : typeof raw === "string" ? Buffer.from(raw)
+    : ArrayBuffer.isView(raw) ? Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength) : Buffer.from(raw);
+/** The bytes that wait in the request for the service; null when they cannot be looked at. */
+const waitingBytes = (req: ReqLike): Buffer | null =>
+  !req.readableLength ? Buffer.alloc(0) : req.readableBuffer ? Buffer.concat(Array.from(req.readableBuffer, (c) => Buffer.from(c as Uint8Array))) : null;
+/** Is this what `shown` says from `at` on? */
+const isNext = (shown: Buffer, at: number, chunk: Uint8Array): boolean => shown.subarray(at, at + chunk.length).equals(chunk);
+
 /** Does the request carry a body the gate was not given the raw bytes of? HTTP/1.1 says so in its headers. HTTP/2 need not:
  *  there a request has no body when its stream ended with the headers, or when it says `content-length: 0`, which Node holds
  *  it to. Anything else may still bring one, and a body parser that looks for a length passes it by (INC-2026-020). Some of
- *  it may have come already, or been read by somebody who did not hand it on. Bytes that wait beside the ones the gate was
- *  given are a body nobody showed it, unless somebody put the same ones back for the service. */
+ *  it may have come already, or been read by somebody who did not hand it on. What waits for the service has to be what the
+ *  gate was shown, put back by whoever read it. */
 function bodyUnseen(req: ReqLike): boolean {
-  const raw = req.rawBody, waiting = req.readableLength ?? 0;
-  if (raw !== undefined && raw !== null) return waiting > 0 && waiting !== (typeof raw === "string" ? Buffer.byteLength(raw) : raw.byteLength);
+  const waiting = waitingBytes(req);
+  if (!waiting || !isNext(shownBytes(req.rawBody), 0, waiting)) return true;
+  if (req.rawBody !== undefined && req.rawBody !== null) return false;
   if (bodyNotAtHand(req.headers) || req.headers["content-digest"] !== undefined) return true;
-  if (waiting > 0 || req.readableDidRead === true) return true;
+  if (req.readableDidRead === true) return true;
   const ended = (req.stream as { endAfterHeaders?: unknown } | undefined)?.endAfterHeaders === true;
   if ((req.httpVersionMajor ?? 1) >= 2 && !ended && req.headers["content-length"] === undefined) return true;
   const b = req.body;
@@ -245,17 +257,21 @@ function bodyUnseen(req: ReqLike): boolean {
   return false;
 }
 
-/** Hold a request that is let through to the body it was judged by: none, or the one in `rawBody`, which had come whole. What it
- *  said can be short of the truth, and so can an empty `rawBody` from a reader that trusted it: a Node from before
- *  CVE-2026-58044 drops every header field past the thousandth without a word, the one that announces a body included, and
- *  the `spdy` package serves HTTP/2 and calls it 1.1. So the first byte that comes after all ends the request, before the
- *  service can read it (INC-2026-020). A request that is no stream, made by hand or by an adapter, has nothing to hold. */
+/** Hold a request that is let through to the body it was judged by: the bytes in `rawBody`, or none. What it said can be short
+ *  of the truth, and so can an empty `rawBody` from a reader that trusted it: a Node from before CVE-2026-58044 drops every
+ *  header field past the thousandth without a word, the one that announces a body included, and the `spdy` package serves
+ *  HTTP/2 and calls it 1.1. So the first bytes that are not the next ones of that body end the request, before the service
+ *  can read them (INC-2026-020). An adapter for a serverless platform hands over the body when somebody reads it, after the
+ *  gate, and what was signed passes. A request that is no stream, made by hand, has nothing to hold. */
 function holdToTheBody(req: ReqLike): void {
   const stream = req as unknown as { push?: (this: unknown, chunk: unknown, ...rest: unknown[]) => boolean; destroy?: () => unknown };
-  const { push, destroy } = stream;
+  const { push, destroy } = stream, shown = shownBytes(req.rawBody);
   if (typeof push !== "function" || typeof destroy !== "function") return;
+  let at = waitingBytes(req)?.length ?? 0; // what waits already was compared
   stream.push = function (chunk, ...rest) {
     if (!(chunk as { length?: number } | null)?.length) return push.call(this, chunk, ...rest);
+    const bytes = typeof chunk === "string" ? Buffer.from(chunk, rest[0] as BufferEncoding | undefined) : (chunk as Uint8Array);
+    if (isNext(shown, at, bytes)) { at += bytes.length; return push.call(this, chunk, ...rest); }
     stream.push = () => false;
     // Without an error: an HTTP/2 request raises one that nobody listens for, and that would stop the server (INC-2026-019).
     destroy.call(this);
