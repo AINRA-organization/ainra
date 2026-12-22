@@ -497,11 +497,13 @@ site-up:
 site-down:
 	bash tools/site.sh down
 # The pages as committed are the pages their sources make: `make site` writes them, so whatever it changes was stale. The
-# checks come after, because they would find a page right that was only just put right. The browser engine is left out,
-# for its bytes are the toolchain's; `make wasm-diff` holds what it answers.
+# checks come after, because they would find a page right that was only just put right. A page the commit lacks is made
+# here too, and is then a file git does not know: `git diff` alone would not say so. The browser engine is left out, for
+# its bytes are the toolchain's; `make wasm-diff` holds what it answers.
 site-fresh:
 	$(MAKE) -s site
-	@git diff --stat --exit-code -- site ':!site/assets/wasm' || { echo "✗ these pages were not what their sources make: run 'make site' and commit them"; exit 1; }
+	@seen=$$(git status --porcelain -- site ':!site/assets/wasm') || exit 1; if printf '%s\n' "$$seen" | grep '^.[^ ]'; then \
+	  echo "✗ these pages were not what their sources make, or are not in the commit: run 'make site' and commit them"; exit 1; fi
 	$(MAKE) -s site-check
 site-check:
 	bash tools/sdk-bundle.sh --check

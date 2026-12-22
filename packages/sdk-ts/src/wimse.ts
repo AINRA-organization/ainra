@@ -24,7 +24,8 @@
 // The AINRA-native instance credential (ADR-019) remains the post-quantum path.
 
 import { b64uDecode, b64uEncode, ed25519Verify } from "./crypto.js";
-import { bodyNotAtHand, contentDigest, headerValue, members, memberKey } from "./presentation.js";
+import { bodyBytes, bodyNotAtHand, contentDigest, headerValue, members, memberKey } from "./presentation.js";
+import type { RequestBody } from "./presentation.js";
 import type { PresentationBundle, Verdict } from "./engine.js";
 
 export const WIT_HEADER = "workload-identity-token";
@@ -122,7 +123,7 @@ interface WimseRequest {
   /** the raw bytes, exactly as sent: a parsed body cannot be compared with `Content-Digest`. Leave it out only when there is
    *  none. A request that says it has a body is refused without it; over HTTP/2 a request need not say so, and one checked
    *  without its body is then taken for one that has none. */
-  body?: Uint8Array | ArrayBuffer | string;
+  body?: RequestBody;
 }
 
 /** The headers draft-ietf-wimse-http-signature covers "when they exist", in its order. */
@@ -187,17 +188,6 @@ export async function signWimseRequest(args: {
   return out;
 }
 
-/** The bytes a caller handed over as the body, text as its UTF-8. `null` is none: nothing, or the empty object Express 4 puts
- *  there when a request had no body. `false` is anything else, a parsed body for one: not what was sent. */
-function bodyBytes(body: unknown): Uint8Array | null | false {
-  if (body === undefined || body === null) return null;
-  if (typeof body === "string") return enc.encode(body);
-  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
-  if (Object.prototype.toString.call(body) === "[object ArrayBuffer]") return new Uint8Array(body as ArrayBuffer);
-  if (typeof body !== "object") return false;
-  const up = Object.getPrototypeOf(body);
-  return (up === null || Object.getPrototypeOf(up) === null) && !Object.keys(body).length ? null : false;
-}
 /** Is the body at hand the one the signature speaks of? The signature covers `Content-Digest` when the request carries it,
  *  so a body that was changed or taken away on the way does not match, and one that was attached has no digest at all. One
  *  the caller did not pass on is not taken for absent when the request says that it has one (INC-2026-020). */

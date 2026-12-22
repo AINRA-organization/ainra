@@ -40,7 +40,7 @@ export {
   // PLAN-M34 Task 3–4: hold this implementation to the core's presentation corpus
   runPresentationVector,
 } from "./presentation.js";
-export type { PresentationReason, PresentationCheck, SignableRequest, SigParams } from "./presentation.js";
+export type { PresentationReason, PresentationCheck, RequestBody, SignableRequest, SigParams } from "./presentation.js";
 
 // M46 (D-076): an AINRA running copy as a standard IETF WIMSE workload, plus the revocation check WIMSE lacks.
 export {

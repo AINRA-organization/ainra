@@ -123,10 +123,13 @@ export interface SignableRequest {
   /** Path with its query, exactly as sent. */
   path: string;
   headers: Record<string, string | string[] | undefined>;
-  /** The raw bytes, as they arrived. Leave it out only when there is no body: a request that says it has one is refused
-   *  without it, and one that does not say so (HTTP/2) is checked as having none. */
-  body?: Uint8Array;
+  /** The raw body, as it arrived: bytes, an `ArrayBuffer`, or text for its UTF-8. Leave it out only when there is none: a
+   *  request that says it has one is refused without it, and one that does not say so (HTTP/2) is checked as having none.
+   *  A parsed body is not what was sent, and is refused. */
+  body?: RequestBody;
 }
+/** A body as whoever checks or signs it may hold it. */
+export type RequestBody = Uint8Array | ArrayBuffer | string;
 
 const enc = new TextEncoder();
 
@@ -203,14 +206,29 @@ export function contentDigest(body: Uint8Array): string {
   return `sha-256=:${b64std(sha256(body))}:`;
 }
 
-/** Does the request say that it has a body, when no bytes of one are at hand? Then nobody knows what the service will read,
- *  and a signature that covers no body must not pass for one that says there is none (INC-2026-020). HTTP/1.1 always says
- *  it, in `Content-Length` or `Transfer-Encoding`. HTTP/2 need not: there only the stream knows, so whoever leaves the body
- *  out has to look whether the stream ended with its headers, as `ainraGate` in `@ainra/middleware` does. */
-export function bodyNotAtHand(headers: SignableRequest["headers"], body?: Uint8Array | null): boolean {
-  if (body && body.length) return false;
+/** The bytes of a body somebody handed over, text as its UTF-8. `null` is none: nothing, or the empty object Express 4 puts
+ *  there when a request had no body. `false` is anything else, a parsed body for one: not what was sent.
+ *  @internal shared with wimse.ts */
+export function bodyBytes(body: unknown): Uint8Array | null | false {
+  if (body === undefined || body === null) return null;
+  if (typeof body === "string") return enc.encode(body);
+  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  if (Object.prototype.toString.call(body) === "[object ArrayBuffer]") return new Uint8Array(body as ArrayBuffer);
+  if (typeof body !== "object") return false;
+  const up = Object.getPrototypeOf(body);
+  return (up === null || Object.getPrototypeOf(up) === null) && !Object.keys(body).length ? null : false;
+}
+
+/** Does the request have a body whose bytes are not at hand? It says so, and nothing was passed on; or what was passed on
+ *  is not the bytes. Then nobody knows what the service will read, and a signature that covers no body must not pass for
+ *  one that says there is none (INC-2026-020). HTTP/1.1 says it in `Content-Length` or `Transfer-Encoding`. HTTP/2 need
+ *  not, so whoever leaves the body out must hold the request to it, as `ainraGate` in `@ainra/middleware` does. */
+export function bodyNotAtHand(headers: SignableRequest["headers"], body?: RequestBody | null): boolean {
+  const bytes = bodyBytes(body);
+  if (bytes === false) return true;
+  if (bytes?.length) return false;
   const length = headerValue(headers, "content-length");
-  return (length !== null && length !== "0") || (!body && headerValue(headers, "transfer-encoding") !== null);
+  return (length !== null && length !== "0") || (!bytes && headerValue(headers, "transfer-encoding") !== null);
 }
 
 /** The components AINRA covers, in order. `content-digest` is included only when there is a body — a signature
@@ -268,11 +286,13 @@ export async function signPresentation(args: {
   }
   const out: Record<string, string> = {};
   const headers = { ...args.req.headers };
-  if (args.req.body && args.req.body.length) {
-    out["content-digest"] = contentDigest(args.req.body);
+  const body = bodyBytes(args.req.body);
+  if (body === false) throw new Error("cannot sign: the body must be the bytes that are sent, or their text");
+  if (body?.length) {
+    out["content-digest"] = contentDigest(body);
     headers["content-digest"] = out["content-digest"];
   }
-  const components = coveredComponents(Boolean(args.req.body && args.req.body.length));
+  const components = coveredComponents(Boolean(body?.length));
   const p: SigParams = { created: args.created, keyid: args.keyid, nonce: args.nonce };
   const base = signatureBase({ ...args.req, headers }, components, p);
   if (base === null) throw new Error(`cannot sign: a covered component is missing (${components.join(", ")})`);
@@ -327,7 +347,7 @@ export function verifyPresentation(args: {
   if (keyid !== args.instance.iid) return { ok: false, reason: "presentation_sig_invalid" };
 
   const components = listRaw.length ? listRaw.split(" ").map((s) => s.replace(/^"|"$/g, "")) : [];
-  const hasBody = Boolean(args.req.body && args.req.body.length);
+  const body = bodyBytes(args.req.body), hasBody = body !== false && Boolean(body?.length);
   const required = coveredComponents(hasBody);
   // Exact set AND order: a signature that covers a different set is not a weaker signature over this request, it
   // is a signature over a different message.
@@ -340,7 +360,7 @@ export function verifyPresentation(args: {
   if (age > (args.maxAgeSecs ?? MAX_AGE_SECS) || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
 
   if (hasBody) {
-    const expected = contentDigest(args.req.body as Uint8Array);
+    const expected = contentDigest(body as Uint8Array);
     if (headerValue(args.req.headers, "content-digest") !== expected)
       return { ok: false, reason: "presentation_sig_invalid" };
   }

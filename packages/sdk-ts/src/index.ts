@@ -27,7 +27,7 @@ export type {
   DelegateCert, DirectoryAcceptance, DirectoryEpochResult, DirectoryHolder, DirectoryRefusal, FreshHead,
   FreshnessClass, GatePolicy, HeadChainResult, HeadStatement, HeadVerdict, HeldPassport, HopLogProof, HybridSigner, InstanceCredential,
   InstancePop, LinkAttribution, LinkIndex, LinkVerdict, MandateInclusion, Presentation, PresentationBundle,
-  PresentationCheck, PresentationReason, PresentedBundle, Reason, RegistrarInfo, SignableRequest, SigParams,
+  PresentationCheck, PresentationReason, PresentedBundle, Reason, RegistrarInfo, RequestBody, SignableRequest, SigParams,
   StatusDelta, StatusFields, StatusPublication, TrustAnchors, Verdict, VerdictEvent, WireDeltaVector, WireDirectory,
   WireDirectoryEntry, WireDirectoryEpochVector, WireDirectoryVector, WireHeadReceipt, WireLink, WireVector,
 } from "./engine.js";

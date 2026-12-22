@@ -303,7 +303,7 @@
     {
       "id": "INC-2026-020",
       "class": "HIGH",
-      "surface": "npm @ainra/middleware 0.5.0 to 0.10.2 (ainraGate with requireSignature on a Node HTTP/2 server; checkRequest when the body was not passed on), @ainra/edge 0.7.0 to 0.10.2 (a GET or HEAD with a body, on a runtime that hands it over, as workerd does), @ainra/sdk 0.5.0 to 0.10.2 (verifyWimseRequest). The Node gate on an HTTP/1.1 server and the Python gate are not affected",
+      "surface": "npm @ainra/middleware 0.5.0 to 0.10.2 (ainraGate with requireSignature: over HTTP/2, over HTTP/1.1 on a Node from before the fix of CVE-2026-58044, and up to 0.7.0 over any; checkRequest when the body was not passed on), @ainra/edge 0.7.0 to 0.10.2 (a GET or HEAD with a body, on a runtime that hands it over, as workerd does), @ainra/sdk 0.5.0 to 0.10.2 (verifyPresentation and signPresentation given no body or an ArrayBuffer, and verifyWimseRequest). The Python gate is not affected",
       "title": "D-134: a signed request was accepted with a body its signature does not cover, or without the one it does",
       "opened": "2026-12-22",
       "disclosed": "2026-12-22",

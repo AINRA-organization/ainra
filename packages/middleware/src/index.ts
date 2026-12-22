@@ -13,7 +13,7 @@ import {
   isPresentationRef, readPresented, splitPresentation, joinPresentation, presentationRef, POP_HEADER, PRIME_PATH,
   bodyNotAtHand, decisionRequestDigest, linkFromIndex, presentedKeyThumbprint,
   type LinkIndex, type StatusPublication, type LinkVerdict,
-  type PresentationBundle, type HeldPassport, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
+  type PresentationBundle, type RequestBody, type HeldPassport, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
 } from "@ainra/sdk";
 import { createHash } from "node:crypto";
 import { watchPassport, createWatch, shareSource, holdResponse, canHold, turn, type StreamOptions, type Watch } from "./stream.js";
@@ -117,9 +117,10 @@ export interface RequestBinding {
   /** path, including any query string, exactly as sent */
   path: string;
   headers: Record<string, string | string[] | undefined>;
-  /** The raw bytes, as they arrived. Leave it out only when there is no body: a request that says it has one is refused
-   *  without it. Over HTTP/2 a request need not say so, and is then checked as having none; `ainraGate` asks the stream. */
-  body?: Uint8Array;
+  /** The raw body, as it arrived: bytes, an `ArrayBuffer` or text. Leave it out only when there is none: a request that says
+   *  it has one is refused without it. Over HTTP/2 a request need not say so, and is then checked as having none, so hold
+   *  the request to it as `ainraGate` does, or read the body before you ask. */
+  body?: RequestBody;
 }
 
 export interface GateResult {
@@ -229,10 +230,12 @@ interface ReqLike {
   /** The RAW request body. A parsed body cannot be re-serialised back to the bytes that were signed, so when a
    *  signer covered `content-digest` and this is absent, the gate refuses rather than guessing — capture it with
    *  body-parser's `verify` hook (`(req, _res, buf) => { req.rawBody = buf; }`). */
-  rawBody?: Uint8Array;
-  /** Node sets both. Over HTTP/2 a request need not say that it has a body, and only the stream knows. */
+  rawBody?: RequestBody;
+  /** Node sets these. Over HTTP/2 a request need not say that it has a body, and only the stream knows. */
   httpVersionMajor?: number;
   stream?: unknown;
+  readableLength?: number;
+  readableDidRead?: boolean;
   ainra?: GateResult;
   /** The watch over this request's answer, when the gate has `streams` (D-128). */
   ainraWatch?: Watch;
@@ -250,10 +253,12 @@ const oneField = (v: string | string[] | undefined): string | undefined => (Arra
 
 /** Does the request carry a body the gate was not given the raw bytes of? HTTP/1.1 says so in its headers. HTTP/2 need not:
  *  there a request has no body when its stream ended with the headers, or when it says `content-length: 0`, which Node holds
- *  it to. Anything else may still bring one, and a body parser that looks for a length passes it by (INC-2026-020). */
+ *  it to. Anything else may still bring one, and a body parser that looks for a length passes it by (INC-2026-020). Some of
+ *  it may have come already, or been read by somebody who did not hand it on. */
 function bodyUnseen(req: ReqLike): boolean {
-  if (req.rawBody !== undefined) return false;
+  if (req.rawBody !== undefined && req.rawBody !== null) return false;
   if (bodyNotAtHand(req.headers) || req.headers["content-digest"] !== undefined) return true;
+  if ((req.readableLength ?? 0) > 0 || req.readableDidRead === true) return true;
   const ended = (req.stream as { endAfterHeaders?: unknown } | undefined)?.endAfterHeaders === true;
   if ((req.httpVersionMajor ?? 1) >= 2 && !ended && req.headers["content-length"] === undefined) return true;
   const b = req.body;
@@ -265,6 +270,25 @@ function bodyUnseen(req: ReqLike): boolean {
   return false;
 }
 
+/** Hold a request that is let through as having no body to that. What it said can be short of the truth: a Node from before
+ *  CVE-2026-58044 drops every header field past the thousandth without a word, the one that announces a body included, and
+ *  the `spdy` package serves HTTP/2 and calls it 1.1. So the first byte that comes after all ends the request, before the
+ *  service can read it (INC-2026-020). A request that is no stream, made by hand or by an adapter, has nothing to hold. */
+function holdToNoBody(req: ReqLike): void {
+  const stream = req as unknown as { push?: (this: unknown, chunk: unknown, ...rest: unknown[]) => boolean; destroy?: () => unknown };
+  const { push, destroy } = stream;
+  if (typeof push !== "function" || typeof destroy !== "function") return;
+  stream.push = function (chunk, ...rest) {
+    if (!(chunk as { length?: number } | null)?.length) return push.call(this, chunk, ...rest);
+    stream.push = () => false;
+    // Without an error: an HTTP/2 request raises one that nobody listens for, and that would stop the server (INC-2026-019).
+    destroy.call(this);
+    // Over HTTP/2 that ends the request object and leaves the client waiting; its `socket` is the way to the stream itself.
+    (this as { socket?: { destroy?: () => unknown } }).socket?.destroy?.();
+    return false;
+  };
+}
+
 /** Build the signed-over view of an Express/Node request. `authority` comes from the Host header, which is what
  *  the client addressed and therefore what it signed. */
 function bindingFromReq(req: ReqLike): RequestBinding {
@@ -274,7 +298,7 @@ function bindingFromReq(req: ReqLike): RequestBinding {
     authority: host ?? "",
     path: req.originalUrl ?? req.url ?? "/",
     headers: req.headers,
-    body: req.rawBody,
+    body: req.rawBody ?? undefined,
   };
 }
 
@@ -366,6 +390,7 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
     // Emit the canonical verdict event on every request (allow or deny) — one event shape everywhere (PRESENTATION.md).
     res.setHeader("x-ainra-verdict", verdictHeaderValue(result.event));
     if (result.allow) {
+      if (opts.requireSignature && (req.rawBody === undefined || req.rawBody === null)) holdToNoBody(req);
       if (opts.streams && source && bundle) {
         // Asked to cut answers on a response that cannot be cut: say so now, not on the day somebody is switched off.
         if (!canHold(res)) throw new TypeError("ainraGate: `streams` needs a Node response (write, end, destroy, once)");
@@ -413,7 +438,8 @@ export function ainraPrime(verifier: CurrentVerifier, opts: { store: Presentatio
     const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
     // The bytes as they were sent, where there are any: a body parser in front may take for JSON what no gate does.
     let body: unknown = req.body;
-    if (req.rawBody) { try { body = readPresented(req.rawBody); } catch { body = undefined; } }
+    const raw = req.rawBody;
+    if (raw) { try { body = readPresented(typeof raw === "string" ? Buffer.from(raw) : raw instanceof ArrayBuffer ? new Uint8Array(raw) : raw); } catch { body = undefined; } }
     const deny = (reason: string) => {
       if (opts.onDeny) opts.onDeny(reason);
       res.setHeader("x-ainra-reason", reason);

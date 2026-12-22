@@ -98,5 +98,57 @@ class TestMiddleware(unittest.TestCase):
         self.assertEqual(out["status"], 200)
 
 
+class TestAfterTheBody(unittest.IsolatedAsyncioTestCase):
+    """The gate reads the body, for the signature or for the passport in it, and hands the app a copy. What the app hears
+    after that is the server itself. It used to be told at once that its client had left."""
+
+    async def _through(self, app, *said):
+        """A request with the passport in its body, to a server that then waits, and says ``said`` when ``left`` is set."""
+        v = _vec("valid-0000")
+        gate = AinraGate(app, Verifier(v["anchors"], unauthenticated_status=True), now=v["presentation"]["now"])
+        self.body = json.dumps({"ainra_passport": v["presentation"]}).encode()
+        self.left, self.parts, whole = asyncio.Event(), [], list(said) or [{"type": "http.request", "body": self.body, "more_body": False}]
+
+        async def receive():
+            if whole:
+                return whole.pop(0)
+            await self.left.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(m):
+            self.parts.append(m.get("body"))
+
+        await gate({"type": "http", "method": "POST", "path": "/agent", "headers": []}, receive, send)
+
+    async def test_an_answer_in_parts_goes_on_while_the_client_listens_and_ends_when_it_leaves(self):
+        async def streams(scope, receive, send):  # as Starlette's StreamingResponse does it
+            self.assertEqual(await receive(), {"type": "http.request", "body": self.body, "more_body": False})
+            gone = asyncio.ensure_future(receive())
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            for i in range(6):
+                await asyncio.sleep(0.002)
+                if gone.done():
+                    self.heard = gone.result()["type"]
+                    return
+                await send({"type": "http.response.body", "body": b"%d" % i, "more_body": True})
+                if i == 3:
+                    self.left.set()
+
+        await self._through(streams)
+        self.assertEqual(self.parts, [None, b"0", b"1", b"2", b"3"], "every part until the client left")
+        self.assertEqual(self.heard, "http.disconnect")
+
+    async def test_a_request_cut_off_in_the_middle_is_not_handed_on_as_a_whole_one(self):
+        heard = []
+
+        async def app(scope, receive, send):
+            heard.append(await receive())
+            heard.append(await receive())
+
+        whole = json.dumps({"ainra_passport": _vec("valid-0000")["presentation"]}).encode()
+        await self._through(app, {"type": "http.request", "body": whole, "more_body": True}, {"type": "http.disconnect"})
+        self.assertEqual(heard, [{"type": "http.request", "body": whole, "more_body": True}, {"type": "http.disconnect"}])
+
+
 if __name__ == "__main__":
     unittest.main()

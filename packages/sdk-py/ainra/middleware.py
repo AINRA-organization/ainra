@@ -320,18 +320,16 @@ def _refusal(scope, send):
 
 
 async def _buffer_body(receive):
-    """Consume the request body, returning (bytes, a replaying receive)."""
-    chunks = []
+    """Consume the request body, returning (bytes, a replaying receive). After the replay the app hears the server itself:
+    an app that streams its answer listens for the client going away, and must not be told so while the client is there."""
+    chunks, gone = [], False
     more = True
     while more:
         message = await receive()
-        if message["type"] == "http.request":
+        gone = message["type"] != "http.request"  # the client left before its request was whole
+        if not gone:
             chunks.append(message.get("body", b"") or b"")
-            more = message.get("more_body", False)
-        elif message["type"] == "http.disconnect":
-            more = False
-        else:
-            more = False
+        more = not gone and message.get("more_body", False)
     body = b"".join(chunks)
     delivered = False
 
@@ -339,8 +337,8 @@ async def _buffer_body(receive):
         nonlocal delivered
         if not delivered:
             delivered = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        return {"type": "http.disconnect"}
+            return {"type": "http.request", "body": body, "more_body": gone}
+        return {"type": "http.disconnect"} if gone else await receive()
 
     return body, replay
 
