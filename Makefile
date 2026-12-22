@@ -466,6 +466,7 @@ site-up:
 site-down:
 	bash tools/site.sh down
 site-check:
+	bash tools/sdk-bundle.sh --check
 	node tools/site-includes.mjs --check
 	node tools/record-stamp.mjs --check
 	node tools/nobreak.mjs --check
@@ -567,7 +568,7 @@ clean:
 # M16+ — refresh the public site's in-browser demo assets (the real SDK bundle + a real seeded registry).
 # The site is fully static and self-contained; these two derived files make demo.html verify in any browser.
 site-demo: ainrascan
-	cp ainrascan/vendor/ainra-sdk.js site/vendor/ainra-sdk.js
+	bash tools/sdk-bundle.sh --write
 	cargo run --release -q -p ainra-cli-rs -- seed site/data
 	@rm -rf site/data/registrar-*
 	@echo "stripped site/data/registrar-* — the browser demo reads only registry.json; registrar key-seed material must never ship"

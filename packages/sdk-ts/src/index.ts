@@ -14,7 +14,7 @@ export {
   issuerLinkPopSigningBytes, jwkThumbprintEd25519, jwkThumbprintEs256, jwkThumbprintEs256k, jwkThumbprintRsa, linkFromIndex, linkPopSigningBytes, MAX_AGE_SECS, MAX_CAPABILITIES,
   MAX_FUTURE_SECS, MAX_IID_LEN, mintInstanceCredential, mintWit, numberFromName, PASSPORT_VALIDITY_DEFAULT_SECS,
   POP_HEADER, POP_MAX_FUTURE_SECS, POP_MAX_SKEW_SECS, popSigningBytes, PRESENTATION_HEADER, presentationRef,
-  presentedKeyAlg, presentedKeyThumbprint, PRIME_PATH, proveInstancePossession, RENEWAL_LEAD_SECS, renewalDue, serializeVerdictEvent,
+  presentedKeyAlg, presentedKeyThumbprint, PRIME_PATH, proveInstancePossession, readPresented, RENEWAL_LEAD_SECS, renewalDue, serializeVerdictEvent,
   SIG_ALG, SIG_LABEL, signatureBase, signDecision, signHeadStatement, signPresentation, signWimseRequest,
   splitPresentation, strictB64u, trustDomainOf, verdictEvent, Verifier, verify, verifyDecisionChain,
   verifyDecisionChainToHead, verifyDelta, verifyDirectory, verifyDirectoryAtLeast, verifyFreshHead,

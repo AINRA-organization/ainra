@@ -107,10 +107,14 @@ function bytesToB64u(bytes) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-const utf8 = new TextDecoder("utf-8", { fatal: true });
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+/** What a presenter wrote, read as `readPresented` in @ainra/sdk reads it: the JSON text itself, or its UTF-8 bytes in
+ *  base64url, canonical and unpadded (D-029). Throws on anything else. */
 function decodeBundle(v) {
-  const t = v.trim();
-  return JSON.parse(t.startsWith("{") ? t : utf8.decode(b64uToBytes(t)));
+  if (/^[ \t\r\n]*\{/.test(v)) return JSON.parse(v);
+  const bytes = b64uToBytes(v);
+  if (bytesToB64u(bytes) !== v) throw new Error("not canonical base64url");
+  return JSON.parse(utf8.decode(bytes));
 }
 
 function deny(status, reason, event, extra = {}) {
@@ -210,10 +214,11 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
       if (!primeBytes) return deny(413, "schema_violation", null);
       let text;
       try { text = utf8.decode(primeBytes); } catch { return deny(403, "schema_violation", null); }
-      let bundle;
-      try { bundle = JSON.parse(text); } catch { return deny(403, "schema_violation", null); }
+      // A number too large for JavaScript is written back as null, which is another bundle: it has no digest of its own.
+      let bundle, bundleJson, itself = true;
+      const seenWhole = (_, v) => { if (v === Infinity || v === -Infinity) itself = false; return v; };
+      try { bundle = JSON.parse(text); bundleJson = JSON.stringify(bundle, seenWhole); } catch { return deny(403, "schema_violation", null); }
       if (!bundle || typeof bundle !== "object" || Array.isArray(bundle)) return deny(403, "schema_violation", null);
-      const bundleJson = JSON.stringify(bundle);
       // Under currency the prime is judged as the request will be — and the heads it carries reach the gate's memory,
       // so a revocation seen at prime refuses an older snapshot on the very next request (PLAN-M51 review).
       let event;
@@ -226,7 +231,7 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
       }
       if (event.status !== "valid") return deny(403, event.reason ?? "schema_violation", event);
       if (refusedByPolicy(event.name, t)) return deny(403, "denied_by_policy", byPolicy(event));
-      const ref = core.presentation_ref(bundleJson);
+      const ref = itself && core.presentation_ref(bundleJson);
       if (!ref) return deny(403, "schema_violation", event);
       const stable = bundle.instance ? { ...bundle, instance: { ...bundle.instance } } : { ...bundle };
       if (stable.instance) delete stable.instance.pop;
@@ -239,8 +244,8 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
     const raw = request.headers.get(PRESENTATION_HEADER);
     if (!raw) return deny(403, "schema_violation", null);
     let bundle;
-    if (REF_RE.test(raw.trim())) {
-      const stable = store.get(raw.trim(), t);
+    if (REF_RE.test(raw)) {
+      const stable = store.get(raw, t);
       if (!stable) return deny(428, "presentation_unknown", null, { link: `<${primePath}>; rel="ainra-prime"` });
       const popRaw = request.headers.get(POP_HEADER);
       let pop = null;
@@ -256,9 +261,11 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
       if (bytes.length) body = bytesToB64u(bytes);
     }
     const req = { method: request.method, authority: url.host, path: url.pathname + url.search, headers: [...request.headers], body_b64u: body };
+    let bundleJson; // an older engine cannot write back every nesting it reads
+    try { bundleJson = JSON.stringify(bundle); } catch { return deny(403, "schema_violation", null); }
     const r = currency
-      ? JSON.parse(core.gate_currency(JSON.stringify(bundle), trust, JSON.stringify(req), t, audience, freshness, seen))
-      : JSON.parse(core.gate(JSON.stringify(bundle), trust, JSON.stringify(req), t, audience, freshness));
+      ? JSON.parse(core.gate_currency(bundleJson, trust, JSON.stringify(req), t, audience, freshness, seen))
+      : JSON.parse(core.gate(bundleJson, trust, JSON.stringify(req), t, audience, freshness));
     if (currency && r.seen && typeof r.seen === "object") seen = JSON.stringify(r.seen);
     // the gate's own policy judges the CREDENTIAL, whatever then happens to the request it came on
     if (r.event?.status === "valid" && refusedByPolicy(r.event.name, t)) return record(request, url, bundle, deny(403, "denied_by_policy", byPolicy(r.event)), t);

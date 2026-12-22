@@ -6,23 +6,18 @@
 # in the browser with the real @ainra/sdk. The committed app is ainrascan/index.html (self-contained: no CDN, no web
 # fonts, zero telemetry). This step derives the two things the app reads, both from CANONICAL sources, so nothing is
 # stale or hand-authored:
-#   1. ainrascan/vendor/ainra-sdk.js — the real SDK bundled for the browser (esbuild; @noble inlined; node:zlib →
-#      fflate; the shipped file is fully self-contained). Proven: it agrees with core on all conformance vectors.
+#   1. ainrascan/vendor/ainra-sdk.js — the real SDK bundled for the browser (esbuild; @noble inlined; our own `Buffer`
+#      and `inflateSync`, so the file needs nothing else). tools/browser-corpus.mjs puts the vectors to it.
 #   2. ainrascan/data/registry.json — a REAL signed network, seeded through the real RegistrarBox pipeline (real
 #      hybrid signing, real RFC 6962 log inclusion, real status deltas, a real ADR-017 renewal), labeled TEST-ROOT.
 # Both are gitignored (derived). Run this, then open/serve ainrascan/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SDK=packages/sdk-ts
 APP=ainrascan
 
 # 1. bundle the real SDK for the browser (build-time deps only; the OUTPUT is self-contained).
-[ -x "$SDK/node_modules/.bin/esbuild" ] || { echo "→ installing build-time bundler (esbuild, fflate)…"; ( cd "$SDK" && npm install --prefer-offline --no-audit --no-fund --silent >/dev/null 2>&1 ); }
 mkdir -p "$APP/vendor" "$APP/data"
-( cd "$SDK" && node_modules/.bin/esbuild browser/entry.ts --bundle --format=esm --platform=browser \
-    --alias:node:zlib=./browser/zlib-shim.js \
-    --banner:js="$(cat browser/buffer-banner.js)" \
-    --outfile=../../"$APP"/vendor/ainra-sdk.js >/dev/null )
+bash tools/sdk-bundle.sh "$APP/vendor/ainra-sdk.js"
 echo "✓ browser SDK bundle → $APP/vendor/ainra-sdk.js ($(wc -c < "$APP/vendor/ainra-sdk.js") bytes, self-contained)"
 
 # 2. seed a real staging network (real crypto; the seed self-checks every verdict with the core verifier).

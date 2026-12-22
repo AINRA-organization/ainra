@@ -116,8 +116,9 @@ export function verifyInclusion(
   proof: Uint8Array[],
   root: Uint8Array,
 ): boolean {
-  // Safe, non-negative integers only: JS bitwise operators below truncate to 32 bits, and a negative index must never
-  // satisfy `index < treeSize` into a proof walk (2026-11-07 review).
+  // Safe, non-negative integers only, and a negative index must never satisfy `index < treeSize` into a proof walk
+  // (2026-11-07 review). Halving is division, because `>>=` cuts a position to 32 bits; `& 1` reads the low bit of any
+  // safe integer.
   if (!Number.isSafeInteger(index) || !Number.isSafeInteger(treeSize) || index < 0 || index >= treeSize) return false;
   let fn = index;
   let sn = treeSize - 1;
@@ -128,15 +129,15 @@ export function verifyInclusion(
       r = hashNode(p, r);
       if ((fn & 1) === 0) {
         while ((fn & 1) === 0 && fn !== 0) {
-          fn >>= 1;
-          sn >>= 1;
+          fn = Math.floor(fn / 2);
+          sn = Math.floor(sn / 2);
         }
       }
     } else {
       r = hashNode(r, p);
     }
-    fn >>= 1;
-    sn >>= 1;
+    fn = Math.floor(fn / 2);
+    sn = Math.floor(sn / 2);
   }
   return sn === 0 && eq(r, root);
 }
