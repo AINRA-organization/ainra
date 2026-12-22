@@ -124,6 +124,11 @@ it**: `decodePresentation` takes the audience as an argument, and the verifier p
 constructor parameter defaulting to the empty string. A service that has not said who it is cannot be the
 intended recipient of anything, so the default refuses every instance credential.
 
+**The members a gate never reads.** `now`, `audience`, `freshness`, `revoked_delegates` and `mandate_revocations` are the
+verifier's own to choose (D-068, D-133). A presenter may leave them out; whatever it writes there, of any type, changes
+nothing. A test vector carries them because it has to say which clock and policy it was made for. Any other member of the
+wrong type is `schema_violation`, and a member nobody defined is ignored in this envelope and refused inside the claims.
+
 **Verify order.** The nine passport steps run first, unchanged; the instance rung is step 10. That ordering is
 what makes revoking a passport kill every live copy under it *and* report `revoked` rather than an
 instance-layer reason — the lineage failed, not the container, and the reason must send a debugging integrator

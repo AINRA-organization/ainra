@@ -130,6 +130,32 @@ signed directory, which is how a gate gets it.
 **What you should do.** No published release has the fix yet. If you accept delegation chains at a Python gate, know
 that it does not ask for the delegators' passports; the Node and edge gates do.
 
+## Post-mortem: the gates did not agree about malformed records (INC-2026-018, fixed on main, not yet released)
+
+**What was wrong.** A passport and what travels with it are records with named members. When a member was written in the
+wrong form, our three gates did not always give one answer. The Rust engine, in `@ainra/edge`, read an object written as
+a plain list of its values as if it were the object. `@ainra/sdk` read a checkpoint signature of an unknown kind as one
+it knew. The Python package `ainra` accepted mandates it could not read, or whose parents did not
+line up. Both SDKs let a running copy's name
+be longer than the limit, because they counted letters where the engine counts bytes. This holds for every release up to
+0.10.2.
+
+**What it allowed.** One gate could say yes to a record another refuses. It did not let anybody in who should not be: the
+signatures, the log proof, the dates and the switch-off list were still checked in full, and the signed parts can only be
+written that way by a registrar. We count it as serious because a published gate accepted what the standard says to
+refuse.
+
+**How it was found.** By us, on 22 December 2026. Our own review found the first case, and we then wrote a tool that puts
+every part of a signed passport in every wrong form and asks the three gates. Our vectors had not shown it, because they
+hold only the forms their author thought of.
+
+**The fix.** Each gate now reads the outside world through one table of what every member must be (D-133). The tool runs
+with our other checks (`make shapes`): about 8,600 records, one answer from all three. Ten new vectors carry the cases
+for other implementations.
+
+**What you should do.** Upgrade when the release is out. Until then nobody needs to be switched off for this. If you run
+two kinds of gate and compare their answers, a difference on a malformed passport is this.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key

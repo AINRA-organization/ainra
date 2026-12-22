@@ -20,7 +20,7 @@
 use std::collections::BTreeSet;
 
 use ainra_core::directory::{Directory, DirectoryEntry};
-use ainra_core::{b64, canon, checkpoint, crypto, status};
+use ainra_core::{b64, canon, checkpoint, crypto, status, strict};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -448,7 +448,7 @@ fn is_registrar_id(s: &str) -> bool {
 
 /// Parse a request; anything outside the format is `request-shape`.
 pub fn parse_request(json: &str) -> Result<ChangeRequest, Refusal> {
-    serde_json::from_str::<ChangeRequest>(json)
+    strict::from_str::<ChangeRequest>(json)
         .map_err(|e| refusal("request-shape", format!("not a v1 change request: {e}")))
 }
 
@@ -490,7 +490,7 @@ pub fn authentic_directory(
     roots_json: &str,
     check: &'static str,
 ) -> Result<Directory, Refusal> {
-    let d = serde_json::from_str::<Directory>(directory_json)
+    let d = strict::from_str::<Directory>(directory_json)
         .map_err(|e| refusal(check, format!("not a directory: {e}")))?;
     let (ed, slh) = roots_of(roots_json).ok_or_else(|| {
         refusal(
@@ -1666,7 +1666,7 @@ pub fn proposal_digest_json(proposal_json: &str) -> Result<String, Refusal> {
 }
 
 fn parse_proposal(proposal_json: &str) -> Result<(Proposal, Directory), Refusal> {
-    let p = serde_json::from_str::<Proposal>(proposal_json)
+    let p = strict::from_str::<Proposal>(proposal_json)
         .map_err(|e| refusal("proposal-shape", format!("not a v1 proposal: {e}")))?;
     if p.version != 1 || p.kind != PROPOSAL_KIND {
         return refuse(
@@ -1677,7 +1677,7 @@ fn parse_proposal(proposal_json: &str) -> Result<(Proposal, Directory), Refusal>
             ),
         );
     }
-    let d = serde_json::from_value::<Directory>(p.directory.clone()).map_err(|e| {
+    let d = strict::from_value::<Directory>(p.directory.clone()).map_err(|e| {
         refusal(
             "proposal-schema",
             format!("the new directory is outside the frozen directory schema: {e}"),
@@ -2046,7 +2046,7 @@ pub fn publish_check_json(
     last: Option<(u64, &str)>,
     transcript_sha256: Option<&str>,
 ) -> Result<PublishOk, Refusal> {
-    let d = serde_json::from_str::<Directory>(directory_json)
+    let d = strict::from_str::<Directory>(directory_json)
         .map_err(|e| refusal("publish-both-roots", format!("not a directory: {e}")))?;
     let (ed, slh) = roots_of(roots_json).ok_or_else(|| {
         refusal(

@@ -198,6 +198,30 @@ test("after a refresh the new verifier judges the newest list, not the one held 
   w.stop();
 });
 
+test("at a refresh an older genuine list from the source does not take the place of the one held", async () => {
+  // Every list counts for 120 seconds. The door's list is from T; the source serves one from T-100, genuine and still
+  // fresh at the refresh. Kept in place of the newer one it would go stale 100 seconds early once the source is silent.
+  const T = NOW, judged = [];
+  let clock = T + 5, silent = false;
+  const says = (b, t) => (t - b.status_issued_at <= 120 ? { verdict: "valid" } : { verdict: "invalid", reason: "stale_status" });
+  const judge = (name) => ({ hold: (b, t) => { judged.push([name, b.status_issued_at]); const r = says(b, t);
+    return r.verdict === "valid" ? { verdict: "valid", held: { recheck: (st, u) => says(st, u) } } : r; } });
+  const a = judge("door"), b = judge("refreshed");
+  let current = a;
+  const bundle = { ...valid, status_issued_at: T };
+  const source = () => { if (silent) throw new Error("unreachable"); return { ...CLEAR, issued_at: T - 100 }; };
+  const w = watchPassport(() => current, bundle, { source, everyMs: 15, now: () => clock, held: a.hold(bundle, T).held, by: a });
+  await sleep(60);
+  current = b;
+  assert.ok(await until(() => judged.some(([n]) => n === "refreshed")));
+  await sleep(60);
+  assert.deepEqual(judged.filter(([n]) => n === "refreshed").map(([, t]) => t), [T], "the new verifier judged only the newer list");
+  silent = true; clock = T + 60; // the older list would be 160 seconds old now, the held one 60
+  await sleep(100);
+  assert.equal(w.reason, undefined, `an honest answer stays open: ${JSON.stringify(judged)}`);
+  w.stop();
+});
+
 test("link mode: an older genuine list never replaces a newer one, and a refreshed verifier judges open answers", async () => {
   // No vector holds one list signed twice, so the judge here is a plain one: every list is genuine for 300 seconds.
   const ok = JSON.parse(readFileSync(new URL("../../../vectors/v1-link/l01-valid.json", import.meta.url), "utf8"));

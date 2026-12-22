@@ -176,7 +176,7 @@ impl DecisionRecord {
 
     /// Parse one log line, refusing anything that is not a well-formed version-1 record in canonical form.
     pub fn parse_checked(line: &[u8]) -> Option<Self> {
-        let r: DecisionRecord = serde_json::from_slice(line).ok()?;
+        let r: DecisionRecord = crate::strict::from_slice(line).ok()?;
         if r.to_line().ok()?.as_slice() != line {
             return None;
         }
@@ -353,7 +353,7 @@ impl HeadStatement {
 
     /// Parse a statement line, refusing anything that is not a well-formed version-1 statement in canonical form.
     pub fn parse_checked(line: &[u8]) -> Option<Self> {
-        let h: HeadStatement = serde_json::from_slice(line).ok()?;
+        let h: HeadStatement = crate::strict::from_slice(line).ok()?;
         if h.to_line().ok()?.as_slice() != line || h.v != HEAD_V {
             return None;
         }

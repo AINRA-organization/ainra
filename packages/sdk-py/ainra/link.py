@@ -29,6 +29,7 @@ from ._crypto import (ED25519_SIG_LEN, MLDSA65_SIG_LEN, RSA_EXPONENT, RSA_MAX_BI
                       es256_verify, es256k_verify, mldsa65_verify, p256_point, rsa_spki_modulus, rsa_verify,
                       secp256k1_point, sha256)
 from ._merkle import leaf_hash, root_from_inclusion
+from ._wire import checkpoint_body, link_decodes, link_ok
 from .verify import (FRESHNESS, MAX_CAPABILITIES, MAX_STATUS_BITS, _decode_proof, _verify_delegate_checkpoint,
                      pinned_head_holds, pinned_status_holds)
 
@@ -292,7 +293,7 @@ def _bit(bits: bytes, n: int, idx: int) -> bool:
 
 def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: bytes, now: int,
             freshness: str, capability: str | None, issuer: str | None = None) -> dict:
-    if not isinstance(link, dict):
+    if not link_ok(link):
         raise _Reject(R.SCHEMA_VIOLATION)
     raw = b64d(link.get("claims"))
     if raw is None:
@@ -304,21 +305,11 @@ def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: b
     by_root = _authenticate_publication(info, c["status"]["uri"], link)
     bits, n = _unpack_status(link)
     # Every remaining field decodes, or the link is malformed.
-    rsig = link.get("registrar_sig")
-    if not isinstance(rsig, dict):
+    if not link_decodes(link):
         raise _Reject(R.SCHEMA_VIOLATION)
-    sig_ed, sig_ml = b64d(rsig.get("ed25519")), b64d(rsig.get("mldsa65"))
-    cp = link.get("checkpoint")
-    if sig_ed is None or sig_ml is None or not isinstance(cp, dict):
-        raise _Reject(R.SCHEMA_VIOLATION)
-    cp_root = b64d(cp.get("root"))
-    proof = _decode_proof(link.get("inclusion_proof"))
-    cs = link.get("checkpoint_sig")
-    if (cp_root is None or len(cp_root) != 32 or proof is None or not isinstance(cs, dict)
-            or cs.get("mode") not in ("root", "delegate")
-            or not all(_u64(link.get(k)) for k in ("leaf_index", "status_issued_at"))
-            or not _u64(cp.get("size")) or not isinstance(cp.get("origin"), str)):
-        raise _Reject(R.SCHEMA_VIOLATION)
+    sig_ed, sig_ml = b64d(link["registrar_sig"]["ed25519"]), b64d(link["registrar_sig"]["mldsa65"])
+    cp, cs = link["checkpoint"], link["checkpoint_sig"]
+    cp_root, proof = b64d(cp["root"]), _decode_proof(link["inclusion_proof"])
 
     # window, exact
     if now < c["nbf"]:
@@ -369,7 +360,10 @@ def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: b
     if isinstance(pinned, str):
         raise _Reject(pinned)
     if not pinned:
-        cp_msg = canon_bytes({"origin": cp["origin"], "root": cp["root"], "size": cp["size"]})
+        try:
+            cp_msg = canon_bytes(checkpoint_body(cp))
+        except CanonError:
+            raise _Reject(R.CHECKPOINT_INVALID) from None
         log_root = b64d(info.get("log_root_key")) or b""
         if cs["mode"] == "root":
             from ._crypto import SLH_DSA_SHA2_128S_SIG_LEN, slh_dsa_sha2_128s_verify

@@ -28,7 +28,7 @@ from ._canon import CanonError, canon_bytes
 from ._crypto import ed25519_verify, mldsa65_verify
 from .directory import verify_directory
 from .verdict import Verdict, invalid
-from .verify import claims_error, pinned_status_holds, status_shape_error
+from .verify import claims_error, pinned_status_holds, shape_error, unpack_status
 from .verify import verify as _verify
 
 #: What ``_authenticate_status`` answers for a list the ROOT pinned (D-130) instead of one the registrar signed.
@@ -311,10 +311,14 @@ class Verifier:
         # The frozen 9-step verify still receives status bits as a trusted input (exactly like `now`) — the
         # authentication belongs here in the GA layer, which is where TS puts it too.
         # The core reads the presentation as typed fields and the passport's own shape before it looks at any status.
-        first = status_shape_error(pres) or claims_error(pres)
+        first = shape_error(pres) or claims_error(pres)
         if first is not None:
             return first
         bad = _authenticate_status(self._anchors, pres, self._status_mandatory)
+        # As the core's `readable`, for the registrar's list and the root's alike: a list that cannot be read as it
+        # declares itself is no status at all, before the time window or anything else is asked.
+        if (bad is None or bad is PINNED) and unpack_status(pres.get("status_len"), pres.get("status_list")) is None:
+            bad = R.STALE_STATUS
         if bad is PINNED:
             bad = None
             pres["status_issued_at"] = now  # D-130: the root's own list is as current as its directory

@@ -144,8 +144,6 @@ const ALLOWED_KEY = new Set(["ed25519", "mldsa65"]);
 const ALLOWED_STATUS = new Set(["status_list"]);
 const ALLOWED_STATUSREF = new Set(["idx", "uri"]);
 const ALLOWED_LOG = new Set(["leaf", "root", "checkpoint"]);
-const ALLOWED_HOP = new Set(["from", "to", "granted", "exp", "sig_ed25519", "sig_mldsa65", "sig_child_ed25519", "sig_child_mldsa65", "log_leaf"]);
-const ALLOWED_MANDATE = new Set(["id", "parent"]);
 const VCT = "ainra/passport/v1";
 
 /** Reject any key not in `allowed` on a plain object (mirror deny_unknown_fields). */
@@ -173,6 +171,52 @@ function scanForbidden(v: unknown): void {
       scanForbidden(child);
     }
   }
+}
+
+// ── What the wire is made of (D-133) ───────────────────────────────────────────────────────────────────────────────
+// One table for every object somebody else wrote, typed as the core's structs type it. It is asked before anything
+// else, so code past it may read any member it names. TypeScript's own types say nothing at run time.
+type Shape = (x: unknown) => boolean;
+/** Text JSON can carry: a lone surrogate is refused by the core's parser, so it is malformed here too. */
+const text: Shape = (x) => typeof x === "string"
+  && (!/[\uD800-\uDFFF]/.test(x) || !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(x));
+const u64: Shape = (x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64 && !Object.is(x, -0);
+const list = (t: Shape): Shape => (x) => Array.isArray(x) && x.every(t);
+/** serde's `Option`: missing, null, or of its type. */
+const maybe = (t: Shape): Shape => (x) => x === undefined || x === null || t(x);
+/** serde's `default`: missing or of its type, never null. */
+const missing = (t: Shape): Shape => (x) => x === undefined || t(x);
+/** An object holding each named member; a member nobody named is ignored, or refused when `closed`. */
+const object = (members: Record<string, Shape>, closed = false): Shape => {
+  const need = Object.entries(members);
+  return (x) => typeof x === "object" && x !== null && !Array.isArray(x) && need.every(([k, t]) => t((x as Record<string, unknown>)[k]))
+    && (!closed || Object.keys(x).every((k) => Object.hasOwn(members, k)));
+};
+const PAIR = { ed25519: text, mldsa65: text };
+const CHECKPOINT_SIG = object({ mode: text, slh: maybe(text), sig_ed25519: maybe(text),
+  cert: maybe(object({ delegate_ed25519: text, scopes: list(text), nbf: u64, exp: u64, sig_slh: text })) });
+const LOGGED = { leaf_index: u64, inclusion_proof: list(text) };
+const PROVEN = { ...LOGGED, checkpoint: object({ origin: text, size: u64, root: text }), checkpoint_sig: CHECKPOINT_SIG };
+const STATUS_MEMBERS = { status_list: text, status_len: u64, status_issued_at: u64, status_uri: maybe(text), status_sig_ed25519: maybe(text), status_sig_mldsa65: maybe(text) };
+const STATUS = object(STATUS_MEMBERS);
+const INSTANCE = object({ sub: text, iid: text, ikey: object(PAIR), nbf: u64, exp: u64, capabilities: list(text), aud: text, passport_leaf: text, sig: object(PAIR),
+  pop: object({ aud: text, nonce: text, ts: u64, sig: object(PAIR) }) });
+/** A presented bundle. `now`, `audience`, `freshness`, `revoked_delegates` and `mandate_revocations` are the verifier's
+ *  own to choose, so they are not in it: a gate never looks at them, whatever they hold. */
+const BUNDLE = object({ claims: text, issuer_sig: object(PAIR), chain_keys: list(object(PAIR)), ...PROVEN, ...STATUS_MEMBERS,
+  chain_parties: missing(list(object({ claims: text, issuer_sig: object(PAIR), ...LOGGED }))),
+  hop_proofs: list(object({ leaf_index: u64, proof: list(text) })), instance: maybe(INSTANCE) });
+const LINK = object({ claims: text, registrar_sig: object(PAIR), ...PROVEN, ...STATUS_MEMBERS });
+const RECEIPT = object({ registrar: text, statement: text, ...PROVEN });
+/** The passport's own lists: the members {@link parseChecked} would otherwise meet one at a time. */
+const CLAIM_TYPES = object({ sub: text, iss: text,
+  act_chain: missing(list(object({ from: text, to: text, granted: list(text), exp: u64, sig_ed25519: text, sig_mldsa65: text, sig_child_ed25519: text, sig_child_mldsa65: text, log_leaf: text }, true))),
+  mandates: missing(list(object({ id: text, parent: maybe(text) }, true))) });
+const DIRECTORY = object({ epoch: u64, issued_at: u64, revoked_delegates: missing(list(text)), sig_root_ed25519: text, sig_root_slh: text,
+  entries: list(object({ registrar: text, issuer_ed25519: text, issuer_mldsa65: text, log_root_slh: text, status_ed25519: missing(text), status_mldsa65: missing(text),
+    status_uri: text, distrust_from_leaf: maybe(u64), distrust_root: maybe(text), distrust_status: maybe(text), chains_bound_from_leaf: maybe(u64) }, true)) }, true);
+function bundleShape(b: unknown): void {
+  if (!BUNDLE(b)) throw new Reject("schema_violation");
 }
 
 interface MandateNode {
@@ -231,8 +275,11 @@ function parseChecked(claims: Uint8Array): Passport {
   scanForbidden(raw);
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Reject("schema_violation");
   const o = raw as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!ALLOWED_TOP.has(k)) throw new Reject("schema_violation");
+  denyUnknown(o, ALLOWED_TOP);
   if (o.vct !== VCT) throw new Reject("schema_violation");
+  // Types before names, as the core's typed decode comes before its structure check (D-133): a hop or a mandate that is
+  // not even of the right type is malformed, whatever the names say.
+  if (!CLAIM_TYPES(o)) throw new Reject("schema_violation");
   if (typeof o.sub !== "string" || !parseName(o.sub)) throw new Reject("name_malformed");
   if (typeof o.iss !== "string" || parseDidRegistrar(o.iss) === null) throw new Reject("name_malformed");
   // The subject names the registrar, operator and lineage that signed it (D-104): trust comes from the issuer alone,
@@ -277,16 +324,11 @@ function parseChecked(claims: Uint8Array): Passport {
   reqString((o.log as Record<string, unknown>).root);
   reqString((o.log as Record<string, unknown>).checkpoint);
   // act_chain: nested deny-unknown + dual-sig + log_leaf presence + structural linkage (D-012)
-  if (o.act_chain !== undefined && !Array.isArray(o.act_chain)) throw new Reject("schema_violation");
   const act_chain = (o.act_chain as ActLink[]) ?? [];
   for (const hop of act_chain) {
-    denyUnknown(hop, ALLOWED_HOP);
-    if (!reqString(hop.from) || !parseName(hop.from)) throw new Reject("name_malformed");
-    if (!reqString(hop.to) || !parseName(hop.to)) throw new Reject("name_malformed");
-    reqStringArray(hop.granted);
-    if (!isU64(hop.exp)) throw new Reject("schema_violation");
     if (!hop.sig_ed25519 || !hop.sig_mldsa65 || !hop.sig_child_ed25519 || !hop.sig_child_mldsa65 || !hop.log_leaf)
       throw new Reject("schema_violation");
+    if (!parseName(hop.from) || !parseName(hop.to)) throw new Reject("name_malformed");
   }
   for (let i = 1; i < act_chain.length; i++) {
     if (act_chain[i].from !== act_chain[i - 1].to) throw new Reject("schema_violation");
@@ -294,8 +336,6 @@ function parseChecked(claims: Uint8Array): Passport {
   if (act_chain.length > 0 && act_chain[act_chain.length - 1].to !== o.sub) throw new Reject("schema_violation");
   // Static mandates: nested deny-unknown; DYNAMIC (mandates_root/size) is M3 — fail closed (D-013 revised, review #1/#4)
   const mandates = (o.mandates as MandateNode[]) ?? [];
-  if (o.mandates !== undefined && !Array.isArray(o.mandates)) throw new Reject("schema_violation");
-  for (const n of mandates) denyUnknown(n, ALLOWED_MANDATE);
   if (o.mandates_root !== undefined || o.mandates_size !== undefined) throw new Reject("schema_violation");
   // ADR-017 renewal continuity: `prev_leaf` present ⇒ a REISSUE; it must strictly decode to a 32-byte leaf hash
   // (mirrors Rust's `b64::decode_array::<32>` gate — a malformed link would make the renewal chain unwalkable
@@ -611,6 +651,14 @@ function dec(s: string, reason: Reason = "schema_violation"): Uint8Array {
   return b;
 }
 
+/** Strict-decode a 32-byte value: a hash or an Ed25519 public key. */
+function dec32(s: string): Uint8Array {
+  const b = dec(s);
+  if (b.length !== 32) throw new Reject("schema_violation");
+  return b;
+}
+const utf8Length = (s: string): number => new TextEncoder().encode(s).length;
+
 /** Decode + length-check a list of base64url SHA-256 fingerprints, returning a canonical-b64 array — or null if
  *  ANY is malformed (not valid base64url, or not 32 bytes). Mirrors `Directory::accredit`, which decodes each
  *  fingerprint to `[u8;32]` and fails closed (`unknown_registrar`) on a bad one; re-encoding canonicalises so the
@@ -632,17 +680,16 @@ function verifyCheckpointSig(
   sig: CheckpointSig,
   now: number,
 ): boolean {
-  const cpMsg = new TextEncoder().encode(canonicalize({ origin: cp.origin, root: cp.rootB64, size: cp.size }));
+  let cpMsg: Uint8Array;
+  try {
+    cpMsg = new TextEncoder().encode(canonicalize({ origin: cp.origin, root: cp.rootB64, size: cp.size }));
+  } catch {
+    return false; // no canonical form (a size beyond 2^53): nobody signed it
+  }
   if (sig.mode === "root") return slhVerify(logRootKey, cpMsg, sig.slh);
   // delegate mode: (1) cert root-signature, (2) ≤92-day lifetime, (3) window, (4) scope, (5) delegate signature
   const c = sig.cert;
-  const certMsg = new TextEncoder().encode(
-    canonicalize({ delegate: b64uEncode(c.delegateEd25519), exp: c.exp, nbf: c.nbf, scopes: c.scopes }),
-  );
-  if (!slhVerify(logRootKey, certMsg, c.sigSlh)) return false;
-  if (c.exp <= c.nbf || c.exp - c.nbf > DELEGATE_CERT_MAX_SECS) return false; // lifetime out of range (review #9)
-  if (now < c.nbf || now >= c.exp) return false;
-  if (!c.scopes.includes(SCOPE_CHECKPOINT)) return false;
+  if (!verifyDelegateCert(c, logRootKey, now, SCOPE_CHECKPOINT)) return false;
   return ed25519Verify(c.delegateEd25519, cpMsg, sig.sigEd25519);
 }
 
@@ -890,7 +937,8 @@ function verifyInner(pres: Presentation, anchors: TrustAnchors): void {
   //     for it. The ordering is what makes passport revocation kill every instance with `revoked` from step 7,
   //     rather than an instance-layer reason that would point a debugging integrator at the container.
   if (pres.instance) {
-    verifyInstance(pres.instance.ic, pres.instance.pop, p, expectedLeaf, pres.now, pres.audience ?? "");
+    const pkey: HybridPublic = { ed25519: dec32(p.keys[0].ed25519), mldsa65: dec(p.keys[0].mldsa65) };
+    verifyInstance(pres.instance.ic, pres.instance.pop, p, pkey, expectedLeaf, pres.now, pres.audience ?? "");
   }
 }
 
@@ -900,20 +948,22 @@ function verifyInstance(
   ic: InstanceCredential,
   pop: InstancePop,
   p: Passport,
+  pkey: HybridPublic,
   passportLeaf: Uint8Array,
   now: number,
   expectedAud: string,
 ): void {
+  // (0) shape — bounds before work (D-053), in bytes as the core counts them.
+  if (utf8Length(ic.iid) > MAX_IID_LEN || ic.capabilities.length > MAX_CAPABILITIES || p.capabilities.length > MAX_CAPABILITIES)
+    throw new Reject("schema_violation");
   // (1) binding — belongs to the passport actually presented and proven logged.
   if (ic.sub !== p.sub || !eqBytes(ic.passportLeaf, passportLeaf)) throw new Reject("instance_sig_invalid");
   // (2) window — exact, no skew, plus the ceiling enforced at VERIFY (not only at issuance).
   if (ic.exp <= ic.nbf || ic.exp - ic.nbf > INSTANCE_CRED_DEFAULT_SECS) throw new Reject("instance_expired");
   if (now < ic.nbf || now >= ic.exp) throw new Reject("instance_expired");
-  // (3) scope — narrowing only. Bounded first (D-053): the subset test below is O(n×m).
-  if (ic.capabilities.length > MAX_CAPABILITIES || p.capabilities.length > MAX_CAPABILITIES) throw new Reject("schema_violation");
+  // (3) scope — narrowing only.
   if (!ic.capabilities.every((c) => p.capabilities.includes(c))) throw new Reject("instance_scope_exceeds");
   // (4) credential signature under the PASSPORT's control key.
-  const pkey: HybridPublic = { ed25519: dec(p.keys[0].ed25519, "instance_sig_invalid"), mldsa65: dec(p.keys[0].mldsa65, "instance_sig_invalid") };
   if (verifyHybrid(pkey, instanceSigningBytes(ic), ic.sig)) throw new Reject("instance_sig_invalid");
   // (5) proof-of-possession — audience, freshness, then the signature under the INSTANCE key.
   // The empty audience is a SENTINEL, not a value — see the note in ainra-core's instance.rs. `"" === ""` passed,
@@ -1040,11 +1090,13 @@ export interface WireVector {
 
 function decodeCheckpointSig(w: WireCheckpointSig): CheckpointSig {
   if (w.mode === "root") return { mode: "root", slh: dec(w.slh ?? "") };
-  const c = w.cert!;
+  // A mode this verifier does not know is refused, never read as one it does (as the core, D-133).
+  if (w.mode !== "delegate" || !w.cert) throw new Reject("schema_violation");
+  const c = w.cert;
   return {
     mode: "delegate",
     cert: {
-      delegateEd25519: dec(c.delegate_ed25519),
+      delegateEd25519: dec32(c.delegate_ed25519),
       scopes: c.scopes,
       nbf: c.nbf,
       exp: c.exp,
@@ -1099,73 +1151,55 @@ export type PresentedBundle = Omit<PresentationBundle, "now" | "audience" | "fre
  *  is the one thing D-029 says every implementation must do in exactly one place. Throws `Reject` on any
  *  non-canonical field rather than returning a partly-decoded object. */
 export function decodeInstance(i: NonNullable<PresentationBundle["instance"]>): { ic: InstanceCredential; pop: InstancePop } {
-  const int = (v: unknown): number => {
-    // Number.isInteger is not enough on its own: it accepts -0 and any float that happens to be integral. The
-    // wire form must be a plain non-negative integer, so the same value cannot arrive spelled several ways.
-    if (typeof v !== "number" || !Number.isInteger(v) || Object.is(v, -0) || v < 0) throw new Reject("schema_violation");
-    return v;
-  };
-  const str = (v: unknown): string => {
-    if (typeof v !== "string") throw new Reject("schema_violation");
-    return v;
-  };
-  if (!i.pop || typeof i.pop !== "object") throw new Reject("schema_violation");
-  if (!Array.isArray(i.capabilities) || i.capabilities.some((c) => typeof c !== "string"))
-    throw new Reject("schema_violation");
+  if (!INSTANCE(i)) throw new Reject("schema_violation");
   // D-053: bound the attacker-chosen fields at the decode gate, before anything reads or logs them.
-  if (typeof i.iid !== "string" || i.iid.length > MAX_IID_LEN) throw new Reject("schema_violation");
-  if (i.capabilities.length > MAX_CAPABILITIES) throw new Reject("schema_violation");
+  if (utf8Length(i.iid) > MAX_IID_LEN || i.capabilities.length > MAX_CAPABILITIES) throw new Reject("schema_violation");
+  return instanceParts(i);
+}
+/** The same decode for a bundle whose shape is already checked. The bounds are the instance rung's own first question
+ *  there, so a passport that is expired or revoked says so first, as in the core. */
+function instanceParts(i: NonNullable<PresentationBundle["instance"]>): { ic: InstanceCredential; pop: InstancePop } {
   return {
     ic: {
-      sub: str(i.sub), iid: str(i.iid),
-      ikey: { ed25519: dec(i.ikey.ed25519), mldsa65: dec(i.ikey.mldsa65) },
-      nbf: int(i.nbf), exp: int(i.exp),
-      capabilities: i.capabilities as string[], aud: str(i.aud),
-      passportLeaf: dec(i.passport_leaf),
+      sub: i.sub, iid: i.iid, ikey: { ed25519: dec32(i.ikey.ed25519), mldsa65: dec(i.ikey.mldsa65) },
+      nbf: i.nbf, exp: i.exp, capabilities: i.capabilities, aud: i.aud, passportLeaf: dec32(i.passport_leaf),
       sig: { ed25519: dec(i.sig.ed25519), mldsa65: dec(i.sig.mldsa65) },
     },
     pop: {
-      aud: str(i.pop.aud), nonce: str(i.pop.nonce), ts: int(i.pop.ts),
+      aud: i.pop.aud, nonce: i.pop.nonce, ts: i.pop.ts,
       sig: { ed25519: dec(i.pop.sig.ed25519), mldsa65: dec(i.pop.sig.mldsa65) },
     },
   };
 }
 
-function decodePresentation(pr: PresentedBundle, revoked: Set<string>, now: number, audience: string): Presentation {
-  // Rust decodes these as u64: a negative, fractional or unsafe number does not decode there (schema_violation), so
-  // it must not here. A negative leaf index passed the Merkle check here and slipped under a distrust cutoff
-  // (2026-11-07 review).
-  if (!isU64(pr.leaf_index) || !pr.hop_proofs.every((hp) => isU64(hp.leaf_index))) throw new Reject("schema_violation");
-  const parties = pr.chain_parties ?? [];
-  if (!Array.isArray(parties) || !parties.every((w) => isU64(w.leaf_index))) throw new Reject("schema_violation");
-  if (!isU64(pr.checkpoint?.size) || !isU64(pr.status_issued_at)) throw new Reject("schema_violation");
+/** The presentation's bytes, from a bundle whose shape is already checked ({@link bundleShape}). `statusBits` is the
+ *  list the caller has read: a gate reads it as soon as it is authenticated, before anything else is decoded. */
+function decodePresentation(pr: PresentedBundle, statusBits: Uint8Array, revoked: Set<string>, now: number, audience: string): Presentation {
   return {
     claims: dec(pr.claims),
     issuerSig: { ed25519: dec(pr.issuer_sig.ed25519), mldsa65: dec(pr.issuer_sig.mldsa65) },
     now,
-    chainKeys: pr.chain_keys.map((k) => ({ ed25519: dec(k.ed25519), mldsa65: dec(k.mldsa65) })),
-    chainParties: parties.map((w) => ({
+    chainKeys: pr.chain_keys.map((k) => ({ ed25519: dec32(k.ed25519), mldsa65: dec(k.mldsa65) })),
+    chainParties: (pr.chain_parties ?? []).map((w) => ({
       claims: dec(w.claims),
       issuerSig: { ed25519: dec(w.issuer_sig.ed25519), mldsa65: dec(w.issuer_sig.mldsa65) },
       leafIndex: w.leaf_index,
-      inclusionProof: w.inclusion_proof.map((x) => dec(x)),
+      inclusionProof: w.inclusion_proof.map((x) => dec32(x)),
     })),
-    hopProofs: pr.hop_proofs.map((hp) => ({ leafIndex: hp.leaf_index, proof: hp.proof.map((s) => dec(s)) })),
-    statusBits: unpackStatus(dec(pr.status_list), pr.status_len),
+    hopProofs: pr.hop_proofs.map((hp) => ({ leafIndex: hp.leaf_index, proof: hp.proof.map((s) => dec32(s)) })),
+    statusBits,
     statusBitLen: pr.status_len,
     statusIssuedAt: pr.status_issued_at,
-    // Read here only for the fixture path (a vector pins its class); the Verifier overwrites it with its own.
-    freshness: pr.freshness as PresentationBundle["freshness"],
-    checkpoint: { origin: pr.checkpoint.origin, size: pr.checkpoint.size, root: dec(pr.checkpoint.root), rootB64: pr.checkpoint.root },
+    freshness: "F1", // the strictest, until the caller says its own
+    checkpoint: { origin: pr.checkpoint.origin, size: pr.checkpoint.size, root: dec32(pr.checkpoint.root), rootB64: pr.checkpoint.root },
     checkpointSig: decodeCheckpointSig(pr.checkpoint_sig),
     leafIndex: pr.leaf_index,
-    inclusionProof: pr.inclusion_proof.map((s) => dec(s)),
+    inclusionProof: pr.inclusion_proof.map((s) => dec32(s)),
     mandatePath: [],
     mandateProofs: [],
-    // Likewise: a vector's revocation set; the Verifier replaces it with the empty authenticated set.
-    mandateRevocations: new Set(pr.mandate_revocations as PresentationBundle["mandate_revocations"]),
+    mandateRevocations: new Set(),
     revokedDelegates: revoked,
-    instance: pr.instance ? decodeInstance(pr.instance) : undefined,
+    instance: pr.instance ? instanceParts(pr.instance) : undefined,
     audience,
   };
 }
@@ -1200,7 +1234,11 @@ export function runVector(v: WireVector): Verdict {
     // Canonicalise the trusted revoked-delegate fingerprints so the byte-set comparison against
     // `certFingerprintB64` is exact regardless of the wire encoding (review parity fix).
     const revoked = new Set(decodeFingerprints(pr.revoked_delegates ?? []) ?? (pr.revoked_delegates ?? []));
-    return verify(decodePresentation(pr, revoked, pr.now, pr.audience ?? ""), anchors);
+    bundleShape(pr);
+    const pres = decodePresentation(pr, unpackStatus(dec(pr.status_list), pr.status_len), revoked, pr.now, pr.audience ?? "");
+    pres.freshness = pr.freshness;
+    pres.mandateRevocations = new Set(pr.mandate_revocations);
+    return verify(pres, anchors);
   } catch (e) {
     if (e instanceof Reject) return invalid(e.reason);
     throw e;
@@ -1240,10 +1278,6 @@ function authenticateStatus(info: RegistrarInfo, claimedUri: string, bundle: Pre
       throw new Reject("registrar_distrusted");
     }
     if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
-    // The registrar's signature is not needed, but one that is not even text makes the bundle malformed, as at the edge.
-    for (const s of [bundle.status_sig_ed25519, bundle.status_sig_mldsa65] as unknown[]) {
-      if (s !== undefined && s !== null && !wellFormed(s)) throw new Reject("schema_violation");
-    }
     // As the core's `readable`: the root's list must be read as it stands, or there is no status at all.
     if (strictB64u(bundle.status_list) === null) throw new Reject("stale_status");
     return "root";
@@ -1463,7 +1497,7 @@ export class Verifier {
       // Doing this before decodePresentation means an unauthenticated presenter fails here, BEFORE the status list is
       // ever decompressed — so a compression-amplification DoS (a tiny blob that inflates to a huge bitmap) can never
       // allocate. Only a list the registrar genuinely signed is decompressed (and even then bounded, see unpackStatus).
-      statusShape(bundle); // the core reads these as typed fields before anything else: a wrong type is malformed
+      bundleShape(bundle); // the core reads the whole bundle as typed fields before anything else (D-133)
       const p = parseChecked(dec(bundle.claims)); // throws Reject (correct reason) on a malformed passport
       const registrar = parseDidRegistrar(p.iss);
       if (registrar === null) throw new Reject("name_malformed");
@@ -1473,16 +1507,17 @@ export class Verifier {
       // real directory entry carries a status key, so this only bites a malformed/legacy directory.
       if (!info.statusKey) throw new Reject("stale_status");
       const by = authenticateStatus(info, p.statusUri, bundle); // over compressed bytes — no decompression yet
+      // Proven to be exactly what was signed, so it may be decompressed, and a list that cannot be read as it declares
+      // itself is no status at all (the core's `readable`): that is said before anything else is decoded or asked.
+      const packed = unpackStatus(dec(bundle.status_list, "stale_status"), bundle.status_len);
       // Currency mode (D-021): additionally require+verify the fresh head, bind it to this list, enforce monotonic
-      // seq — closing genuine-snapshot replay. Also cheap (no decompression). Fails closed to stale_status.
+      // seq — closing genuine-snapshot replay. Fails closed to stale_status.
       if (this.currency && by === "registrar") authenticateCurrency(info, bundle, now, this.seqSeen, this.revokedDelegates);
 
-      // The status list is now proven to be exactly what the registrar signed; decompress it and run full verify.
-      const pres = decodePresentation(bundle, this.revokedDelegates, now, this.audience);
-      // Presenter-controlled fields the verifier MUST override (fail-safe defaults, not the bundle's word):
-      //  · mandate revocations — a presenter must not be able to drop a revocation; M5 GA has no dynamic mandate
-      //    feed, so the authenticated set is empty (static mandates in the signed passport are still enforced).
-      pres.mandateRevocations = new Set();
+      const pres = decodePresentation(bundle, packed, this.revokedDelegates, now, this.audience);
+      // What a presenter says of the verifier's own choices is never read (`decodePresentation` leaves them out):
+      //  · mandate revocations — M5 GA has no dynamic mandate feed, so the authenticated set is empty (the static
+      //    mandates in the signed passport are still enforced).
       //  · freshness class — the verifier's policy, so a presenter cannot advertise a laxer class to dodge staleness.
       //    NOTE: freshness bounds revocation LATENCY (a genuine, registrar-signed status is trusted until it ages out
       //    of this class); it does not prove currency. A presenter can replay a genuine pre-revocation snapshot until
@@ -1531,7 +1566,7 @@ export class Verifier {
       const b: PresentedBundle = { ...passport, ...status };
       if (this.currency) return this.verify(b, t); // it compares fresh heads across presentations
       try {
-        statusShape(b);
+        if (!STATUS(b)) throw new Reject("schema_violation");
         const list = this.knownList(info, p.statusUri, b);
         // From here the order is verify's.
         if (t < p.nbf) return invalid("not_yet_valid");
@@ -1732,13 +1767,17 @@ export interface AccreditedSet {
  * (1) FROST/Ed25519 root sig, (2) SLH-DSA root sig — both required, (3) entries strictly sorted+unique.
  */
 export function verifyDirectory(d: WireDirectory, rootEd25519: Uint8Array, rootSlh: Uint8Array): AccreditedSet | null {
+  if (!DIRECTORY(d)) return null; // typed and closed, as the core's `Directory` (D-133)
   const revoked = d.revoked_delegates ?? [];
+  // What the roots signed is the core's form of an entry: a status key left out is written as empty, a null cutoff or pin
+  // is left out.
+  const entries = d.entries.map((e) => ({ status_ed25519: "", status_mldsa65: "", ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== null)) }) as WireDirectoryEntry);
   // canonicalize can throw on an out-of-JS-range signed field (e.g. epoch > 2^53); Rust maps that signing-bytes
   // error to unknown_registrar (reject). Mirror it — never throw.
   let msg: Uint8Array;
   try {
     msg = new TextEncoder().encode(
-      canonicalize({ entries: d.entries, epoch: d.epoch, issued_at: d.issued_at, revoked_delegates: revoked }),
+      canonicalize({ entries, epoch: d.epoch, issued_at: d.issued_at, revoked_delegates: revoked }),
     );
   } catch {
     return null;
@@ -1761,12 +1800,12 @@ export function verifyDirectory(d: WireDirectory, rootEd25519: Uint8Array, rootS
   if (!slhVerify(rootSlh, msg, slhSig)) return null;
   // (3) registrar ids MUST be ASCII (parity: Rust's UTF-8 String Ord vs JS UTF-16 order agree only on ASCII), then
   // strictly sorted + unique.
-  for (const e of d.entries) if (e.registrar.length === 0 || !/^[\x00-\x7f]*$/.test(e.registrar)) return null;
-  for (let i = 1; i < d.entries.length; i++) {
-    if (d.entries[i - 1].registrar >= d.entries[i].registrar) return null;
+  for (const e of entries) if (e.registrar.length === 0 || !/^[\x00-\x7f]*$/.test(e.registrar)) return null;
+  for (let i = 1; i < entries.length; i++) {
+    if (entries[i - 1].registrar >= entries[i].registrar) return null;
   }
   const anchors: TrustAnchors = Object.create(null);
-  for (const e of d.entries) {
+  for (const e of entries) {
     // STRICT base64url (Rust `b64::decode` rejects any non-alphabet char; Node's Buffer.from is lenient — parity).
     const ed = strictB64u(e.issuer_ed25519);
     const ml = strictB64u(e.issuer_mldsa65);
@@ -1778,22 +1817,18 @@ export function verifyDirectory(d: WireDirectory, rootEd25519: Uint8Array, rootS
       logRootKey: lr,
       distrustFromLeaf: e.distrust_from_leaf,
     };
-    // D-044, D-113: a u64 or nothing. Serde refuses anything else on the Rust side, so the directory does not decode there.
-    if (e.distrust_from_leaf !== undefined && !isU64(e.distrust_from_leaf)) return null;
-    if (e.chains_bound_from_leaf !== undefined) {
-      if (!isU64(e.chains_bound_from_leaf)) return null;
-      info.chainsBoundFromLeaf = e.chains_bound_from_leaf;
-    }
+    // D-113
+    if (e.chains_bound_from_leaf !== undefined) info.chainsBoundFromLeaf = e.chains_bound_from_leaf;
     // D-111: a pinned head is meaningful only beside a cutoff and is exactly 32 bytes; anything else is a malformed
     // entry, and a directory with one accredits no one (mirrors `Directory::accredit`).
     if (e.distrust_root !== undefined) {
-      const pr = typeof e.distrust_root === "string" ? strictB64u(e.distrust_root) : null;
+      const pr = strictB64u(e.distrust_root);
       if (pr === null || pr.length !== 32 || info.distrustFromLeaf === undefined) return null;
       info.distrustRoot = pr;
     }
     // D-130: a pinned status publication only beside a pinned head, and exactly 32 bytes, by the same rule.
     if (e.distrust_status !== undefined) {
-      const ps = typeof e.distrust_status === "string" ? strictB64u(e.distrust_status) : null;
+      const ps = strictB64u(e.distrust_status);
       if (ps === null || ps.length !== 32 || info.distrustRoot === undefined) return null;
       info.distrustStatus = ps;
     }
@@ -1978,7 +2013,7 @@ export function verdictEvent(
   const inst = (pres as { instance?: { iid?: unknown; exp?: unknown } }).instance;
   // D-053: the event is built for REFUSED bundles too, so this is the presenter writing into the operator's log.
   // An `iid` past the bound is not a malformed value to pass along, it is not an `iid` — emit null.
-  const instance_iid = typeof inst?.iid === "string" && inst.iid.length <= MAX_IID_LEN ? inst.iid : null;
+  const instance_iid = typeof inst?.iid === "string" && utf8Length(inst.iid) <= MAX_IID_LEN ? inst.iid : null;
   const instance_exp = typeof inst?.exp === "number" ? inst.exp : null;
   return { status: verdict.verdict, reason: verdict.verdict === "valid" ? null : verdict.reason, name, number, tier, freshness_age_s: age, instance_iid, instance_exp };
 }
@@ -2129,18 +2164,6 @@ interface LinkClaims {
   passportIdx: number;
   pop: Uint8Array;
   leaf: Uint8Array;
-}
-
-/** Text JSON can carry: a lone surrogate is refused by the core's parser, so it is malformed here too. */
-function wellFormed(s: unknown): s is string {
-  return typeof s === "string" && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
-}
-/** The status fields of a presentation, typed as the core's `WirePresentation` types them. */
-function statusShape(b: PresentedBundle): void {
-  const n = (x: unknown) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64;
-  const opt = (x: unknown) => x === undefined || x === null || wellFormed(x);
-  if (!wellFormed(b.status_list) || !n(b.status_len) || !n(b.status_issued_at) || !opt(b.status_uri)
-    || !opt(b.status_sig_ed25519) || !opt(b.status_sig_mldsa65)) throw new Reject("schema_violation");
 }
 
 function isU64(v: unknown): v is number {
@@ -2299,6 +2322,7 @@ function verifyLinkInner(
   capability: string | undefined,
   issuer: string | undefined,
 ): LinkAttribution {
+  if (!LINK(w)) throw new Reject("schema_violation");
   const raw = dec(w.claims);
   const c = parseLinkChecked(raw);
   if (!Object.hasOwn(anchors, c.registrar)) throw new Reject("unknown_registrar");
@@ -2311,15 +2335,9 @@ function verifyLinkInner(
     return unpackStatus(z, w.status_len);
   })();
   const sig: HybridSig = { ed25519: dec(w.registrar_sig.ed25519), mldsa65: dec(w.registrar_sig.mldsa65) };
-  const cpRoot = dec(w.checkpoint.root);
-  if (cpRoot.length !== 32) throw new Reject("schema_violation");
+  const cpRoot = dec32(w.checkpoint.root);
   const cpSig = decodeCheckpointSig(w.checkpoint_sig);
-  const proof = w.inclusion_proof.map((h) => {
-    const b = dec(h);
-    if (b.length !== 32) throw new Reject("schema_violation");
-    return b;
-  });
-  if (!isU64(w.leaf_index) || !isU64(w.status_issued_at) || !isU64(w.checkpoint.size)) throw new Reject("schema_violation");
+  const proof = w.inclusion_proof.map(dec32);
 
   // window, exact
   if (now < c.nbf) throw new Reject("not_yet_valid");
@@ -2686,19 +2704,13 @@ export function signHeadStatement(lastLine: string, gatePublic: Uint8Array, sign
 /** A registrar's receipt for a head: the statement, then that it is logged under a checkpoint the registrar's log key
  *  signed — the same steps, in the same order, as a link's logged-before-valid check. */
 function verifyHeadReceiptInner(r: WireHeadReceipt, anchors: TrustAnchors, revokedDelegates: Set<string>, gateKey: Uint8Array, now: number): HeadStatement {
-  if (r === null || typeof r !== "object" || typeof r.statement !== "string" || typeof r.registrar !== "string") throw new Reject("schema_violation");
+  if (!RECEIPT(r)) throw new Reject("schema_violation");
+  const cpRoot = dec32(r.checkpoint.root);
+  const cpSig = decodeCheckpointSig(r.checkpoint_sig);
+  const proof = r.inclusion_proof.map(dec32);
   const h = verifyHeadInner(r.statement, gateKey);
   if (!Object.hasOwn(anchors, r.registrar)) throw new Reject("unknown_registrar");
   const reg = anchors[r.registrar];
-  if (!r.checkpoint || !isU64(r.leaf_index) || !isU64(r.checkpoint.size) || !Array.isArray(r.inclusion_proof)) throw new Reject("schema_violation");
-  const cpRoot = dec(r.checkpoint.root);
-  if (cpRoot.length !== 32) throw new Reject("schema_violation");
-  const cpSig = decodeCheckpointSig(r.checkpoint_sig);
-  const proof = r.inclusion_proof.map((x) => {
-    const b = dec(x);
-    if (b.length !== 32) throw new Reject("schema_violation");
-    return b;
-  });
   if (!verifyCheckpointSig(reg.logRootKey, { origin: r.checkpoint.origin, rootB64: r.checkpoint.root, size: r.checkpoint.size }, cpSig, now))
     throw new Reject("checkpoint_invalid");
   if (cpSig.mode === "delegate" && revokedDelegates.has(certFingerprintB64(cpSig.cert))) throw new Reject("checkpoint_invalid");

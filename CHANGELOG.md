@@ -36,6 +36,21 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - `Verifier.verify` in Python raised on a passport whose `status` member has the wrong shape. It now answers
   `schema_violation`, as it promises never to raise.
 
+### Security — the gates give one answer about a malformed record
+
+- Every release up to 0.10.2 accepted some malformed records that another of our gates refused. `@ainra/edge` read an
+  object written as a list of its values as the object; `@ainra/sdk` read a checkpoint signature of an unknown mode as a
+  delegate's; the Python package accepted mandates it could not read or whose parents did not line up; both SDKs counted a running copy's name
+  in letters and not in bytes. Nobody could get in with this who should not: signatures, proofs, dates and revocation
+  were still checked (D-133).
+- Each implementation now reads through one table of what every member must be, asked before anything else. Members no
+  reader knows are still ignored in the unsigned envelope and refused inside anything signed.
+- A gate no longer looks at `now`, `audience`, `freshness`, `revoked_delegates` or `mandate_revocations` in a
+  presentation at all, so a presentation that leaves them out, or fills them with anything, is judged on the rest.
+- One unreadable status key in the directory made the edge gate refuse every registrar. It now costs only that one.
+- `make shapes` writes every part of a signed passport, link, directory, status list and decision log in every wrong
+  shape and asks the three gates: about 8,600 records, one answer each. New gate vectors g59 to g68.
+
 ### Security — a stolen registrar can no longer bring a revoked agent back once the root has acted
 
 - The root could already distrust a registrar and pin its real log head (D-111), which stops passports a thief makes up.

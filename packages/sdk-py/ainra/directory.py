@@ -20,6 +20,7 @@ from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
 from ._canon import CanonError, canon_bytes
 from ._crypto import ed25519_verify, slh_dsa_sha2_128s_verify
+from ._wire import directory_ok
 
 # What decides whether a directory is ACCEPTED, exactly as `ainra-core`'s `Directory::accredit` and `@ainra/sdk`
 # decide it: the issuer's Ed25519 key is 32 bytes, and its ML-DSA key and the log root decode. The STATUS key is not
@@ -27,11 +28,6 @@ from ._crypto import ed25519_verify, slh_dsa_sha2_128s_verify
 # one entry that publishes no status key was accepted by the core and by TypeScript (which then refuse that one
 # registrar's passports as `stale_status`) and rejected whole by Python, which could then build no gate at all. Found
 # by vectors/v1-gate on its first run (g24); the directory corpus had no such entry.
-_ENTRY_STRINGS = ("registrar", "status_uri")
-
-
-def _is_u64(n) -> bool:
-    return isinstance(n, int) and not isinstance(n, bool) and 0 <= n < 2 ** 64
 
 
 def _reject():
@@ -48,28 +44,22 @@ def verify_directory(v: dict) -> dict:
 
 def _verify_directory(v: dict) -> dict:
     d = v.get("directory")
-    if not isinstance(d, dict):
+    if not directory_ok(d):  # typed and closed, as the core's `Directory` (D-133)
         return _reject()
-    entries = d.get("entries")
-    if not isinstance(entries, list):
-        return _reject()
+    # What the roots signed is the core's form of an entry: a status key left out is written as empty, a null cutoff or
+    # pin is left out.
+    entries = [{"status_ed25519": "", "status_mldsa65": "", **{k: x for k, x in e.items() if x is not None}}
+               for e in d["entries"]]
 
     # Structural: every entry well-formed; strictly ascending, unique registrar.
     prev = None
     for e in entries:
-        if not isinstance(e, dict):
-            return _reject()
         if b64f(e.get("issuer_ed25519"), 32) is None:
             return _reject()
         if b64d(e.get("issuer_mldsa65")) is None or b64d(e.get("log_root_slh")) is None:
             return _reject()
-        for field in _ENTRY_STRINGS:
-            if not isinstance(e.get(field), str):
-                return _reject()
-        # D-044, D-113: a log position is a u64 or it is absent. Rust and TypeScript refuse the directory otherwise.
-        for field in ("distrust_from_leaf", "chains_bound_from_leaf"):
-            if field in e and not _is_u64(e[field]):
-                return _reject()
+        if not e["registrar"] or not e["registrar"].isascii():
+            return _reject()
         # D-111: a pinned head is meaningful only beside a cutoff, and is exactly 32 bytes; anything else is a
         # malformed entry, and a directory with one accredits no one (mirrors ``Directory::accredit``).
         if "distrust_root" in e:
@@ -85,15 +75,13 @@ def _verify_directory(v: dict) -> dict:
         prev = reg
 
     # Every revoked-delegate fingerprint must be a canonical 32-byte value.
-    revoked = d.get("revoked_delegates")
-    if not isinstance(revoked, list):
-        return _reject()
+    revoked = d.get("revoked_delegates", [])
     for fp in revoked:
         if b64f(fp, 32) is None:
             return _reject()
 
     # Both root signatures over the canonical body (sig fields excluded).
-    body = {k: v_ for k, v_ in d.items() if not k.startswith("sig_root")}
+    body = {"entries": entries, "epoch": d["epoch"], "issued_at": d["issued_at"], "revoked_delegates": revoked}
     try:
         msg = canon_bytes(body)
     except CanonError:

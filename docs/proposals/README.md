@@ -13,3 +13,4 @@ To propose a change, copy the header of any proposal below into `ACP-NNNN-short-
 | [ACP-0003](ACP-0003-neutrality-commitments.md) | Neutrality commitments of a shared root | process | Open |
 | [ACP-0004](ACP-0004-proof-of-service.md) | Proof of service: how the network rewards the people who run it | process | Draft |
 | [ACP-0005](ACP-0005-witnessed-logs.md) | Logs any public witness can cosign, with their keys in the directory | soft | Draft |
+| [ACP-0006](ACP-0006-pinned-status-list.md) | The root can pin a stolen registrar's last honest status list | soft | Open |

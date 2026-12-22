@@ -5193,6 +5193,160 @@ fn gate_vectors() -> Vec<Value> {
         v["expect"] = got;
         out.push(v);
     }
+    // ── The shape of what is read (D-133) ────────────────────────────────────────────────────────────────────────
+    // Every gate must read one record as one thing. Until 22 December 2026 the core read an object written as a list of
+    // its values, and a name written as `{"L1":null}`, as if they were the record itself; the TypeScript and Python
+    // gates did not, and each had a few of its own. `make shapes` asks all three in every shape; these are the cases
+    // another implementation is most likely to get wrong.
+    {
+        let edited = |edit: &dyn Fn(&mut Value)| {
+            let mut b = val(&good);
+            edit(&mut b);
+            b
+        };
+        let claims = |edit: &dyn Fn(&mut Value)| {
+            edited(&|b| {
+                let raw = b64::decode(b["claims"].as_str().expect("claims")).expect("claims b64");
+                let mut c: Value = serde_json::from_slice(&raw).expect("claims json");
+                edit(&mut c);
+                b["claims"] = json!(b64::encode(
+                    canon::canonicalize(&c).expect("canon claims").as_bytes()
+                ));
+            })
+        };
+        let listed = |o: &Value, order: &[&str]| -> Value {
+            Value::Array(order.iter().map(|k| o[*k].clone()).collect())
+        };
+        // Beside the honest registrar, one whose published status key cannot be read.
+        let mut unreadable = entry(Some(&status_key));
+        unreadable.registrar = "registrar-02".into();
+        unreadable.status_uri = "status://registrar-02/1".into();
+        unreadable.status_ed25519 = "x".into();
+        let beside = dir(vec![entry(Some(&status_key)), unreadable], vec![]);
+        // A running copy of a passport whose own key is a real one, both named by `letters` times "é", two bytes each.
+        let copy = |letters: usize| {
+            let mut rng = ChaCha20Rng::seed_from_u64(0x4741_5445_0000_0066); // "GATE" · g66 — a public TEST seed
+            let control = crypto::HybridKeypair::generate(&mut rng);
+            let own = crypto::HybridKeypair::generate(&mut rng);
+            let mut params = valid_params(0);
+            params.exp = params.nbf + 30 * 24 * 3600; // the same window, so the same clock, as the bundles above
+            params.control_key = Some(control.public());
+            let b = build(&params);
+            let mut p = honest(&b);
+            let claims: Value = serde_json::from_slice(&b.claims).expect("claims json");
+            let unsigned = || crypto::HybridSig {
+                ed25519: Vec::new(),
+                mldsa65: Vec::new(),
+            };
+            let ic = ainra_core::instance::InstanceCredential {
+                sub: claims["sub"].as_str().expect("sub").into(),
+                iid: "\u{e9}".repeat(letters),
+                ikey: own.public(),
+                nbf: p.now - 60,
+                exp: p.now + 600,
+                capabilities: Vec::new(),
+                aud: "https://shop.example".into(),
+                passport_leaf: ainra_core::verify::prelog_leaf(&b.claims).expect("prelog leaf"),
+                sig: unsigned(),
+            };
+            let pop = ainra_core::instance::InstancePop {
+                aud: ic.aud.clone(),
+                nonce: "n-0001".into(),
+                ts: p.now,
+                sig: unsigned(),
+            };
+            let wire = |s: crypto::HybridSig| WireSig {
+                ed25519: b64::encode(&s.ed25519),
+                mldsa65: b64::encode(&s.mldsa65),
+            };
+            p.instance = Some(WireInstance {
+                sig: wire(
+                    control
+                        .sign(&ic.signing_bytes().expect("ic bytes"))
+                        .expect("sign ic"),
+                ),
+                pop: WirePop {
+                    aud: pop.aud.clone(),
+                    nonce: pop.nonce.clone(),
+                    ts: pop.ts,
+                    sig: wire(
+                        own.sign(&pop.signing_bytes(&ic).expect("pop bytes"))
+                            .expect("sign pop"),
+                    ),
+                },
+                sub: ic.sub,
+                iid: ic.iid,
+                ikey: wire_key(&ic.ikey),
+                nbf: ic.nbf,
+                exp: ic.exp,
+                capabilities: ic.capabilities,
+                aud: ic.aud,
+                passport_leaf: b64::encode(&ic.passport_leaf),
+            });
+            let mut e = entry(Some(&status_key));
+            e.issuer_ed25519 = b64::encode(&b.issuer_pub.ed25519);
+            e.issuer_mldsa65 = b64::encode(&b.issuer_pub.mldsa65);
+            e.log_root_slh = b64::encode(&b.root_pub);
+            (dir(vec![e], vec![]), val(&p))
+        };
+        let (copy_directory, too_long) = copy(33);
+        let (_, long_enough) = copy(32);
+        let shapes: Vec<(&str, &str, &Value, Value, &str)> = vec![
+            ("g59-checkpoint-written-as-a-list",
+             "the checkpoint's three values in a list, in the order they are declared: a list is not the object",
+             &directory, edited(&|b| b["checkpoint"] = listed(&b["checkpoint"], &["origin", "size", "root"])), "schema_violation"),
+            ("g60-signature-pair-written-as-a-list",
+             "the issuer's two signatures in a list instead of by name: which half is which is not the reader's to guess",
+             &directory, edited(&|b| b["issuer_sig"] = listed(&b["issuer_sig"], &["ed25519", "mldsa65"])), "schema_violation"),
+            ("g61-tier-written-as-an-object",
+             "the claims carry the tier as {\"L1\":null}: a name is text and nothing else",
+             &directory, claims(&|c| c["tier"] = json!({ "L1": null })), "schema_violation"),
+            ("g62-status-reference-written-as-a-list",
+             "the claims carry the status reference as [idx, uri]: a list is not the object",
+             &directory, claims(&|c| c["status"]["status_list"] = listed(&c["status"]["status_list"], &["idx", "uri"])), "schema_violation"),
+            ("g63-checkpoint-signature-of-an-unknown-mode",
+             "a checkpoint signature whose mode is neither root nor delegate: refused, never read as one of the two",
+             &directory, edited(&|b| b["checkpoint_sig"]["mode"] = json!("other")), "schema_violation"),
+            ("g64-the-verifiers-own-choices-in-the-wrong-shape",
+             "now, audience, freshness, revoked_delegates and mandate_revocations are the gate's to choose, so what a presenter writes there is never read, whatever it is",
+             &directory, edited(&|b| {
+                b["now"] = json!("x");
+                b["audience"] = json!(5);
+                b["freshness"] = Value::Null;
+                b["revoked_delegates"] = json!({});
+                b["mandate_revocations"] = json!(true);
+             }), "valid"),
+            ("g65-a-member-nobody-named",
+             "the unsigned envelope carries members no reader knows: they are ignored there, as they are refused inside anything signed",
+             &directory, edited(&|b| { b["zzz"] = json!(1); b["checkpoint"]["zzz"] = json!([1]); }), "valid"),
+            ("g66-running-copy-name-of-66-bytes",
+             "a running copy whose name is 33 letters and 66 bytes long: the limit of 64 is counted in bytes",
+             &copy_directory, too_long, "schema_violation"),
+            ("g67-running-copy-name-of-64-bytes",
+             "control for g66: the same copy with one letter less, 64 bytes, really signed and shown at the service it is for",
+             &copy_directory, long_enough, "valid"),
+            ("g68-another-registrars-status-key-unreadable",
+             "a second accredited registrar publishes a status key that cannot be read: that registrar's passports have no status, and the first one's are untouched",
+             &beside, val(&good), "valid"),
+        ];
+        for (name, what, directory, bundle, want) in shapes {
+            let mut v = json!({
+                "name": name, "description": what, "directory": directory, "roots": roots, "bundle": bundle,
+                "now": now, "audience": "https://shop.example", "freshness": "F2",
+            });
+            let got = ainra_adapter::gate_vector_result(&v);
+            let ok = match want {
+                "valid" => got["verdict"] == json!(want),
+                reason => got["reason"] == json!(reason),
+            };
+            if !ok {
+                eprintln!("GATE VECTOR {name} exists to test `{want}` but the core says {got}");
+                std::process::exit(1);
+            }
+            v["expect"] = got;
+            out.push(v);
+        }
+    }
     out
 }
 

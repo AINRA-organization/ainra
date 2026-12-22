@@ -9,6 +9,78 @@
   },
   "entries": [
     {
+      "id": "two-faults-in-the-python-gates",
+      "date": "2026-12-22",
+      "kind": "security",
+      "major": true,
+      "title": "Two faults in our Python gates: WebSockets went unchecked, and bound chains were not asked for passports",
+      "body": [
+        "We found two faults in the gates of our Python package, ainra, on 21 December, both while working on other changes in the same code. Neither lets anyone forge a passport. Both are fixed on main and held by new tests; no published release has the fixes yet.",
+        "First: AinraGate and AinraLinkGate looked only at HTTP requests. A server hands an app its WebSocket connections separately, and the gates passed those on without asking for a passport. Every release up to 0.10.2 does this. Where an app serves WebSockets behind one of these gates, anybody could open one. HTTP routes were always checked. The Node and edge gates are not affected.",
+        "Second: a registrar can say in the signed directory that every delegator in a chain must show its own passport. Releases 0.10.0 to 0.10.2 of the Python package dropped that field while reading the directory, so a gate built from one never asked for those passports: it could not see that a delegator had expired, and it refused honest chains that carried them. The one published directory with the field is our test network's. The Rust core, @ainra/sdk and @ainra/edge read it correctly.",
+        "Until a release carries the fixes, check a passport yourself on every WebSocket route, or do not serve WebSockets behind these gates; and if you accept delegation chains at a Python gate, use the Node or edge gate for them."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortems",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incidents INC-2026-016 and INC-2026-017",
+          "href": "incidents.json"
+        },
+        {
+          "label": "The WebSocket tests",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/packages/sdk-py/tests/test_websocket.py"
+        },
+        {
+          "label": "Decisions D-129 and D-131",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        }
+      ],
+      "covers": {
+        "incidents": [
+          "INC-2026-016",
+          "INC-2026-017"
+        ]
+      }
+    },
+    {
+      "id": "three-gates-one-answer",
+      "date": "2026-12-22",
+      "kind": "security",
+      "major": false,
+      "title": "Our gates now give one answer about a malformed passport",
+      "body": [
+        "Our three gates agreed on every test vector, and still gave different answers when part of a passport was written in the wrong form: a list where an object belongs, a member left out, a number where a name should be. In some of these cases one gate said yes and another no. Every release up to 0.10.2 does this.",
+        "It did not let in anybody who should not be. The signatures, the log proof, the dates and the switch-off list were still checked, and only a registrar can sign a passport written that way. We count it as serious all the same, because a standard has to give one answer.",
+        "Every gate now reads a passport through one table of what each part must be. A new check writes every part of a signed passport in every wrong form and asks all three gates, about 8,600 questions. The published gates disagree on 3,707 of them; the fixed ones agree on all. The fix is on main and in no release yet."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortem",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incident INC-2026-018",
+          "href": "incidents.json"
+        },
+        {
+          "label": "The check itself",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/tools/shapes.mjs"
+        },
+        {
+          "label": "Decision D-133",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        }
+      ],
+      "covers": {
+        "incidents": [
+          "INC-2026-018"
+        ]
+      }
+    },
+    {
       "id": "the-root-decides-which-signatures-count",
       "date": "2026-12-18",
       "kind": "rules",

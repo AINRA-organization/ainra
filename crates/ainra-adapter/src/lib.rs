@@ -13,7 +13,9 @@
 //! implementation, that is a stop-and-report signal, not a thing to write.
 
 use ainra_core::verdict::{Reason, Verdict};
-use ainra_core::{b64, checkpoint, crypto, decision, instance, link, mandate, status, verify};
+use ainra_core::{
+    b64, checkpoint, crypto, decision, instance, link, mandate, status, strict, verify,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -102,6 +104,10 @@ pub struct WireDelegateCert {
 pub struct WirePresentation {
     pub claims: String,
     pub issuer_sig: WireSig,
+    /// `now`, `freshness`, `mandate_revocations`, `revoked_delegates` and `audience` are the VERIFIER's to choose. They
+    /// travel on this struct because a conformance vector pins them. In a presented bundle they are ignored, absent or
+    /// whatever they hold ([`ignored`], D-068, D-133), as `@ainra/sdk` and the Python SDK ignore them.
+    #[serde(default, deserialize_with = "ignored")]
     pub now: u64,
     // One key per chain PARTY (hops + 1): [delegator_0, delegatee_0=delegator_1, …, subject] (M2 D-012).
     pub chain_keys: Vec<WireKey>,
@@ -113,16 +119,22 @@ pub struct WirePresentation {
     pub status_list: String,
     pub status_len: u64,
     pub status_issued_at: u64,
+    #[serde(default, deserialize_with = "ignored")]
     pub freshness: String,
     pub checkpoint: WireCheckpoint,
     pub checkpoint_sig: WireCheckpointSig,
     pub leaf_index: u64,
     pub inclusion_proof: Vec<String>,
     // The operative mandate path is inside the signed `claims` (authenticated); only the revocation set is here.
+    #[serde(default, deserialize_with = "ignored")]
     pub mandate_revocations: Vec<String>,
     /// Revoked delegate-cert fingerprints (base64url SHA-256), M4. Omitted (default empty) for pre-M4 vectors so
     /// the existing corpus is byte-unchanged.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "ignored",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub revoked_delegates: Vec<String>,
     /// ADR-019 / D-047 — the instance rung. Omitted on every pre-M28 vector (same `skip_serializing_if`
     /// discipline as `revoked_delegates`, and for the same reason: a `null` here would change the canonical bytes
@@ -136,7 +148,11 @@ pub struct WirePresentation {
     /// CAN set it. Nothing in the verify path reads it: [`verify_wire`] takes the audience as a parameter, and
     /// only [`run`] — the vector runner, where the fixture is the whole point — passes this value in. Do not
     /// reintroduce a read of it from any other path.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "ignored",
+        skip_serializing_if = "String::is_empty"
+    )]
     pub audience: String,
     /// The registrar's signature over this status publication (D-020), and the URI it was published under. A
     /// conformance vector has none — its status is a fixture input — so they are optional and omitted there. A GATE
@@ -159,6 +175,37 @@ pub struct WirePresentation {
     pub fresh_head: Option<Box<serde_json::value::RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_delegate_cert: Option<Box<serde_json::value::RawValue>>,
+}
+
+/// Read a member a gate ignores: absent, or holding something else than a vector would, it is the default, and it never
+/// makes a presented bundle malformed. A `RawValue` first, so even text no parser of ours would keep is only skipped.
+fn ignored<'de, T: serde::de::DeserializeOwned + Default, Dz: serde::Deserializer<'de>>(
+    d: Dz,
+) -> Result<T, Dz::Error> {
+    let raw = Box::<serde_json::value::RawValue>::deserialize(d)?;
+    Ok(strict::from_str(raw.get()).unwrap_or_default())
+}
+
+/// Read a conformance vector's presentation. A vector pins the verifier's side as well, so what a gate ignores must be
+/// there and be of its type.
+fn fixture<'de, Dz: serde::Deserializer<'de>>(d: Dz) -> Result<WirePresentation, Dz::Error> {
+    #[derive(Deserialize)]
+    struct Pinned {
+        #[serde(rename = "now")]
+        _now: u64,
+        #[serde(rename = "freshness")]
+        _freshness: String,
+        #[serde(rename = "mandate_revocations")]
+        _mandate_revocations: Vec<String>,
+        #[serde(default, rename = "revoked_delegates")]
+        _revoked_delegates: Vec<String>,
+        #[serde(default, rename = "audience")]
+        _audience: String,
+    }
+    let raw = Box::<serde_json::value::RawValue>::deserialize(d)?;
+    strict::from_str::<Pinned>(raw.get())
+        .and_then(|_| strict::from_str(raw.get()))
+        .map_err(serde::de::Error::custom)
 }
 
 /// The instance credential + its proof-of-possession, as they travel.
@@ -194,6 +241,7 @@ pub struct Vector {
     pub description: String,
     pub expect: WireExpect,
     pub anchors: BTreeMap<String, WireRegistrar>,
+    #[serde(deserialize_with = "fixture")]
     pub presentation: WirePresentation,
 }
 
@@ -259,7 +307,7 @@ pub fn anchors_from_json(v: &serde_json::Value) -> verify::TrustAnchors {
         None => return verify::TrustAnchors { registrars },
     };
     for (id, r) in map {
-        let Ok(w) = serde_json::from_value::<WireRegistrar>(r.clone()) else {
+        let Ok(w) = strict::from_value::<WireRegistrar>(r.clone()) else {
             continue; // an unreadable entry is simply not an anchor; it never becomes a lenient one
         };
         let (Ok(ed), Ok(ml), Ok(root), Ok(pin)) = (
@@ -310,7 +358,13 @@ struct Decoded {
     instance: Option<(instance::InstanceCredential, instance::InstancePop)>,
 }
 
-fn presentation_parts(p: &WirePresentation) -> D<Decoded> {
+/// `freshness` and `revoked` are the caller's own. Only a self-contained fixture has none; the wire's are read then, and
+/// only then.
+fn presentation_parts(
+    p: &WirePresentation,
+    freshness: Option<status::Freshness>,
+    revoked: Option<&std::collections::BTreeSet<[u8; 32]>>,
+) -> D<Decoded> {
     let claims = bad(b64::decode(&p.claims))?;
     // ADR-019 — decoded HERE and nowhere else. Strict canonical base64url throughout (D-029): a non-canonical
     // instance field is a decode failure, not a lenient parse, exactly like every other field on this path.
@@ -398,17 +452,18 @@ fn presentation_parts(p: &WirePresentation) -> D<Decoded> {
     for s in &p.inclusion_proof {
         inclusion_proof.push(decode32(s)?);
     }
-    let freshness = match p.freshness.as_str() {
-        "F1" => status::Freshness::F1,
-        "F2" => status::Freshness::F2,
-        "F3" => status::Freshness::F3,
-        _ => return Err(Reason::SchemaViolation),
-    };
+    let freshness = freshness
+        .or_else(|| freshness_of(&p.freshness))
+        .ok_or(Reason::SchemaViolation)?;
     let mandate_revocations = mandate::RevocationSet::from_ids(p.mandate_revocations.clone());
-    let mut revoked_delegates = std::collections::BTreeSet::new();
-    for fp in &p.revoked_delegates {
-        revoked_delegates.insert(decode32(fp)?);
-    }
+    let revoked_delegates = match revoked {
+        Some(r) => r.clone(),
+        None => p
+            .revoked_delegates
+            .iter()
+            .map(|fp| decode32(fp))
+            .collect::<D<_>>()?,
+    };
     Ok(Decoded {
         claims,
         issuer_sig,
@@ -463,7 +518,7 @@ pub fn verify_wire_policy(
     freshness: Option<status::Freshness>,
     revoked_delegates: Option<&std::collections::BTreeSet<[u8; 32]>>,
 ) -> Verdict {
-    let d = match presentation_parts(p) {
+    let d = match presentation_parts(p, freshness, revoked_delegates) {
         Ok(d) => d,
         Err(reason) => return Verdict::invalid(reason),
     };
@@ -477,8 +532,7 @@ pub fn verify_wire_policy(
         hop_proofs: d.hop_proofs,
         status_list: d.status_list,
         status_issued_at: p.status_issued_at,
-        // The VERIFIER's freshness class when it has one; the wire's only for a self-contained fixture.
-        freshness: freshness.unwrap_or(d.freshness),
+        freshness: d.freshness,
         checkpoint: d.checkpoint,
         checkpoint_sig: d.checkpoint_sig,
         leaf_index: p.leaf_index,
@@ -486,8 +540,7 @@ pub fn verify_wire_policy(
         mandate_path: Vec::new(),
         mandate_proofs: Vec::new(),
         mandate_revocations: d.mandate_revocations,
-        // The trusted DIRECTORY's revocations when the caller holds one; the wire's only for a fixture.
-        revoked_delegates: revoked_delegates.cloned().unwrap_or(d.revoked_delegates),
+        revoked_delegates: d.revoked_delegates,
         instance: d.instance,
         audience: audience.to_string(),
     };
@@ -1000,7 +1053,7 @@ fn delta_verify_inner(v: &WireDeltaVector) -> Option<Result<(), Reason>> {
 pub fn directory_result(v: &serde_json::Value) -> serde_json::Value {
     let parsed = (|| {
         let d: ainra_core::directory::Directory =
-            serde_json::from_value(v["directory"].clone()).ok()?;
+            strict::from_value(v["directory"].clone()).ok()?;
         let root_ed = b64::decode_array::<32>(v["root_ed25519"].as_str()?).ok()?;
         let root_slh = b64::decode(v["root_slh"].as_str()?).ok()?;
         Some((d, root_ed, root_slh))
@@ -1297,7 +1350,7 @@ pub fn verify_bundle_json_aud(
     now_secs: u64,
     audience: &str,
 ) -> String {
-    let Ok(p) = serde_json::from_str::<WirePresentation>(bundle_json) else {
+    let Ok(p) = strict::from_str::<WirePresentation>(bundle_json) else {
         return schema_violation_event();
     };
     let Ok(dir) = serde_json::from_str::<serde_json::Value>(directory_json) else {
@@ -1360,11 +1413,17 @@ fn trust_json(
         .map(|fp| b64::encode(fp))
         .collect();
     // Each accredited registrar's status key and URI, from the directory that just verified (D-072). An entry with
-    // no status key gets no authority here, and its passports then fail closed at the gate.
+    // no status key, or one that cannot be read, gets no authority here, and its passports then fail closed at the gate.
+    // Handing an unreadable key on would make the whole trust object unreadable, and every other registrar's passports
+    // would be refused with it (D-133).
     let status: serde_json::Map<String, serde_json::Value> = d
         .entries
         .iter()
-        .filter(|e| !e.status_ed25519.is_empty() && !e.status_mldsa65.is_empty())
+        .filter(|e| {
+            b64::decode_array::<32>(&e.status_ed25519).is_ok()
+                && !e.status_mldsa65.is_empty()
+                && b64::decode(&e.status_mldsa65).is_ok()
+        })
         .map(|e| {
             (
                 e.registrar.clone(),
@@ -1383,7 +1442,7 @@ fn trust_json(
 /// whether to trust it: that is [`accredit_json`]'s job, and the epoch index records only directories that passed it.
 pub fn directory_identity_json(directory_json: &str) -> String {
     use sha2::{Digest, Sha256};
-    let Ok(d) = serde_json::from_str::<ainra_core::directory::Directory>(directory_json) else {
+    let Ok(d) = strict::from_str::<ainra_core::directory::Directory>(directory_json) else {
         return json!({ "ok": false }).to_string();
     };
     let Ok(bytes) = d.signing_bytes() else {
@@ -1401,7 +1460,7 @@ pub fn directory_identity_json(directory_json: &str) -> String {
 pub fn accredit_json(directory_json: &str, roots_json: &str) -> String {
     let fail = || json!({ "ok": false }).to_string();
     let (Ok(d), Ok(roots)) = (
-        serde_json::from_str::<ainra_core::directory::Directory>(directory_json),
+        strict::from_str::<ainra_core::directory::Directory>(directory_json),
         serde_json::from_str::<serde_json::Value>(roots_json),
     ) else {
         return fail();
@@ -1425,7 +1484,7 @@ pub fn accredit_json(directory_json: &str, roots_json: &str) -> String {
 pub fn accredit_json_at_least(directory_json: &str, roots_json: &str, min_epoch: u64) -> String {
     let unauthentic = || json!({ "ok": false, "refusal": "unauthentic" }).to_string();
     let (Ok(d), Ok(roots)) = (
-        serde_json::from_str::<ainra_core::directory::Directory>(directory_json),
+        strict::from_str::<ainra_core::directory::Directory>(directory_json),
         serde_json::from_str::<serde_json::Value>(roots_json),
     ) else {
         return unauthentic();
@@ -1467,7 +1526,7 @@ pub fn directory_epoch_vector_result(v: &serde_json::Value) -> serde_json::Value
             out.push(refused("unauthentic"));
             continue;
         };
-        let Ok(dir) = serde_json::from_value::<ainra_core::directory::Directory>(d.clone()) else {
+        let Ok(dir) = strict::from_value::<ainra_core::directory::Directory>(d.clone()) else {
             out.push(refused("unauthentic"));
             continue;
         };
@@ -1538,7 +1597,7 @@ pub fn credential_json_currency(
 ) -> String {
     let mut seen: SeqSeen = serde_json::from_str(seen_json).unwrap_or_default();
     let event = match (
-        serde_json::from_str::<WirePresentation>(bundle_json),
+        strict::from_str::<WirePresentation>(bundle_json),
         gate_trust(trust_json),
         freshness_of(freshness),
     ) {
@@ -1560,7 +1619,7 @@ pub fn credential_json(
     freshness: &str,
 ) -> String {
     let (Ok(p), Some(trust), Some(f)) = (
-        serde_json::from_str::<WirePresentation>(bundle_json),
+        strict::from_str::<WirePresentation>(bundle_json),
         gate_trust(trust_json),
         freshness_of(freshness),
     ) else {
@@ -1639,7 +1698,7 @@ fn gate_json_with(
     let schema =
         || serde_json::from_str(&schema_violation_event()).unwrap_or(serde_json::Value::Null);
     let (Ok(p), Some(trust), Some(f)) = (
-        serde_json::from_str::<WirePresentation>(bundle_json),
+        strict::from_str::<WirePresentation>(bundle_json),
         gate_trust(trust_json),
         freshness_of(freshness),
     ) else {
@@ -1741,14 +1800,14 @@ pub fn gate_vector_result(v: &serde_json::Value) -> serde_json::Value {
     ) else {
         return invalid("schema_violation");
     };
-    let Ok(p) = serde_json::from_value::<WirePresentation>(v["bundle"].clone()) else {
+    let Ok(p) = strict::from_value::<WirePresentation>(v["bundle"].clone()) else {
         return invalid("schema_violation");
     };
     // D-100: an optional policy; a vector without one is a gate without one
     let policy = if v["policy"].is_null() {
         GatePolicy::default()
     } else {
-        match serde_json::from_value::<GatePolicy>(v["policy"].clone()) {
+        match strict::from_value::<GatePolicy>(v["policy"].clone()) {
             Ok(p) => p,
             Err(_) => return invalid("schema_violation"),
         }
@@ -1794,7 +1853,7 @@ pub fn currency_vector_result(v: &serde_json::Value) -> serde_json::Value {
         .map(|step| {
             let (Some(now), Ok(p)) = (
                 step["now"].as_u64(),
-                serde_json::from_value::<WirePresentation>(step["bundle"].clone()),
+                strict::from_value::<WirePresentation>(step["bundle"].clone()),
             ) else {
                 return invalid("schema_violation");
             };
@@ -1944,7 +2003,7 @@ pub fn link_vector_result(v: &serde_json::Value) -> serde_json::Value {
     ) else {
         return invalid("schema_violation");
     };
-    let Ok(w) = serde_json::from_value::<WireLink>(v["link"].clone()) else {
+    let Ok(w) = strict::from_value::<WireLink>(v["link"].clone()) else {
         return invalid("schema_violation");
     };
     // `issuer` absent or null: the gate verified the request with the key. A string: it verified a token naming
@@ -2019,7 +2078,7 @@ pub fn link_check_json(
 ) -> String {
     let invalid = |r: &str| json!({ "verdict": "invalid", "reason": r }).to_string();
     let (Ok(w), Some(trust), Some(f), Ok(key)) = (
-        serde_json::from_str::<WireLink>(link_json),
+        strict::from_str::<WireLink>(link_json),
         gate_trust(trust_json),
         freshness_of(freshness),
         presented_key_of(presented_key).ok_or(Reason::SchemaViolation),
@@ -2116,7 +2175,7 @@ fn head_of(
 ) -> Result<Option<decision::HeadStatement>, Reason> {
     if let Some(r) = v.get("receipt").filter(|r| !r.is_null()) {
         let w: WireHeadReceipt =
-            serde_json::from_value(r.clone()).map_err(|_| Reason::SchemaViolation)?;
+            strict::from_value(r.clone()).map_err(|_| Reason::SchemaViolation)?;
         let acc: serde_json::Value = serde_json::from_str(&accredit_json(
             &v["directory"].to_string(),
             &v["roots"].to_string(),
@@ -2177,7 +2236,7 @@ pub fn run_gate_vector_json(vector_json: &str) -> String {
 /// This is the entry the cross-surface differential drives, so "it runs in your browser" is a claim the corpus can
 /// defend rather than a description.
 pub fn run_vector_json(vector_json: &str) -> String {
-    let Ok(v) = serde_json::from_str::<Vector>(vector_json) else {
+    let Ok(v) = strict::from_str::<Vector>(vector_json) else {
         return r#"{"verdict":"invalid","reason":"schema_violation"}"#.to_string();
     };
     serde_json::to_string(&run(&v))
@@ -2264,7 +2323,7 @@ mod currency_tests {
         let bundle = v["bundle"]
             .to_string()
             .replacen('{', r#"{"fresh_head":{"x":"\ud800"},"#, 1);
-        let p = serde_json::from_str::<WirePresentation>(&bundle).expect("the bundle still parses");
+        let p = strict::from_str::<WirePresentation>(&bundle).expect("the bundle still parses");
         let acc: serde_json::Value = serde_json::from_str(&accredit_json(
             &v["directory"].to_string(),
             &v["roots"].to_string(),

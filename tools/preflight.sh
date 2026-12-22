@@ -94,6 +94,7 @@ run "signer differential" "PY + TS sign, 3 verifiers accept" make sign-diff
 run "status list (IETF)" "independent TSL + JOSE read it"   make tsl-check
 run "online verifier"   "signed receipts, no lookup, static" make online-verifier-check
 if command -v wasm-bindgen >/dev/null 2>&1; then
+  run "every wrong shape" "3 gates, one answer each"      make shapes
   run "link parity"      "3 link gates, one answer"         make link-parity
 else
   skip "link parity"     "needs wasm-bindgen-cli for the edge engine (enforced in CI; see make link-parity)"

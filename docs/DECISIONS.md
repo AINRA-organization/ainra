@@ -4424,6 +4424,8 @@ Node and edge gates, a revoke while they talk, and a gate without `streams` as t
   should look less often.
 - Python has no live drill in CI yet; its cut was checked by hand on uvicorn 0.54 and hypercorn.
 
+*Status:* ACCEPTED 2026-12-21, on the owner's word of that day to release it in 0.11.0.
+
 ## D-129 — The Python gates check WebSockets
 
 *Problem:* `AinraGate` and `AinraLinkGate` handed every ASGI scope that was not `http` to the app unchecked. That is
@@ -4440,6 +4442,9 @@ middleware never sees upgrades (Connect does not pass them on) and its README no
 them, because there an upgrade is an ordinary `Request`.
 
 *Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its eight tests failed on the code before.
+
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 and 0.10.3 on the owner's word of
+that day.
 
 ## D-130 — The root can pin a stolen registrar's last honest status list
 
@@ -4481,6 +4486,10 @@ existing seeds, the earlier vectors unchanged; the ceremony tool's own tests, on
 registrar-theft` ([drill](drills/REGISTRAR-KEY-THEFT.md)): a real registrar, copied and run by a thief, at the Node,
 edge and Python gates.
 
+*Status:* PROPOSED as [ACP-0006](proposals/ACP-0006-pinned-status-list.md), open for comment until 6 January
+2027, on the owner's word of 21 December. The verifiers that read the member ship in 0.11.0; no directory carries it
+until the proposal is decided.
+
 ## D-131 — A Python gate reads the chain rule out of the directory
 
 *Problem:* `Verifier.from_directory` copies each directory entry field by field, and `chains_bound_from_leaf` (D-113)
@@ -4499,3 +4508,55 @@ not shipped until a vector reaches it the way a gate does, so a new directory fi
 *Also fixed with it:* an entry whose `distrust_from_leaf` was not a log position (`-1`, `"0"`) was read by the
 TypeScript SDK as no cutoff at all, and turned into a number by the Python one. The core always refused the directory,
 as both now do (g57; g58 for `chains_bound_from_leaf`). Only the root could have signed one, and it never has.
+
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 and 0.10.3 on the owner's word of
+that day.
+
+## D-133 — One table says what the wire is made of, and three gates are asked every wrong shape of it
+
+*Problem:* the three gates agreed on every vector and still did not agree about what a record *is*. The vectors are made
+by a careful issuer; nobody had asked what a careless or hostile one could write. Asked on 22 December 2026, with really
+signed passports whose members had been left out, set to null, or written as something else, the gates of 0.10.2 gave
+different answers, and sometimes one said `valid` where another refused:
+
+- the core, and so the edge gate, read an object written as a list of its values, and a name written as `{"L1":null}`,
+  as if they were the record. That is what serde does with a derived struct and a unit variant, unasked;
+- the TypeScript SDK read a checkpoint signature of an unknown mode as a delegate's;
+- the Python package accepted mandates it could not read or whose parents did not line up, and raised on some malformed
+  members;
+- both SDKs counted the letters of a running copy's name where the core counts bytes, so a name of 64 letters and 128
+  bytes passed;
+- the edge and TypeScript gates refused a presentation for the shape of members they are meant never to read (D-068);
+- one unreadable status key in the directory made the edge gate refuse every registrar, not that one.
+
+None of these lets anybody in who should not be. A signed record needs the registrar's key, and everything else about it
+was still checked; the envelope around it holds nothing that is not checked against a signature or a proof. But a
+standard with two answers to one question has no answer. Put to the published 0.10.2 packages, the tool below finds 3,707
+of its 8,639 questions answered in more than one way, and 863 where one gate says `valid` and another refuses. Many of
+those are D-131 seen again.
+
+*Decision:*
+
+- Each implementation reads what somebody else wrote through one small table: every member, its type, and whether it may
+  be missing or null. Rust has `ainra_core::strict`, which refuses a list where a struct belongs and anything but text
+  where a name belongs. TypeScript has the shapes at the top of `engine.ts`; Python has `_wire.py`. The table is asked
+  first, so nothing after it meets a type it did not expect.
+- The reasons come in one order. Shape first, then the passport's own claims, then the status list, then the rest of the
+  decoding, then the checks.
+- Members no reader knows are refused inside anything signed and ignored in the envelope around it, as before.
+- `now`, `audience`, `freshness`, `revoked_delegates` and `mandate_revocations` are the verifier's own to choose. A gate
+  does not read them from a presenter, so their shape decides nothing. A conformance runner does read them, from a vector.
+- An unreadable status key costs that registrar its passports and nobody else's.
+- `make shapes` keeps it so. It makes a whole signed world, writes every part of it in every wrong shape, signs the signed
+  parts again, and asks the three gates: about 8,600 records, one answer each, or it fails. Ten gate vectors (g59 to
+  g68) carry the cases another implementation is most likely to get wrong.
+
+*Known limits, all in the unsigned envelope as text (D-054):* JavaScript cannot tell `1.0` from `1` once parsed, nor
+Python `-0` from `0`; the core refuses a repeated member and the other two keep the last; Python reads `NaN` in a member
+nobody knows. Signed bytes must be canonical (D-029, D-118), so none of these reaches them. The refused fields
+`mandates_root` and `mandates_size` (D-013) stay refused; the core alone takes a null there as absent.
+
+*The lesson:* agreeing on a corpus is agreeing about what its author thought of. Ask the gates against each other, not
+only against the list.
+
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018); on main, in no release yet.

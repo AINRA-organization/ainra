@@ -248,7 +248,7 @@ fn run(a: &[String], reg: &str, net: &str) -> Result<Value, String> {
         ));
     }
     let wsig: ainra_adapter::WireCheckpointSig =
-        serde_json::from_value(feed["checkpoint_sig"].clone())
+        ainra_core::strict::from_value(feed["checkpoint_sig"].clone())
             .map_err(|e| format!("checkpoint signature: {e}"))?;
     let sig =
         ainra_adapter::decode_cp_sig(&wsig).map_err(|r| format!("checkpoint signature: {r:?}"))?;
