@@ -14,17 +14,11 @@ from __future__ import annotations
 
 from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
+from ._canon import is_text
 
 
 def text(x) -> bool:
-    """Text JSON can carry: the core's parser refuses a lone surrogate."""
-    if not isinstance(x, str):
-        return False
-    try:
-        x.encode("utf-8")
-    except UnicodeEncodeError:
-        return False
-    return True
+    return isinstance(x, str) and is_text(x)
 
 
 def u64(x) -> bool:

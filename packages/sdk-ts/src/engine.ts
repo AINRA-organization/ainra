@@ -8,7 +8,7 @@
 // revocation fails closed in <60 s; short certificates are what you need when it doesn't.
 
 import { inflateSync } from "node:zlib";
-import { canonicalize } from "./canon.js";
+import { canonicalize, readable } from "./canon.js";
 import { RSA_EXPONENT, RSA_MIN_BITS, RSA_MAX_BITS, rsaSpkiModulus, rsaVerify } from "./rsa.js";
 import {
   b64uDecode,
@@ -134,16 +134,7 @@ const FORBIDDEN_KEYS = new Set([
   "score", "trust_score", "reputation", "rating", "ranking", "karma", "credit_score",
   "price", "amount", "fee", "cost", "payment", "balance", "invoice_total", "currency", "wallet", "iban",
 ]);
-const ALLOWED_TOP = new Set([
-  "vct", "iss", "sub", "nbf", "exp", "authority", "tier", "capabilities", "scope_ceiling", "keys", "cnf",
-  "status", "log", "act_chain", "mandates", "mandates_root", "mandates_size", "transfer_history", "prev_leaf",
-]);
-// Nested deny-unknown-fields sets — mirror each Rust struct's #[serde(deny_unknown_fields)] (review finding #7).
-const ALLOWED_AUTHORITY = new Set(["class", "principal_proof"]);
-const ALLOWED_KEY = new Set(["ed25519", "mldsa65"]);
-const ALLOWED_STATUS = new Set(["status_list"]);
 const ALLOWED_STATUSREF = new Set(["idx", "uri"]);
-const ALLOWED_LOG = new Set(["leaf", "root", "checkpoint"]);
 const VCT = "ainra/passport/v1";
 
 /** Reject any key not in `allowed` on a plain object (mirror deny_unknown_fields). */
@@ -177,9 +168,8 @@ function scanForbidden(v: unknown): void {
 // One table for every object somebody else wrote, typed as the core's structs type it. It is asked before anything
 // else, so code past it may read any member it names. TypeScript's own types say nothing at run time.
 type Shape = (x: unknown) => boolean;
-/** Text JSON can carry: a lone surrogate is refused by the core's parser, so it is malformed here too. */
-const text: Shape = (x) => typeof x === "string"
-  && (!/[\uD800-\uDFFF]/.test(x) || !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(x));
+/** Half a surrogate pair is not text: see {@link readable}. */
+const text: Shape = (x) => typeof x === "string" && readable(x);
 const u64: Shape = (x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64 && !Object.is(x, -0);
 const list = (t: Shape): Shape => (x) => Array.isArray(x) && x.every(t);
 /** serde's `Option`: missing, null, or of its type. */
@@ -192,6 +182,7 @@ const object = (members: Record<string, Shape>, closed = false): Shape => {
   return (x) => typeof x === "object" && x !== null && !Array.isArray(x) && need.every(([k, t]) => t((x as Record<string, unknown>)[k]))
     && (!closed || Object.keys(x).every((k) => Object.hasOwn(members, k)));
 };
+const word = (...names: string[]): Shape => (x) => names.includes(x as string);
 const PAIR = { ed25519: text, mldsa65: text };
 const CHECKPOINT_SIG = object({ mode: text, slh: maybe(text), sig_ed25519: maybe(text),
   cert: maybe(object({ delegate_ed25519: text, scopes: list(text), nbf: u64, exp: u64, sig_slh: text })) });
@@ -208,10 +199,16 @@ const BUNDLE = object({ claims: text, issuer_sig: object(PAIR), chain_keys: list
   hop_proofs: list(object({ leaf_index: u64, proof: list(text) })), instance: maybe(INSTANCE) });
 const LINK = object({ claims: text, registrar_sig: object(PAIR), ...PROVEN, ...STATUS_MEMBERS });
 const RECEIPT = object({ registrar: text, statement: text, ...PROVEN });
-/** The passport's own lists: the members {@link parseChecked} would otherwise meet one at a time. */
-const CLAIM_TYPES = object({ sub: text, iss: text,
-  act_chain: missing(list(object({ from: text, to: text, granted: list(text), exp: u64, sig_ed25519: text, sig_mldsa65: text, sig_child_ed25519: text, sig_child_mldsa65: text, log_leaf: text }, true))),
-  mandates: missing(list(object({ id: text, parent: maybe(text) }, true))) });
+const STATUSREF = object({ idx: u64, uri: text }, true);
+/** The passport's claims, whole and closed. `cnf` is the one member that may be anything, and must be there. */
+const CLAIMS = object({ vct: text, iss: text, sub: text, nbf: u64, exp: u64,
+  authority: object({ class: word("A1", "A2", "A3", "A4"), principal_proof: text }, true), tier: word("L0", "L1", "L2", "L3", "L4"),
+  capabilities: list(text), scope_ceiling: list(text), keys: list(object(PAIR, true)), cnf: (x) => x !== undefined,
+  status: object({ status_list: STATUSREF }, true), log: object({ leaf: text, root: text, checkpoint: text }, true),
+  act_chain: missing(list(object({ from: text, to: text, granted: list(text), exp: u64, sig_ed25519: text, sig_mldsa65: text,
+    sig_child_ed25519: text, sig_child_mldsa65: text, log_leaf: text }, true))),
+  mandates: missing(list(object({ id: text, parent: maybe(text) }, true))), mandates_root: maybe(text), mandates_size: maybe(u64),
+  transfer_history: missing(list(() => true)), prev_leaf: maybe(text) }, true);
 const DIRECTORY = object({ epoch: u64, issued_at: u64, revoked_delegates: missing(list(text)), sig_root_ed25519: text, sig_root_slh: text,
   entries: list(object({ registrar: text, issuer_ed25519: text, issuer_mldsa65: text, log_root_slh: text, status_ed25519: missing(text), status_mldsa65: missing(text),
     status_uri: text, distrust_from_leaf: maybe(u64), distrust_root: maybe(text), distrust_status: maybe(text), chains_bound_from_leaf: maybe(u64) }, true)) }, true);
@@ -254,6 +251,14 @@ interface Passport {
   keys: { ed25519: string; mldsa65: string }[];
 }
 
+/** What {@link CLAIMS} has checked. */
+interface Claims {
+  vct: string; iss: string; sub: string; nbf: number; exp: number;
+  capabilities: string[]; scope_ceiling: string[]; keys: { ed25519: string; mldsa65: string }[];
+  status: { status_list: { idx: number; uri: string } }; log: { leaf: string };
+  act_chain?: ActLink[]; mandates?: MandateNode[]; mandates_root?: unknown; mandates_size?: unknown; prev_leaf?: string | null;
+}
+
 function parseChecked(claims: Uint8Array): Passport {
   let raw: unknown;
   try {
@@ -273,58 +278,20 @@ function parseChecked(claims: Uint8Array): Passport {
   }
   if (!Buffer.from(again, "utf8").equals(Buffer.from(claims))) throw new Reject("schema_violation");
   scanForbidden(raw);
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Reject("schema_violation");
-  const o = raw as Record<string, unknown>;
-  denyUnknown(o, ALLOWED_TOP);
+  // Types before names, as the core's typed decode comes before its structure check (D-133): a member that is not even of
+  // the right type is malformed, whatever the names say.
+  if (!CLAIMS(raw)) throw new Reject("schema_violation");
+  const o = raw as Claims;
   if (o.vct !== VCT) throw new Reject("schema_violation");
-  // Types before names, as the core's typed decode comes before its structure check (D-133): a hop or a mandate that is
-  // not even of the right type is malformed, whatever the names say.
-  if (!CLAIM_TYPES(o)) throw new Reject("schema_violation");
-  if (typeof o.sub !== "string" || !parseName(o.sub)) throw new Reject("name_malformed");
-  if (typeof o.iss !== "string" || parseDidRegistrar(o.iss) === null) throw new Reject("name_malformed");
+  if (!parseName(o.sub) || parseDidRegistrar(o.iss) === null) throw new Reject("name_malformed");
   // The subject names the registrar, operator and lineage that signed it (D-104): trust comes from the issuer alone,
   // so a subject in another registrar's namespace is malformed (2026-11-07 review).
   if (o.sub.split("@")[0].slice("ainra:".length) !== o.iss.slice("did:ainra:".length)) throw new Reject("name_malformed");
-  // authority (nested deny_unknown_fields + required fields)
-  denyUnknown(o.authority, ALLOWED_AUTHORITY);
-  reqString((o.authority as Record<string, unknown>).class);
-  reqString((o.authority as Record<string, unknown>).principal_proof);
-  // keys — at least one; each carries BOTH algorithms as non-empty strings; no stray fields
-  const keys = o.keys;
-  if (!Array.isArray(keys) || keys.length === 0) throw new Reject("schema_violation");
-  for (const k of keys) {
-    denyUnknown(k, ALLOWED_KEY);
-    const ke = k as Record<string, unknown>;
-    if (typeof ke.ed25519 !== "string" || ke.ed25519.length === 0) throw new Reject("schema_violation");
-    if (typeof ke.mldsa65 !== "string" || ke.mldsa65.length === 0) throw new Reject("schema_violation");
-  }
-  // nbf/exp are u64 in Rust: a negative, fractional or unsafe number does not decode there (2026-11-07 review).
-  if (!isU64(o.nbf) || !isU64(o.exp) || o.exp <= o.nbf) throw new Reject("schema_violation");
-  // tier and authority.class are closed enums in Rust (MTS §15), and cnf is a required field (any JSON value).
-  if (!["L0", "L1", "L2", "L3", "L4"].includes(o.tier as string)) throw new Reject("schema_violation");
-  if (!["A1", "A2", "A3", "A4"].includes((o.authority as Record<string, unknown>).class as string)) {
-    throw new Reject("schema_violation");
-  }
-  if (!("cnf" in o)) throw new Reject("schema_violation");
-  if ("transfer_history" in o && !Array.isArray(o.transfer_history)) throw new Reject("schema_violation");
-  // capabilities + scope_ceiling are REQUIRED string arrays (Rust has no serde default — review #10)
-  const capabilities = reqStringArray(o.capabilities);
-  const scope_ceiling = reqStringArray(o.scope_ceiling);
-  // status + log shape (mirror the Rust serde structs — review #5)
-  denyUnknown(o.status, ALLOWED_STATUS);
-  const sl = (o.status as Record<string, unknown>).status_list;
-  denyUnknown(sl, ALLOWED_STATUSREF);
-  const idx = (sl as { idx: unknown }).idx;
-  // idx MUST be a non-negative integer (Rust parses it as u64 — a negative/fractional idx fails there, so it must
-  // fail here too, else a negative index would read `statusBits[-1] === undefined` as not-revoked = a bypass).
-  if (typeof idx !== "number" || !Number.isInteger(idx) || idx < 0) throw new Reject("schema_violation");
-  const statusUri = reqString((sl as Record<string, unknown>).uri);
-  denyUnknown(o.log, ALLOWED_LOG);
-  const logLeaf = reqString((o.log as Record<string, unknown>).leaf);
-  reqString((o.log as Record<string, unknown>).root);
-  reqString((o.log as Record<string, unknown>).checkpoint);
-  // act_chain: nested deny-unknown + dual-sig + log_leaf presence + structural linkage (D-012)
-  const act_chain = (o.act_chain as ActLink[]) ?? [];
+  // At least one key, each carrying BOTH algorithms.
+  if (o.keys.length === 0 || o.keys.some((k) => !k.ed25519 || !k.mldsa65)) throw new Reject("schema_violation");
+  if (o.exp <= o.nbf) throw new Reject("schema_violation");
+  // act_chain: both signature pairs and the log anchor on every hop, and structural linkage (D-012)
+  const act_chain = o.act_chain ?? [];
   for (const hop of act_chain) {
     if (!hop.sig_ed25519 || !hop.sig_mldsa65 || !hop.sig_child_ed25519 || !hop.sig_child_mldsa65 || !hop.log_leaf)
       throw new Reject("schema_violation");
@@ -334,8 +301,7 @@ function parseChecked(claims: Uint8Array): Passport {
     if (act_chain[i].from !== act_chain[i - 1].to) throw new Reject("schema_violation");
   }
   if (act_chain.length > 0 && act_chain[act_chain.length - 1].to !== o.sub) throw new Reject("schema_violation");
-  // Static mandates: nested deny-unknown; DYNAMIC (mandates_root/size) is M3 — fail closed (D-013 revised, review #1/#4)
-  const mandates = (o.mandates as MandateNode[]) ?? [];
+  // DYNAMIC mandates (mandates_root/size) are M3 — fail closed (D-013 revised, review #1/#4)
   if (o.mandates_root !== undefined || o.mandates_size !== undefined) throw new Reject("schema_violation");
   // ADR-017 renewal continuity: `prev_leaf` present ⇒ a REISSUE; it must strictly decode to a 32-byte leaf hash
   // (mirrors Rust's `b64::decode_array::<32>` gate — a malformed link would make the renewal chain unwalkable
@@ -347,23 +313,22 @@ function parseChecked(claims: Uint8Array): Passport {
   //     (`b64uEncode(decode(s)) === s`) is REQUIRED — without it a 43-char non-canonical link is accepted here
   //     and rejected by Rust, a fail-open verdict split in the SDK.
   if (o.prev_leaf !== undefined && o.prev_leaf !== null) {
-    if (typeof o.prev_leaf !== "string") throw new Reject("schema_violation");
     const pl = strictB64u(o.prev_leaf);
     if (pl === null || pl.length !== 32 || b64uEncode(pl) !== o.prev_leaf) throw new Reject("schema_violation");
   }
   return {
-    iss: o.iss as string,
-    sub: o.sub as string,
-    nbf: o.nbf as number,
-    exp: o.exp as number,
-    capabilities,
-    scope_ceiling,
-    statusIdx: idx,
-    statusUri,
-    logLeaf,
+    iss: o.iss,
+    sub: o.sub,
+    nbf: o.nbf,
+    exp: o.exp,
+    capabilities: o.capabilities,
+    scope_ceiling: o.scope_ceiling,
+    statusIdx: o.status.status_list.idx,
+    statusUri: o.status.status_list.uri,
+    logLeaf: o.log.leaf,
     act_chain,
-    mandates,
-    keys: keys as { ed25519: string; mldsa65: string }[],
+    mandates: o.mandates ?? [],
+    keys: o.keys,
   };
 }
 
@@ -1327,6 +1292,7 @@ function authenticateCurrency(
   const fh = bundle.fresh_head;
   const wc = bundle.status_delegate_cert;
   if (!fh || !wc) throw new Reject("stale_status"); // currency mode REQUIRES a fresh head (an absent one can't downgrade)
+  if (!readable(fh) || !readable(wc)) throw new Reject("stale_status"); // the core reads each as a record of its own
   const statusHash = strictB64u(fh.status_hash);
   const sigDelegate = strictB64u(fh.sig_delegate);
   const dEd = strictB64u(wc.delegate_ed25519);

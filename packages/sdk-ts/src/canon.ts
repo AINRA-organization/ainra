@@ -3,7 +3,8 @@
 //
 // Scheme: recursively sorted object keys, no whitespace, `JSON.stringify` scalars. Identical rejections to the Rust
 // core (DECISIONS D-003/D-010): floats, non-ASCII object keys (JS UTF-16 .sort() vs Rust UTF-8 BTreeMap diverge on
-// astral-plane keys), and integers outside ±(2^53−1) (JS cannot represent them exactly).
+// astral-plane keys), and integers outside ±(2^53−1) (JS cannot represent them exactly). What the core's parser never
+// reads in the first place is refused here too: see `readable`.
 
 export class CanonError extends Error {}
 
@@ -14,8 +15,23 @@ function isAscii(s: string): boolean {
   return true;
 }
 
+/** The deepest a record may nest, its own outer object counted: the limit of the core's parser (serde_json). */
+const DEEPEST = 127;
+const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+/** Can the core's parser read this at all (D-133)? Half a surrogate pair is not text, and lists and objects nest to
+ *  {@link DEEPEST} at most. `JSON.parse` accepts both, so without this question a record the core refuses is valid here. */
+export function readable(v: unknown, room = DEEPEST): boolean {
+  if (typeof v === "string") return !LONE.test(v);
+  if (v === null || typeof v !== "object") return true;
+  if (room === 0) return false;
+  if (Array.isArray(v)) return v.every((x) => readable(x, room - 1));
+  return Object.entries(v).every(([k, x]) => !LONE.test(k) && readable(x, room - 1));
+}
+
 /** Canonicalize a JSON value to the AINRA canonical string. Throws CanonError on a divergent input. */
 export function canonicalize(v: unknown): string {
+  if (!readable(v)) throw new CanonError("half a surrogate pair, or nested too deep");
   validate(v);
   return enc(v);
 }

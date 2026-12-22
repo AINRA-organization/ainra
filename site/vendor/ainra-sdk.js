@@ -400,7 +400,17 @@ function isAscii(s) {
   for (let i2 = 0; i2 < s.length; i2++) if (s.charCodeAt(i2) > 127) return false;
   return true;
 }
+var DEEPEST = 127;
+var LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+function readable(v, room = DEEPEST) {
+  if (typeof v === "string") return !LONE.test(v);
+  if (v === null || typeof v !== "object") return true;
+  if (room === 0) return false;
+  if (Array.isArray(v)) return v.every((x2) => readable(x2, room - 1));
+  return Object.entries(v).every(([k, x2]) => !LONE.test(k) && readable(x2, room - 1));
+}
 function canonicalize(v) {
+  if (!readable(v)) throw new CanonError("half a surrogate pair, or nested too deep");
   validate(v);
   return enc(v);
 }
@@ -477,8 +487,8 @@ function clean(...arrays) {
 function createView(arr) {
   return new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
 }
-function rotr(word, shift) {
-  return word << 32 - shift | word >>> shift;
+function rotr(word2, shift) {
+  return word2 << 32 - shift | word2 >>> shift;
 }
 var hasHexBuiltin = /* @__PURE__ */ (() => (
   // @ts-ignore
@@ -1393,11 +1403,11 @@ function createHmacDrbg(hashLen, qByteLen, hmacFn) {
   };
   return genUntil;
 }
-function _validateObject(object, fields, optFields = {}) {
-  if (!object || typeof object !== "object")
+function _validateObject(object2, fields, optFields = {}) {
+  if (!object2 || typeof object2 !== "object")
     throw new Error("expected valid options object");
   function checkField(fieldName, expectedType, isOpt) {
-    const val = object[fieldName];
+    const val = object2[fieldName];
     if (isOpt && val === void 0)
       return;
     const current = typeof val;
@@ -4095,9 +4105,9 @@ var crypto2 = typeof globalThis === "object" && "crypto" in globalThis ? globalT
 // node_modules/@noble/post-quantum/node_modules/@noble/hashes/esm/utils.js
 var u32 = (arr) => new Uint32Array(arr.buffer, arr.byteOffset, Math.floor(arr.byteLength / 4));
 var createView2 = (arr) => new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
-var rotr2 = (word, shift) => word << 32 - shift | word >>> shift;
+var rotr2 = (word2, shift) => word2 << 32 - shift | word2 >>> shift;
 var isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
-var byteSwap = (word) => word << 24 & 4278190080 | word << 8 & 16711680 | word >>> 8 & 65280 | word >>> 24 & 255;
+var byteSwap = (word2) => word2 << 24 & 4278190080 | word2 << 8 & 16711680 | word2 >>> 8 & 65280 | word2 >>> 24 & 255;
 function byteSwap32(arr) {
   for (let i2 = 0; i2 < arr.length; i2++) {
     arr[i2] = byteSwap(arr[i2]);
@@ -4453,8 +4463,8 @@ function vecCoder(c, vecLen) {
     }
   };
 }
-function cleanBytes(...list) {
-  for (const t of list) {
+function cleanBytes(...list2) {
+  for (const t of list2) {
     if (Array.isArray(t))
       for (const b of t)
         b.fill(0);
@@ -6090,15 +6100,15 @@ function verifyInclusion(leaf, index, treeSize, proof, root) {
       r = hashNode(p, r);
       if ((fn & 1) === 0) {
         while ((fn & 1) === 0 && fn !== 0) {
-          fn >>= 1;
-          sn >>= 1;
+          fn = Math.floor(fn / 2);
+          sn = Math.floor(sn / 2);
         }
       }
     } else {
       r = hashNode(r, p);
     }
-    fn >>= 1;
-    sn >>= 1;
+    fn = Math.floor(fn / 2);
+    sn = Math.floor(sn / 2);
   }
   return sn === 0 && eq2(r, root);
 }
@@ -6242,8 +6252,8 @@ function signatureBase(req, components, p) {
     if (v === null) return null;
     lines.push(`"${c}": ${v}`);
   }
-  const list = components.map((c) => `"${c}"`).join(" ");
-  lines.push(`"@signature-params": (${list});created=${p.created};keyid="${p.keyid}";alg="${SIG_ALG}";nonce="${p.nonce}"`);
+  const list2 = components.map((c) => `"${c}"`).join(" ");
+  lines.push(`"@signature-params": (${list2});created=${p.created};keyid="${p.keyid}";alg="${SIG_ALG}";nonce="${p.nonce}"`);
   return lines.join("\n");
 }
 async function signPresentation(args) {
@@ -6603,34 +6613,7 @@ var FORBIDDEN_KEYS = /* @__PURE__ */ new Set([
   "wallet",
   "iban"
 ]);
-var ALLOWED_TOP = /* @__PURE__ */ new Set([
-  "vct",
-  "iss",
-  "sub",
-  "nbf",
-  "exp",
-  "authority",
-  "tier",
-  "capabilities",
-  "scope_ceiling",
-  "keys",
-  "cnf",
-  "status",
-  "log",
-  "act_chain",
-  "mandates",
-  "mandates_root",
-  "mandates_size",
-  "transfer_history",
-  "prev_leaf"
-]);
-var ALLOWED_AUTHORITY = /* @__PURE__ */ new Set(["class", "principal_proof"]);
-var ALLOWED_KEY = /* @__PURE__ */ new Set(["ed25519", "mldsa65"]);
-var ALLOWED_STATUS = /* @__PURE__ */ new Set(["status_list"]);
 var ALLOWED_STATUSREF = /* @__PURE__ */ new Set(["idx", "uri"]);
-var ALLOWED_LOG = /* @__PURE__ */ new Set(["leaf", "root", "checkpoint"]);
-var ALLOWED_HOP = /* @__PURE__ */ new Set(["from", "to", "granted", "exp", "sig_ed25519", "sig_mldsa65", "sig_child_ed25519", "sig_child_mldsa65", "log_leaf"]);
-var ALLOWED_MANDATE = /* @__PURE__ */ new Set(["id", "parent"]);
 var VCT = "ainra/passport/v1";
 function denyUnknown(o, allowed) {
   if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Reject("schema_violation");
@@ -6654,6 +6637,106 @@ function scanForbidden(v) {
     }
   }
 }
+var text = (x2) => typeof x2 === "string" && readable(x2);
+var u642 = (x2) => typeof x2 === "number" && Number.isInteger(x2) && x2 >= 0 && x2 < 2 ** 64 && !Object.is(x2, -0);
+var list = (t) => (x2) => Array.isArray(x2) && x2.every(t);
+var maybe = (t) => (x2) => x2 === void 0 || x2 === null || t(x2);
+var missing = (t) => (x2) => x2 === void 0 || t(x2);
+var object = (members2, closed = false) => {
+  const need = Object.entries(members2);
+  return (x2) => typeof x2 === "object" && x2 !== null && !Array.isArray(x2) && need.every(([k, t]) => t(x2[k])) && (!closed || Object.keys(x2).every((k) => Object.hasOwn(members2, k)));
+};
+var word = (...names) => (x2) => names.includes(x2);
+var PAIR = { ed25519: text, mldsa65: text };
+var CHECKPOINT_SIG = object({
+  mode: text,
+  slh: maybe(text),
+  sig_ed25519: maybe(text),
+  cert: maybe(object({ delegate_ed25519: text, scopes: list(text), nbf: u642, exp: u642, sig_slh: text }))
+});
+var LOGGED = { leaf_index: u642, inclusion_proof: list(text) };
+var PROVEN = { ...LOGGED, checkpoint: object({ origin: text, size: u642, root: text }), checkpoint_sig: CHECKPOINT_SIG };
+var STATUS_MEMBERS = { status_list: text, status_len: u642, status_issued_at: u642, status_uri: maybe(text), status_sig_ed25519: maybe(text), status_sig_mldsa65: maybe(text) };
+var STATUS = object(STATUS_MEMBERS);
+var INSTANCE = object({
+  sub: text,
+  iid: text,
+  ikey: object(PAIR),
+  nbf: u642,
+  exp: u642,
+  capabilities: list(text),
+  aud: text,
+  passport_leaf: text,
+  sig: object(PAIR),
+  pop: object({ aud: text, nonce: text, ts: u642, sig: object(PAIR) })
+});
+var BUNDLE = object({
+  claims: text,
+  issuer_sig: object(PAIR),
+  chain_keys: list(object(PAIR)),
+  ...PROVEN,
+  ...STATUS_MEMBERS,
+  chain_parties: missing(list(object({ claims: text, issuer_sig: object(PAIR), ...LOGGED }))),
+  hop_proofs: list(object({ leaf_index: u642, proof: list(text) })),
+  instance: maybe(INSTANCE)
+});
+var LINK = object({ claims: text, registrar_sig: object(PAIR), ...PROVEN, ...STATUS_MEMBERS });
+var RECEIPT = object({ registrar: text, statement: text, ...PROVEN });
+var STATUSREF = object({ idx: u642, uri: text }, true);
+var CLAIMS = object({
+  vct: text,
+  iss: text,
+  sub: text,
+  nbf: u642,
+  exp: u642,
+  authority: object({ class: word("A1", "A2", "A3", "A4"), principal_proof: text }, true),
+  tier: word("L0", "L1", "L2", "L3", "L4"),
+  capabilities: list(text),
+  scope_ceiling: list(text),
+  keys: list(object(PAIR, true)),
+  cnf: (x2) => x2 !== void 0,
+  status: object({ status_list: STATUSREF }, true),
+  log: object({ leaf: text, root: text, checkpoint: text }, true),
+  act_chain: missing(list(object({
+    from: text,
+    to: text,
+    granted: list(text),
+    exp: u642,
+    sig_ed25519: text,
+    sig_mldsa65: text,
+    sig_child_ed25519: text,
+    sig_child_mldsa65: text,
+    log_leaf: text
+  }, true))),
+  mandates: missing(list(object({ id: text, parent: maybe(text) }, true))),
+  mandates_root: maybe(text),
+  mandates_size: maybe(u642),
+  transfer_history: missing(list(() => true)),
+  prev_leaf: maybe(text)
+}, true);
+var DIRECTORY = object({
+  epoch: u642,
+  issued_at: u642,
+  revoked_delegates: missing(list(text)),
+  sig_root_ed25519: text,
+  sig_root_slh: text,
+  entries: list(object({
+    registrar: text,
+    issuer_ed25519: text,
+    issuer_mldsa65: text,
+    log_root_slh: text,
+    status_ed25519: missing(text),
+    status_mldsa65: missing(text),
+    status_uri: text,
+    distrust_from_leaf: maybe(u642),
+    distrust_root: maybe(text),
+    distrust_status: maybe(text),
+    chains_bound_from_leaf: maybe(u642)
+  }, true))
+}, true);
+function bundleShape(b) {
+  if (!BUNDLE(b)) throw new Reject("schema_violation");
+}
 function parseChecked(claims) {
   let raw;
   try {
@@ -6669,64 +6752,25 @@ function parseChecked(claims) {
   }
   if (!Buffer.from(again, "utf8").equals(Buffer.from(claims))) throw new Reject("schema_violation");
   scanForbidden(raw);
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new Reject("schema_violation");
+  if (!CLAIMS(raw)) throw new Reject("schema_violation");
   const o = raw;
-  for (const k of Object.keys(o)) if (!ALLOWED_TOP.has(k)) throw new Reject("schema_violation");
   if (o.vct !== VCT) throw new Reject("schema_violation");
-  if (typeof o.sub !== "string" || !parseName(o.sub)) throw new Reject("name_malformed");
-  if (typeof o.iss !== "string" || parseDidRegistrar(o.iss) === null) throw new Reject("name_malformed");
+  if (!parseName(o.sub) || parseDidRegistrar(o.iss) === null) throw new Reject("name_malformed");
   if (o.sub.split("@")[0].slice("ainra:".length) !== o.iss.slice("did:ainra:".length)) throw new Reject("name_malformed");
-  denyUnknown(o.authority, ALLOWED_AUTHORITY);
-  reqString(o.authority.class);
-  reqString(o.authority.principal_proof);
-  const keys = o.keys;
-  if (!Array.isArray(keys) || keys.length === 0) throw new Reject("schema_violation");
-  for (const k of keys) {
-    denyUnknown(k, ALLOWED_KEY);
-    const ke = k;
-    if (typeof ke.ed25519 !== "string" || ke.ed25519.length === 0) throw new Reject("schema_violation");
-    if (typeof ke.mldsa65 !== "string" || ke.mldsa65.length === 0) throw new Reject("schema_violation");
-  }
-  if (!isU64(o.nbf) || !isU64(o.exp) || o.exp <= o.nbf) throw new Reject("schema_violation");
-  if (!["L0", "L1", "L2", "L3", "L4"].includes(o.tier)) throw new Reject("schema_violation");
-  if (!["A1", "A2", "A3", "A4"].includes(o.authority.class)) {
-    throw new Reject("schema_violation");
-  }
-  if (!("cnf" in o)) throw new Reject("schema_violation");
-  if ("transfer_history" in o && !Array.isArray(o.transfer_history)) throw new Reject("schema_violation");
-  const capabilities = reqStringArray(o.capabilities);
-  const scope_ceiling = reqStringArray(o.scope_ceiling);
-  denyUnknown(o.status, ALLOWED_STATUS);
-  const sl = o.status.status_list;
-  denyUnknown(sl, ALLOWED_STATUSREF);
-  const idx = sl.idx;
-  if (typeof idx !== "number" || !Number.isInteger(idx) || idx < 0) throw new Reject("schema_violation");
-  const statusUri = reqString(sl.uri);
-  denyUnknown(o.log, ALLOWED_LOG);
-  const logLeaf = reqString(o.log.leaf);
-  reqString(o.log.root);
-  reqString(o.log.checkpoint);
-  if (o.act_chain !== void 0 && !Array.isArray(o.act_chain)) throw new Reject("schema_violation");
+  if (o.keys.length === 0 || o.keys.some((k) => !k.ed25519 || !k.mldsa65)) throw new Reject("schema_violation");
+  if (o.exp <= o.nbf) throw new Reject("schema_violation");
   const act_chain = o.act_chain ?? [];
   for (const hop of act_chain) {
-    denyUnknown(hop, ALLOWED_HOP);
-    if (!reqString(hop.from) || !parseName(hop.from)) throw new Reject("name_malformed");
-    if (!reqString(hop.to) || !parseName(hop.to)) throw new Reject("name_malformed");
-    reqStringArray(hop.granted);
-    if (!isU64(hop.exp)) throw new Reject("schema_violation");
     if (!hop.sig_ed25519 || !hop.sig_mldsa65 || !hop.sig_child_ed25519 || !hop.sig_child_mldsa65 || !hop.log_leaf)
       throw new Reject("schema_violation");
+    if (!parseName(hop.from) || !parseName(hop.to)) throw new Reject("name_malformed");
   }
   for (let i2 = 1; i2 < act_chain.length; i2++) {
     if (act_chain[i2].from !== act_chain[i2 - 1].to) throw new Reject("schema_violation");
   }
   if (act_chain.length > 0 && act_chain[act_chain.length - 1].to !== o.sub) throw new Reject("schema_violation");
-  const mandates = o.mandates ?? [];
-  if (o.mandates !== void 0 && !Array.isArray(o.mandates)) throw new Reject("schema_violation");
-  for (const n of mandates) denyUnknown(n, ALLOWED_MANDATE);
   if (o.mandates_root !== void 0 || o.mandates_size !== void 0) throw new Reject("schema_violation");
   if (o.prev_leaf !== void 0 && o.prev_leaf !== null) {
-    if (typeof o.prev_leaf !== "string") throw new Reject("schema_violation");
     const pl = strictB64u(o.prev_leaf);
     if (pl === null || pl.length !== 32 || b64uEncode(pl) !== o.prev_leaf) throw new Reject("schema_violation");
   }
@@ -6735,14 +6779,14 @@ function parseChecked(claims) {
     sub: o.sub,
     nbf: o.nbf,
     exp: o.exp,
-    capabilities,
-    scope_ceiling,
-    statusIdx: idx,
-    statusUri,
-    logLeaf,
+    capabilities: o.capabilities,
+    scope_ceiling: o.scope_ceiling,
+    statusIdx: o.status.status_list.idx,
+    statusUri: o.status.status_list.uri,
+    logLeaf: o.log.leaf,
     act_chain,
-    mandates,
-    keys
+    mandates: o.mandates ?? [],
+    keys: o.keys
   };
 }
 var FRESHNESS_MAX = Object.assign(/* @__PURE__ */ Object.create(null), { F1: 30, F2: 300, F3: 86400 });
@@ -6836,9 +6880,15 @@ function dec(s, reason = "schema_violation") {
   if (b === null) throw new Reject(reason);
   return b;
 }
-function decodeFingerprints(list) {
+function dec32(s) {
+  const b = dec(s);
+  if (b.length !== 32) throw new Reject("schema_violation");
+  return b;
+}
+var utf8Length = (s) => new TextEncoder().encode(s).length;
+function decodeFingerprints(list2) {
   const out = [];
-  for (const s of list) {
+  for (const s of list2) {
     const b = strictB64u(s);
     if (b === null || b.length !== 32) return null;
     out.push(b64uEncode(b));
@@ -6846,16 +6896,15 @@ function decodeFingerprints(list) {
   return out;
 }
 function verifyCheckpointSig(logRootKey, cp, sig, now) {
-  const cpMsg = new TextEncoder().encode(canonicalize({ origin: cp.origin, root: cp.rootB64, size: cp.size }));
+  let cpMsg;
+  try {
+    cpMsg = new TextEncoder().encode(canonicalize({ origin: cp.origin, root: cp.rootB64, size: cp.size }));
+  } catch {
+    return false;
+  }
   if (sig.mode === "root") return slhVerify(logRootKey, cpMsg, sig.slh);
   const c = sig.cert;
-  const certMsg = new TextEncoder().encode(
-    canonicalize({ delegate: b64uEncode(c.delegateEd25519), exp: c.exp, nbf: c.nbf, scopes: c.scopes })
-  );
-  if (!slhVerify(logRootKey, certMsg, c.sigSlh)) return false;
-  if (c.exp <= c.nbf || c.exp - c.nbf > DELEGATE_CERT_MAX_SECS) return false;
-  if (now < c.nbf || now >= c.exp) return false;
-  if (!c.scopes.includes(SCOPE_CHECKPOINT)) return false;
+  if (!verifyDelegateCert(c, logRootKey, now, SCOPE_CHECKPOINT)) return false;
   return ed25519Verify(c.delegateEd25519, cpMsg, sig.sigEd25519);
 }
 var SCOPE_DELTA = "delta-countersign";
@@ -7002,16 +7051,17 @@ function verifyInner(pres, anchors) {
   }
   checkParties(pres, p, reg, registrar);
   if (pres.instance) {
-    verifyInstance(pres.instance.ic, pres.instance.pop, p, expectedLeaf, pres.now, pres.audience ?? "");
+    const pkey = { ed25519: dec32(p.keys[0].ed25519), mldsa65: dec(p.keys[0].mldsa65) };
+    verifyInstance(pres.instance.ic, pres.instance.pop, p, pkey, expectedLeaf, pres.now, pres.audience ?? "");
   }
 }
-function verifyInstance(ic, pop, p, passportLeaf, now, expectedAud) {
+function verifyInstance(ic, pop, p, pkey, passportLeaf, now, expectedAud) {
+  if (utf8Length(ic.iid) > MAX_IID_LEN || ic.capabilities.length > MAX_CAPABILITIES || p.capabilities.length > MAX_CAPABILITIES)
+    throw new Reject("schema_violation");
   if (ic.sub !== p.sub || !eqBytes(ic.passportLeaf, passportLeaf)) throw new Reject("instance_sig_invalid");
   if (ic.exp <= ic.nbf || ic.exp - ic.nbf > INSTANCE_CRED_DEFAULT_SECS) throw new Reject("instance_expired");
   if (now < ic.nbf || now >= ic.exp) throw new Reject("instance_expired");
-  if (ic.capabilities.length > MAX_CAPABILITIES || p.capabilities.length > MAX_CAPABILITIES) throw new Reject("schema_violation");
   if (!ic.capabilities.every((c) => p.capabilities.includes(c))) throw new Reject("instance_scope_exceeds");
-  const pkey = { ed25519: dec(p.keys[0].ed25519, "instance_sig_invalid"), mldsa65: dec(p.keys[0].mldsa65, "instance_sig_invalid") };
   if (verifyHybrid(pkey, instanceSigningBytes(ic), ic.sig)) throw new Reject("instance_sig_invalid");
   if (expectedAud === "" || ic.aud === "" || pop.aud === "") throw new Reject("instance_pop_invalid");
   if (ic.aud !== expectedAud || pop.aud !== expectedAud) throw new Reject("instance_pop_invalid");
@@ -7072,11 +7122,12 @@ function eqBytes(a, b) {
 }
 function decodeCheckpointSig(w) {
   if (w.mode === "root") return { mode: "root", slh: dec(w.slh ?? "") };
+  if (w.mode !== "delegate" || !w.cert) throw new Reject("schema_violation");
   const c = w.cert;
   return {
     mode: "delegate",
     cert: {
-      delegateEd25519: dec(c.delegate_ed25519),
+      delegateEd25519: dec32(c.delegate_ed25519),
       scopes: c.scopes,
       nbf: c.nbf,
       exp: c.exp,
@@ -7086,71 +7137,58 @@ function decodeCheckpointSig(w) {
   };
 }
 function decodeInstance(i2) {
-  const int = (v) => {
-    if (typeof v !== "number" || !Number.isInteger(v) || Object.is(v, -0) || v < 0) throw new Reject("schema_violation");
-    return v;
-  };
-  const str = (v) => {
-    if (typeof v !== "string") throw new Reject("schema_violation");
-    return v;
-  };
-  if (!i2.pop || typeof i2.pop !== "object") throw new Reject("schema_violation");
-  if (!Array.isArray(i2.capabilities) || i2.capabilities.some((c) => typeof c !== "string"))
-    throw new Reject("schema_violation");
-  if (typeof i2.iid !== "string" || i2.iid.length > MAX_IID_LEN) throw new Reject("schema_violation");
-  if (i2.capabilities.length > MAX_CAPABILITIES) throw new Reject("schema_violation");
+  if (!INSTANCE(i2)) throw new Reject("schema_violation");
+  if (utf8Length(i2.iid) > MAX_IID_LEN || i2.capabilities.length > MAX_CAPABILITIES) throw new Reject("schema_violation");
+  return instanceParts(i2);
+}
+function instanceParts(i2) {
   return {
     ic: {
-      sub: str(i2.sub),
-      iid: str(i2.iid),
-      ikey: { ed25519: dec(i2.ikey.ed25519), mldsa65: dec(i2.ikey.mldsa65) },
-      nbf: int(i2.nbf),
-      exp: int(i2.exp),
+      sub: i2.sub,
+      iid: i2.iid,
+      ikey: { ed25519: dec32(i2.ikey.ed25519), mldsa65: dec(i2.ikey.mldsa65) },
+      nbf: i2.nbf,
+      exp: i2.exp,
       capabilities: i2.capabilities,
-      aud: str(i2.aud),
-      passportLeaf: dec(i2.passport_leaf),
+      aud: i2.aud,
+      passportLeaf: dec32(i2.passport_leaf),
       sig: { ed25519: dec(i2.sig.ed25519), mldsa65: dec(i2.sig.mldsa65) }
     },
     pop: {
-      aud: str(i2.pop.aud),
-      nonce: str(i2.pop.nonce),
-      ts: int(i2.pop.ts),
+      aud: i2.pop.aud,
+      nonce: i2.pop.nonce,
+      ts: i2.pop.ts,
       sig: { ed25519: dec(i2.pop.sig.ed25519), mldsa65: dec(i2.pop.sig.mldsa65) }
     }
   };
 }
-function decodePresentation(pr, revoked, now, audience) {
-  if (!isU64(pr.leaf_index) || !pr.hop_proofs.every((hp) => isU64(hp.leaf_index))) throw new Reject("schema_violation");
-  const parties = pr.chain_parties ?? [];
-  if (!Array.isArray(parties) || !parties.every((w) => isU64(w.leaf_index))) throw new Reject("schema_violation");
-  if (!isU64(pr.checkpoint?.size) || !isU64(pr.status_issued_at)) throw new Reject("schema_violation");
+function decodePresentation(pr, statusBits, revoked, now, audience) {
   return {
     claims: dec(pr.claims),
     issuerSig: { ed25519: dec(pr.issuer_sig.ed25519), mldsa65: dec(pr.issuer_sig.mldsa65) },
     now,
-    chainKeys: pr.chain_keys.map((k) => ({ ed25519: dec(k.ed25519), mldsa65: dec(k.mldsa65) })),
-    chainParties: parties.map((w) => ({
+    chainKeys: pr.chain_keys.map((k) => ({ ed25519: dec32(k.ed25519), mldsa65: dec(k.mldsa65) })),
+    chainParties: (pr.chain_parties ?? []).map((w) => ({
       claims: dec(w.claims),
       issuerSig: { ed25519: dec(w.issuer_sig.ed25519), mldsa65: dec(w.issuer_sig.mldsa65) },
       leafIndex: w.leaf_index,
-      inclusionProof: w.inclusion_proof.map((x2) => dec(x2))
+      inclusionProof: w.inclusion_proof.map((x2) => dec32(x2))
     })),
-    hopProofs: pr.hop_proofs.map((hp) => ({ leafIndex: hp.leaf_index, proof: hp.proof.map((s) => dec(s)) })),
-    statusBits: unpackStatus(dec(pr.status_list), pr.status_len),
+    hopProofs: pr.hop_proofs.map((hp) => ({ leafIndex: hp.leaf_index, proof: hp.proof.map((s) => dec32(s)) })),
+    statusBits,
     statusBitLen: pr.status_len,
     statusIssuedAt: pr.status_issued_at,
-    // Read here only for the fixture path (a vector pins its class); the Verifier overwrites it with its own.
-    freshness: pr.freshness,
-    checkpoint: { origin: pr.checkpoint.origin, size: pr.checkpoint.size, root: dec(pr.checkpoint.root), rootB64: pr.checkpoint.root },
+    freshness: "F1",
+    // the strictest, until the caller says its own
+    checkpoint: { origin: pr.checkpoint.origin, size: pr.checkpoint.size, root: dec32(pr.checkpoint.root), rootB64: pr.checkpoint.root },
     checkpointSig: decodeCheckpointSig(pr.checkpoint_sig),
     leafIndex: pr.leaf_index,
-    inclusionProof: pr.inclusion_proof.map((s) => dec(s)),
+    inclusionProof: pr.inclusion_proof.map((s) => dec32(s)),
     mandatePath: [],
     mandateProofs: [],
-    // Likewise: a vector's revocation set; the Verifier replaces it with the empty authenticated set.
-    mandateRevocations: new Set(pr.mandate_revocations),
+    mandateRevocations: /* @__PURE__ */ new Set(),
     revokedDelegates: revoked,
-    instance: pr.instance ? decodeInstance(pr.instance) : void 0,
+    instance: pr.instance ? instanceParts(pr.instance) : void 0,
     audience
   };
 }
@@ -7175,7 +7213,11 @@ function runVector(v) {
       }
     }
     const revoked = new Set(decodeFingerprints(pr.revoked_delegates ?? []) ?? (pr.revoked_delegates ?? []));
-    return verify(decodePresentation(pr, revoked, pr.now, pr.audience ?? ""), anchors);
+    bundleShape(pr);
+    const pres = decodePresentation(pr, unpackStatus(dec(pr.status_list), pr.status_len), revoked, pr.now, pr.audience ?? "");
+    pres.freshness = pr.freshness;
+    pres.mandateRevocations = new Set(pr.mandate_revocations);
+    return verify(pres, anchors);
   } catch (e) {
     if (e instanceof Reject) return invalid(e.reason);
     throw e;
@@ -7194,9 +7236,6 @@ function authenticateStatus(info, claimedUri, bundle) {
       throw new Reject("registrar_distrusted");
     }
     if (uri !== info.statusUri || !eqBytes(digest, info.distrustStatus)) throw new Reject("registrar_distrusted");
-    for (const s of [bundle.status_sig_ed25519, bundle.status_sig_mldsa65]) {
-      if (s !== void 0 && s !== null && !wellFormed(s)) throw new Reject("schema_violation");
-    }
     if (strictB64u(bundle.status_list) === null) throw new Reject("stale_status");
     return "root";
   }
@@ -7223,6 +7262,7 @@ function authenticateCurrency(info, bundle, now, seqSeen, revokedDelegates) {
   const fh = bundle.fresh_head;
   const wc = bundle.status_delegate_cert;
   if (!fh || !wc) throw new Reject("stale_status");
+  if (!readable(fh) || !readable(wc)) throw new Reject("stale_status");
   const statusHash = strictB64u(fh.status_hash);
   const sigDelegate = strictB64u(fh.sig_delegate);
   const dEd = strictB64u(wc.delegate_ed25519);
@@ -7306,7 +7346,7 @@ var Verifier = class _Verifier {
    * The presenter cannot dictate any of these. Never throws. */
   verify(bundle, now) {
     try {
-      statusShape(bundle);
+      bundleShape(bundle);
       const p = parseChecked(dec(bundle.claims));
       const registrar = parseDidRegistrar(p.iss);
       if (registrar === null) throw new Reject("name_malformed");
@@ -7314,9 +7354,9 @@ var Verifier = class _Verifier {
       const info = this.anchors[registrar];
       if (!info.statusKey) throw new Reject("stale_status");
       const by = authenticateStatus(info, p.statusUri, bundle);
+      const packed = unpackStatus(dec(bundle.status_list, "stale_status"), bundle.status_len);
       if (this.currency && by === "registrar") authenticateCurrency(info, bundle, now, this.seqSeen, this.revokedDelegates);
-      const pres = decodePresentation(bundle, this.revokedDelegates, now, this.audience);
-      pres.mandateRevocations = /* @__PURE__ */ new Set();
+      const pres = decodePresentation(bundle, packed, this.revokedDelegates, now, this.audience);
       pres.freshness = this.freshness;
       if (by === "root") pres.statusIssuedAt = now;
       return applyGatePolicy(verify(pres, this.anchors), p.sub, this.directoryIssuedAt, now, this.policy);
@@ -7352,12 +7392,12 @@ var Verifier = class _Verifier {
       const b = { ...passport, ...status };
       if (this.currency) return this.verify(b, t);
       try {
-        statusShape(b);
-        const list = this.knownList(info, p.statusUri, b);
+        if (!STATUS(b)) throw new Reject("schema_violation");
+        const list2 = this.knownList(info, p.statusUri, b);
         if (t < p.nbf) return invalid("not_yet_valid");
         if (t >= p.exp) return invalid("expired");
-        if (list.by === "registrar" && (list.issuedAt > t || t - list.issuedAt > FRESHNESS_MAX[this.freshness])) return invalid("stale_status");
-        if (statusBit(list.packed, list.len, p.statusIdx)) return invalid("revoked");
+        if (list2.by === "registrar" && (list2.issuedAt > t || t - list2.issuedAt > FRESHNESS_MAX[this.freshness])) return invalid("stale_status");
+        if (statusBit(list2.packed, list2.len, p.statusIdx)) return invalid("revoked");
         if (cert && (t < cert.nbf || t >= cert.exp)) return invalid("checkpoint_invalid");
         if (parties.some((q) => t < q.nbf || t >= q.exp)) return invalid("chain_party_unbound");
         return applyGatePolicy(VALID, p.sub, this.directoryIssuedAt, t, this.policy);
@@ -7471,11 +7511,13 @@ function pinnedHeadHolds(reg, size, root) {
   throw new Reject("registrar_distrusted");
 }
 function verifyDirectory(d, rootEd25519, rootSlh) {
+  if (!DIRECTORY(d)) return null;
   const revoked = d.revoked_delegates ?? [];
+  const entries = d.entries.map((e) => ({ status_ed25519: "", status_mldsa65: "", ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== null)) }));
   let msg;
   try {
     msg = new TextEncoder().encode(
-      canonicalize({ entries: d.entries, epoch: d.epoch, issued_at: d.issued_at, revoked_delegates: revoked })
+      canonicalize({ entries, epoch: d.epoch, issued_at: d.issued_at, revoked_delegates: revoked })
     );
   } catch {
     return null;
@@ -7494,12 +7536,12 @@ function verifyDirectory(d, rootEd25519, rootSlh) {
     return null;
   }
   if (!slhVerify(rootSlh, msg, slhSig)) return null;
-  for (const e of d.entries) if (e.registrar.length === 0 || !/^[\x00-\x7f]*$/.test(e.registrar)) return null;
-  for (let i2 = 1; i2 < d.entries.length; i2++) {
-    if (d.entries[i2 - 1].registrar >= d.entries[i2].registrar) return null;
+  for (const e of entries) if (e.registrar.length === 0 || !/^[\x00-\x7f]*$/.test(e.registrar)) return null;
+  for (let i2 = 1; i2 < entries.length; i2++) {
+    if (entries[i2 - 1].registrar >= entries[i2].registrar) return null;
   }
   const anchors = /* @__PURE__ */ Object.create(null);
-  for (const e of d.entries) {
+  for (const e of entries) {
     const ed = strictB64u(e.issuer_ed25519);
     const ml = strictB64u(e.issuer_mldsa65);
     const lr = strictB64u(e.log_root_slh);
@@ -7510,18 +7552,14 @@ function verifyDirectory(d, rootEd25519, rootSlh) {
       logRootKey: lr,
       distrustFromLeaf: e.distrust_from_leaf
     };
-    if (e.distrust_from_leaf !== void 0 && !isU64(e.distrust_from_leaf)) return null;
-    if (e.chains_bound_from_leaf !== void 0) {
-      if (!isU64(e.chains_bound_from_leaf)) return null;
-      info.chainsBoundFromLeaf = e.chains_bound_from_leaf;
-    }
+    if (e.chains_bound_from_leaf !== void 0) info.chainsBoundFromLeaf = e.chains_bound_from_leaf;
     if (e.distrust_root !== void 0) {
-      const pr = typeof e.distrust_root === "string" ? strictB64u(e.distrust_root) : null;
+      const pr = strictB64u(e.distrust_root);
       if (pr === null || pr.length !== 32 || info.distrustFromLeaf === void 0) return null;
       info.distrustRoot = pr;
     }
     if (e.distrust_status !== void 0) {
-      const ps = typeof e.distrust_status === "string" ? strictB64u(e.distrust_status) : null;
+      const ps = strictB64u(e.distrust_status);
       if (ps === null || ps.length !== 32 || info.distrustRoot === void 0) return null;
       info.distrustStatus = ps;
     }
@@ -7621,7 +7659,7 @@ function verdictEvent(pres, verdict, now) {
   } catch {
   }
   const inst = pres.instance;
-  const instance_iid = typeof inst?.iid === "string" && inst.iid.length <= MAX_IID_LEN ? inst.iid : null;
+  const instance_iid = typeof inst?.iid === "string" && utf8Length(inst.iid) <= MAX_IID_LEN ? inst.iid : null;
   const instance_exp = typeof inst?.exp === "number" ? inst.exp : null;
   return { status: verdict.verdict, reason: verdict.verdict === "valid" ? null : verdict.reason, name, number, tier, freshness_age_s: age, instance_iid, instance_exp };
 }
@@ -7670,14 +7708,6 @@ var ALLOWED_LINK = /* @__PURE__ */ new Set(["v", "registrar", "passport", "subje
 var REQUIRED_LINK_SUBJECT = /* @__PURE__ */ new Set(["kind", "alg", "thumbprint"]);
 var ALLOWED_LINK_SUBJECT = /* @__PURE__ */ new Set([...REQUIRED_LINK_SUBJECT, "iss"]);
 var ALLOWED_LINK_LOG = /* @__PURE__ */ new Set(["leaf"]);
-function wellFormed(s) {
-  return typeof s === "string" && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
-}
-function statusShape(b) {
-  const n = (x2) => typeof x2 === "number" && Number.isInteger(x2) && x2 >= 0 && x2 < 2 ** 64;
-  const opt = (x2) => x2 === void 0 || x2 === null || wellFormed(x2);
-  if (!wellFormed(b.status_list) || !n(b.status_len) || !n(b.status_issued_at) || !opt(b.status_uri) || !opt(b.status_sig_ed25519) || !opt(b.status_sig_mldsa65)) throw new Reject("schema_violation");
-}
 function isU64(v) {
   return typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 }
@@ -7792,6 +7822,7 @@ function issuerLinkPopSigningBytes(registrar, passport, thumbprint, iss, nbf) {
   return new TextEncoder().encode(canonicalize({ purpose: ISSUER_LINK_POP_PURPOSE, registrar, passport, thumbprint, iss, nbf }));
 }
 function verifyLinkInner(w, anchors, revokedDelegates, presentedKey, now, freshness, capability, issuer) {
+  if (!LINK(w)) throw new Reject("schema_violation");
   const raw = dec(w.claims);
   const c = parseLinkChecked(raw);
   if (!Object.hasOwn(anchors, c.registrar)) throw new Reject("unknown_registrar");
@@ -7804,15 +7835,9 @@ function verifyLinkInner(w, anchors, revokedDelegates, presentedKey, now, freshn
     return unpackStatus(z, w.status_len);
   })();
   const sig = { ed25519: dec(w.registrar_sig.ed25519), mldsa65: dec(w.registrar_sig.mldsa65) };
-  const cpRoot = dec(w.checkpoint.root);
-  if (cpRoot.length !== 32) throw new Reject("schema_violation");
+  const cpRoot = dec32(w.checkpoint.root);
   const cpSig = decodeCheckpointSig(w.checkpoint_sig);
-  const proof = w.inclusion_proof.map((h) => {
-    const b = dec(h);
-    if (b.length !== 32) throw new Reject("schema_violation");
-    return b;
-  });
-  if (!isU64(w.leaf_index) || !isU64(w.status_issued_at) || !isU64(w.checkpoint.size)) throw new Reject("schema_violation");
+  const proof = w.inclusion_proof.map(dec32);
   if (now < c.nbf) throw new Reject("not_yet_valid");
   if (now >= c.exp) throw new Reject("expired");
   const r = verifyHybrid(reg.issuerKey, raw, sig);
@@ -8051,19 +8076,13 @@ function signHeadStatement(lastLine, gatePublic, sign) {
   return canonicalize({ ...h, sig: b64uEncode(sign(headSigningBytes(h))) });
 }
 function verifyHeadReceiptInner(r, anchors, revokedDelegates, gateKey, now) {
-  if (r === null || typeof r !== "object" || typeof r.statement !== "string" || typeof r.registrar !== "string") throw new Reject("schema_violation");
+  if (!RECEIPT(r)) throw new Reject("schema_violation");
+  const cpRoot = dec32(r.checkpoint.root);
+  const cpSig = decodeCheckpointSig(r.checkpoint_sig);
+  const proof = r.inclusion_proof.map(dec32);
   const h = verifyHeadInner(r.statement, gateKey);
   if (!Object.hasOwn(anchors, r.registrar)) throw new Reject("unknown_registrar");
   const reg = anchors[r.registrar];
-  if (!r.checkpoint || !isU64(r.leaf_index) || !isU64(r.checkpoint.size) || !Array.isArray(r.inclusion_proof)) throw new Reject("schema_violation");
-  const cpRoot = dec(r.checkpoint.root);
-  if (cpRoot.length !== 32) throw new Reject("schema_violation");
-  const cpSig = decodeCheckpointSig(r.checkpoint_sig);
-  const proof = r.inclusion_proof.map((x2) => {
-    const b = dec(x2);
-    if (b.length !== 32) throw new Reject("schema_violation");
-    return b;
-  });
   if (!verifyCheckpointSig(reg.logRootKey, { origin: r.checkpoint.origin, rootB64: r.checkpoint.root, size: r.checkpoint.size }, cpSig, now))
     throw new Reject("checkpoint_invalid");
   if (cpSig.mode === "delegate" && revokedDelegates.has(certFingerprintB64(cpSig.cert))) throw new Reject("checkpoint_invalid");

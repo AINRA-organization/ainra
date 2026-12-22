@@ -5,7 +5,9 @@
 //! members in order (`["A2","proof"]` for an authority), and a variant without data as an object (`{"A2":null}`), even
 //! under `deny_unknown_fields`. No other implementation of this protocol reads either, so a passport an accredited
 //! registrar had signed that way was valid here and `schema_violation` in the TypeScript and Python verifiers (D-133).
-//! Everything that decodes outside bytes into one of our types does it through this module.
+//! Everything a verifier is shown (passports, links, decision records, directories, and the bundles around them) is
+//! decoded through this module. What a registrar or a witness is asked for at its own doors is plain serde: it signs its
+//! own canonical form of what it understood, never the bytes it was sent.
 
 use alloc::string::String;
 use alloc::vec::Vec;

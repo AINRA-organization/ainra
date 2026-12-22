@@ -189,7 +189,6 @@ class TestDirectoryPolicyIsCarried(unittest.TestCase):
                 self.assertEqual(v is not None, good, f"{field}: {value!r}")
 
     def test_a_status_member_of_the_wrong_shape_is_an_answer_and_not_an_exception(self):
-        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
         now = json.loads((ART / "meta.json").read_text())["now"]
         bundle = json.loads((ART / "bundle-valid.json").read_text())
         c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))

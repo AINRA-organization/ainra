@@ -1,6 +1,6 @@
 {
-  "break": 24,
-  "count": 32,
+  "break": 25,
+  "count": 33,
   "hold": 8,
   "note": "CC0 decision-log conformance vectors (D-079, D-081): a gate's signed, hash-chained decision records, one canonical record per line, with the gate's Ed25519 public key and an optional anchor for a segment. The answer is {ok, count} or the first break {index, problem}, problem one of schema, gate, signature, sequence, link, clock, truncated, forked. d17 pins an honest limit: removing records from the END of a log is invisible to the chain itself. d22-d32 close it (D-081): a vector may carry a head the gate signed (`head`), or a registrar's receipt for one (`receipt`, with `directory`, `roots`, `now`); the head is checked first — a failure is {ok:false, head:reason} in the frozen vocabulary — then the log against it, so d24 shows d17's cut as truncated. Real signing throughout; expect computed by ainra-adapter::decision_vector_result, each checked against the case it exists to test. Regenerate with `make vectors`.",
   "version": "v1-decision"

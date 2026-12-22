@@ -116,8 +116,9 @@ export function verifyInclusion(
   proof: Uint8Array[],
   root: Uint8Array,
 ): boolean {
-  // Safe, non-negative integers only: halving is done by division because `>>=` would cut a position to 32 bits (`& 1` reads the low bit of any safe integer), and a negative index must never
-  // satisfy `index < treeSize` into a proof walk (2026-11-07 review).
+  // Safe, non-negative integers only, and a negative index must never satisfy `index < treeSize` into a proof walk
+  // (2026-11-07 review). Halving is division, because `>>=` cuts a position to 32 bits; `& 1` reads the low bit of any
+  // safe integer.
   if (!Number.isSafeInteger(index) || !Number.isSafeInteger(treeSize) || index < 0 || index >= treeSize) return false;
   let fn = index;
   let sn = treeSize - 1;

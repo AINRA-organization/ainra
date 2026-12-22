@@ -40,8 +40,9 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 - Every release up to 0.10.2 accepted some malformed records that another of our gates refused. `@ainra/edge` read an
   object written as a list of its values as the object; `@ainra/sdk` read a checkpoint signature of an unknown mode as a
-  delegate's; the Python package accepted mandates it could not read or whose parents did not line up; both SDKs counted a running copy's name
-  in letters and not in bytes. Nobody could get in with this who should not: signatures, proofs, dates and revocation
+  delegate's and half a surrogate pair as text; the Python package accepted mandates it could not read or whose parents
+  did not line up; both SDKs counted a running copy's name in letters and not in bytes, and read claims nested deeper
+  than the core's 127 levels. Nobody could get in with this who should not: signatures, proofs, dates and revocation
   were still checked (D-133).
 - Each implementation now reads through one table of what every member must be, asked before anything else. Members no
   reader knows are still ignored in the unsigned envelope and refused inside anything signed.
@@ -49,7 +50,13 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   presentation at all, so a presentation that leaves them out, or fills them with anything, is judged on the rest.
 - One unreadable status key in the directory made the edge gate refuse every registrar. It now costs only that one.
 - `make shapes` writes every part of a signed passport, link, directory, status list and decision log in every wrong
-  shape and asks the three gates: about 8,600 records, one answer each. New gate vectors g59 to g68.
+  shape and asks the three gates: about 10,000 records, one answer each. New gate vectors g59 to g72, and decision
+  vector d33.
+- `verify_chain` in Python raised on a decision log line that holds half a surrogate pair. It now answers `schema`.
+- `verifyInclusion` in TypeScript cut log positions to 32 bits while it walked a proof, so a true proof past leaf
+  2,147,483,647 was refused. It walks any position JavaScript can count.
+- The browser copy of the SDK (`site/vendor`, `examples/verify-in-browser`) is built again and compared by
+  `make site-check`.
 
 ### Security — a stolen registrar can no longer bring a revoked agent back once the root has acted
 

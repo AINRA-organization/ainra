@@ -24,7 +24,7 @@ from . import reasons as R
 from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
 from ._b64 import encode as b64e
-from ._canon import CanonError, canon_bytes
+from ._canon import CanonError, canon_bytes, readable
 from ._crypto import ed25519_verify, mldsa65_verify
 from .directory import verify_directory
 from .verdict import Verdict, invalid
@@ -124,6 +124,8 @@ def _authenticate_currency(anchors: dict, pres: dict, now: int, seq_seen: dict, 
     fh, wc = pres.get("fresh_head"), pres.get("status_delegate_cert")
     if not isinstance(fh, dict) or not isinstance(wc, dict):
         return R.STALE_STATUS  # required in currency mode: an absent head cannot downgrade it
+    if not readable(fh) or not readable(wc):
+        return R.STALE_STATUS  # the core reads each as a record of its own
     seq, ts = fh.get("seq"), fh.get("ts")
     if type(seq) is not int or seq < 0 or type(ts) is not int or not isinstance(fh.get("uri"), str):
         return R.STALE_STATUS

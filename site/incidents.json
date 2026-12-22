@@ -275,7 +275,7 @@
     {
       "id": "INC-2026-018",
       "class": "HIGH",
-      "surface": "@ainra/edge, @ainra/sdk (and @ainra/middleware and @ainra/mcp through it) and PyPI ainra: every release up to 0.10.2, each for its own malformed forms; a registrar's key is needed to sign such a passport, and no check of a signature, proof, date or revocation was skipped",
+      "surface": "@ainra/edge, @ainra/sdk (and @ainra/middleware and @ainra/mcp through it) and PyPI ainra: every release up to 0.10.2, each for its own malformed forms; a registrar's key is needed to sign such a passport and the passport's own key to sign such a running copy, and no check of a signature, proof, date or revocation was skipped",
       "title": "D-133: the gates gave different answers about malformed records, and each accepted some that another refused",
       "opened": "2026-12-22",
       "disclosed": "2026-12-22",

@@ -28,7 +28,7 @@ const REVIEWED = new Map([]);
 
 const SUBJECTS = ["passport", "hop", "hop-resigned", "party", "bundle", "status-resigned", "checkpoint-resigned", "copy",
   "copy-resigned", "directory", "directory-resigned", "link", "link-resigned", "currency", "currency-resigned", "head",
-  "head-resigned", "decision-resigned"];
+  "head-resigned", "decision-resigned", "misnamed"];
 
 // ── The world: a root, a registrar, its status key, its log and a delegate, all made here ─────────────────────────
 const req = createRequire(`${ROOT}packages/sdk-ts/package.json`);
@@ -227,6 +227,7 @@ function* variants(v, order, inObject) {
       yield ["a byte long", u(Buffer.concat([raw, Buffer.from([7])]))];
     }
     yield ["itself, 33 times é", `${v}${"é".repeat(33)}`]; // a length in letters is not a length in bytes
+    for (const half of ["\ud83d", "\ude00"]) yield [`itself and ${JSON.stringify(half)}`, `${v}${half}`]; // half a surrogate pair is not text
   }
   if (typeof v === "number") for (const [n, x] of [["as text", String(v)], ["and a half", v + 0.5], ["2^64", 2 ** 64], ["1e21", 1e21]]) yield [n, x];
   if (Array.isArray(v)) {
@@ -241,6 +242,7 @@ function* variants(v, order, inObject) {
     yield ["as a list of what it has", o.filter((k) => k in v).map((k) => v[k])];
     yield ["as pairs", Object.entries(v)];
     for (const k of ["zzz", "email", ""]) yield [`with a member ${JSON.stringify(k)}`, { ...v, [k]: 1 }];
+    yield ["with an unread member of half a pair", { ...v, zzz: "\ud83d" }];
     yield ["with a member __proto__", JSON.parse(`{"__proto__":{"a":1}${Object.keys(v).length ? "," : ""}${JSON.stringify(v).slice(1)}`)];
   }
 }
@@ -264,13 +266,19 @@ function sweep(base, build, { order, skip = [] } = {}) {
   }
   return out;
 }
+/** Lists in lists, `n` of them. The core reads 127 levels, the record's own object counted, and not one more. */
+const nest = (n) => { let v = []; while (--n) v = [v]; return v; };
+const deep = (base, build, members) => members.flatMap((k) => [2, 126, 127, 500].map((n) => [`${k}: ${n} lists deep`, build({ ...base, [k]: nest(n) })]));
 const gate = (bundle, directory = DIRECTORY) => ({ kind: "gate", directory, bundle });
 const link = (l) => ({ kind: "link", directory: DIRECTORY, link: l });
 const inTime = (bundle) => ({ kind: "currency", directory: DIRECTORY, bundle });
 
 const CASES = {
   // What a registrar signs.
-  passport: () => sweep(PASSPORT, (c) => gate(present(c)), { order: ORDER[""] }),
+  passport: () => [...sweep(PASSPORT, (c) => gate(present(c)), { order: ORDER[""] }), ...deep(PASSPORT, (c) => gate(present(c)), ["cnf", "transfer_history"])],
+  // Two faults at once: a name that is not one, and every other fault beside it. One of them has to be named first.
+  misnamed: () => { const bad = [{ iss: "x" }, { sub: "x" }, { sub: `ainra:registrar-08:acme:agent@1.0.0` }]; let i = 0;
+    return [["unchanged", gate(present(PASSPORT))], ...sweep(PASSPORT, (c) => gate(present(isObj(c) ? { ...c, ...bad[i++ % 3] } : c)), { skip: ["iss", "sub"] })]; },
   hop: () => sweep(HOPS[1], (h) => gate(chained([HOPS[0], h], PARTIES, HOPS))),
   "hop-resigned": () => sweep(hopBody(HOPS[1]), (h) => { const s = isObj(h) ? signHop(h, second, issuer) : h; return gate(chained([HOPS[0], s], PARTIES, [HOPS[0], h])); }),
   party: () => sweep(PARTIES[0], (p) => gate(chained(HOPS, [p, PARTIES[1]])), { order: ORDER[""] }),
@@ -279,7 +287,7 @@ const CASES = {
   link: () => sweep(signLink(LINK), link),
   "link-resigned": () => sweep(LINK, (c) => link(signLink(c))),
   // What anybody can put around it.
-  bundle: () => sweep(chained(), (b) => gate(b)),
+  bundle: () => { const b = chained(); return [...sweep(b, (x) => gate(x)), ...deep(b, gate, ["zzz"])]; },
   // What the holder of a passport signs.
   copy: () => { const b = present(PASSPORT); return sweep(signCopy(copyBody), (i) => gate({ ...b, instance: i })); },
   "copy-resigned": () => {
@@ -297,10 +305,15 @@ const CASES = {
     [["two registrars, in order", { entries: [entry, { ...entry, registrar: "registrar-08" }] }], ["two registrars, out of order", { entries: [entry, { ...entry, registrar: "registrar-06" }] }]]
       .map(([n, x]) => [n, gate(b, signDirectory({ ...directoryBody, ...x }))])); },
   // What a delegate signs.
-  currency: () => { const h = signFresh(headBody); return sweep({ fresh_head: h, status_delegate_cert: CERT }, (o) => inTime(isObj(o) ? { ...present(PASSPORT), ...o } : o)); },
+  currency: () => {
+    const h = signFresh(headBody), b = present(PASSPORT), both = { fresh_head: h, status_delegate_cert: CERT }, ask = (o) => inTime(isObj(o) ? { ...b, ...o } : o);
+    return [...sweep(both, ask), ...Object.keys(both).flatMap((k) => deep(both[k], (x) => ask({ ...both, [k]: x }), ["zzz"]).map(([n, c]) => [`${k}.${n}`, c]))];
+  },
   "currency-resigned": () => sweep(headBody, (h) => inTime(current(signFresh(h)))),
   // What a gate signs, and the receipt for it.
-  head: () => sweep(receipt(signGate(HEAD)), (r) => decisionCase([LINE], r === undefined ? null : r)),
+  // The core has no other door for a receipt than its corpus runner, which reads the whole vector as one text and so
+  // refuses half a surrogate pair before any receipt is read. `head-resigned` asks that where it counts.
+  head: () => sweep(receipt(signGate(HEAD)), (r) => decisionCase([LINE], r === undefined ? null : r)).filter(([n]) => !/ud83d|ude00|half a pair/.test(n)),
   "head-resigned": () => sweep(HEAD, (h) => decisionCase([LINE], receipt(signedLine(h)))),
   "decision-resigned": () => sweep(DECISION, (d) => decisionCase([signedLine(d)])),
 };

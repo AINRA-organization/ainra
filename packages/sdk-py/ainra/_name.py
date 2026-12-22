@@ -9,7 +9,6 @@ Written from the grammar; the ``name-malformed`` vectors are the ground truth.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 # Mirrors crates/ainra-core/src/name.rs exactly (2026-11-07 review, D-104). The regexes used to accept a trailing

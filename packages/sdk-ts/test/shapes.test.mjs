@@ -4,7 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Verifier } from "../dist/index.js";
+import { Verifier, canonicalize } from "../dist/index.js";
+import { hashLeaf, sha256, verifyInclusion } from "../dist/crypto.js";
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../../middleware/test/fixtures/${n}`, import.meta.url), "utf8"));
 const NOW = 1776729600, roots = fx("roots.json"), valid = fx("bundle-valid.json");
@@ -38,4 +39,36 @@ test("no member of the wrong type is accepted, and none is an exception", () => 
 
 test("a checkpoint signature of an unknown mode is refused, not read as one of the two", () => {
   for (const mode of ["", "other", "ROOT", "Delegate", "root "]) assert.equal(say({ ...valid, checkpoint_sig: { ...valid.checkpoint_sig, mode } }), "schema_violation", mode);
+});
+
+// The two things `JSON.parse` takes and the core's parser does not. A member nobody named is not read, so it may hold
+// either; a named one and anything signed may not.
+const nest = (n) => { let v = []; while (--n) v = [v]; return v; };
+test("half a surrogate pair and a nesting past 127 levels are refused wherever they are read", () => {
+  for (const half of ["\ud83d", "\ude00", "a\ude00\ud83d"]) {
+    assert.throws(() => canonicalize({ a: [half] }));
+    assert.equal(say({ ...valid, status_uri: half }), "schema_violation");
+    assert.equal(say({ ...valid, zzz: half }), "valid");
+  }
+  assert.equal(canonicalize({ a: "\ud83d\ude00" }), '{"a":"\ud83d\ude00"}');
+  assert.throws(() => canonicalize(nest(128)));
+  canonicalize(nest(127));
+  assert.equal(say({ ...valid, zzz: nest(500) }), "valid");
+});
+
+// A log can hold more leaves than 32 bits count. The path is made upward from the leaf, by the same rule read backwards.
+test("an inclusion proof holds at a position past 2^32", () => {
+  const node = (l, r) => sha256(Uint8Array.of(1, ...l, ...r));
+  for (const [index, size] of [[2 ** 31 + 5, 2 ** 31 + 9], [2 ** 32 + 5, 2 ** 32 + 9], [2 ** 40, 2 ** 40 + 1], [2 ** 45 + 3, 2 ** 46]]) {
+    const leaf = hashLeaf(Uint8Array.of(7)), proof = [];
+    let root = leaf, i = BigInt(index), last = BigInt(size - 1);
+    for (; last > 0n; i >>= 1n, last >>= 1n) {
+      if (i === last && !(i & 1n)) continue; // the last of an odd row moves up alone
+      const other = hashLeaf(Uint8Array.of(9, proof.length));
+      proof.push(other);
+      root = i & 1n ? node(other, root) : node(root, other);
+    }
+    assert.ok(verifyInclusion(leaf, index, size, proof, root), `${index} of ${size}`);
+    assert.ok(!verifyInclusion(leaf, index - 1, size, proof, root), `${index - 1} of ${size}`);
+  }
 });

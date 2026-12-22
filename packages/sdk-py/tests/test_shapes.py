@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from ainra import Verifier
+from ainra._canon import CanonError, canonicalize
+from ainra.decision import verify_chain, verify_head_statement
 
 ART = Path(__file__).resolve().parents[3] / "kits/verifier/sample-artifacts"
 OWN = ("now", "audience", "freshness", "revoked_delegates", "mandate_revocations")
@@ -47,6 +49,23 @@ class Shapes(unittest.TestCase):
                 self.assertEqual(self.say({**self.valid, k: odd}), "schema_violation", f"{k}: {odd!r}")
         for whole in (None, True, 0, "x", [], [self.valid], {}):
             self.assertEqual(self.say(whole), "schema_violation", repr(whole)[:30])
+
+    def test_half_a_surrogate_pair_and_a_nesting_past_127_levels_are_refused_wherever_they_are_read(self):
+        for half in ("\ud83d", "\ude00"):
+            with self.assertRaises(CanonError):
+                canonicalize({"a": [half]})
+            self.assertEqual(self.say({**self.valid, "status_uri": half}), "schema_violation")
+            self.assertEqual(self.say({**self.valid, "zzz": half}), "valid")  # nobody named it, so nobody reads it
+            line = json.dumps({"v": half})
+            self.assertEqual(verify_chain([line], bytes(32))["problem"], "schema")
+            self.assertEqual(verify_head_statement(line, bytes(32))["reason"], "schema_violation")
+        nested = []
+        for _ in range(126):
+            nested = [nested]
+        canonicalize(nested)
+        with self.assertRaises(CanonError):
+            canonicalize([nested])
+        self.assertEqual(self.say({**self.valid, "zzz": [nested]}), "valid")
 
 
 if __name__ == "__main__":

@@ -4443,8 +4443,8 @@ them, because there an upgrade is an ordinary `Request`.
 
 *Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its eight tests failed on the code before.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 and 0.10.3 on the owner's word of
-that day.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); to be released in 0.11.0 and 0.10.3 on the owner's
+word of that day.
 
 ## D-130 — The root can pin a stolen registrar's last honest status list
 
@@ -4509,8 +4509,8 @@ not shipped until a vector reaches it the way a gate does, so a new directory fi
 TypeScript SDK as no cutoff at all, and turned into a number by the Python one. The core always refused the directory,
 as both now do (g57; g58 for `chains_bound_from_leaf`). Only the root could have signed one, and it never has.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 and 0.10.3 on the owner's word of
-that day.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); to be released in 0.11.0 and 0.10.3 on the owner's
+word of that day.
 
 ## D-133 — One table says what the wire is made of, and three gates are asked every wrong shape of it
 
@@ -4526,14 +4526,16 @@ different answers, and sometimes one said `valid` where another refused:
   members;
 - both SDKs counted the letters of a running copy's name where the core counts bytes, so a name of 64 letters and 128
   bytes passed;
+- both SDKs read claims nested deeper than the core's parser goes, 127 levels, and the TypeScript SDK took half a
+  surrogate pair (`"\ud800"`) for text; a decision log line with one made the Python package raise;
 - the edge and TypeScript gates refused a presentation for the shape of members they are meant never to read (D-068);
 - one unreadable status key in the directory made the edge gate refuse every registrar, not that one.
 
-None of these lets anybody in who should not be. A signed record needs the registrar's key, and everything else about it
-was still checked; the envelope around it holds nothing that is not checked against a signature or a proof. But a
-standard with two answers to one question has no answer. Put to the published 0.10.2 packages, the tool below finds 3,707
-of its 8,639 questions answered in more than one way, and 863 where one gate says `valid` and another refuses. Many of
-those are D-131 seen again.
+None of these lets anybody in who should not be. A passport needs the registrar's key and a running copy's credential
+the key of the passport it narrows, everything else about them was still checked, and the envelope around them holds
+nothing that is not checked against a signature or a proof. But a standard with two answers to one question has no
+answer. Put to the published 0.10.2 packages, the tool below finds about 4,600 of its 10,000 questions answered in more
+than one way, and about 950 where one gate says `valid` and another refuses. Many of those are D-131 seen again.
 
 *Decision:*
 
@@ -4541,15 +4543,20 @@ those are D-131 seen again.
   be missing or null. Rust has `ainra_core::strict`, which refuses a list where a struct belongs and anything but text
   where a name belongs. TypeScript has the shapes at the top of `engine.ts`; Python has `_wire.py`. The table is asked
   first, so nothing after it meets a type it did not expect.
+- What the core's parser refuses, no reader reads: half a surrogate pair is not text, and a record nests 127 levels at
+  most, its own object counted. Both SDKs ask that before they write a canonical form, so it holds for all that is
+  signed.
 - The reasons come in one order. Shape first, then the passport's own claims, then the status list, then the rest of the
   decoding, then the checks.
 - Members no reader knows are refused inside anything signed and ignored in the envelope around it, as before.
 - `now`, `audience`, `freshness`, `revoked_delegates` and `mandate_revocations` are the verifier's own to choose. A gate
-  does not read them from a presenter, so their shape decides nothing. A conformance runner does read them, from a vector.
+  does not read them from a presenter, so their shape decides nothing. A conformance runner reads them, from a vector.
 - An unreadable status key costs that registrar its passports and nobody else's.
-- `make shapes` keeps it so. It makes a whole signed world, writes every part of it in every wrong shape, signs the signed
-  parts again, and asks the three gates: about 8,600 records, one answer each, or it fails. Ten gate vectors (g59 to
-  g68) carry the cases another implementation is most likely to get wrong.
+- `make shapes` keeps it so. It makes a whole signed world, writes every part of it in every wrong shape, signs the
+  signed parts again, and asks the three gates: about 10,000 records, one answer each, or it fails. Fourteen gate
+  vectors (g59 to g72) and a decision vector (d33) carry the cases another implementation is most likely to get wrong.
+- The browser copy of the SDK is a committed file. `make site-check` builds it again and fails when the two differ, so a
+  fix in the SDK cannot leave the site's own verifier behind, as this one first did.
 
 *Known limits, all in the unsigned envelope as text (D-054):* JavaScript cannot tell `1.0` from `1` once parsed, nor
 Python `-0` from `0`; the core refuses a repeated member and the other two keep the last; Python reads `NaN` in a member

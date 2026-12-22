@@ -5291,6 +5291,30 @@ fn gate_vectors() -> Vec<Value> {
         };
         let (copy_directory, too_long) = copy(33);
         let (_, long_enough) = copy(32);
+        // Passports the registrar signed and logged as they stand, so a reader that lets the fault by says `valid`. All
+        // come from one seed: one registrar, one directory.
+        let window = json!({ "exp": clear.exp });
+        let nested = |lists: usize| {
+            let mut v = json!([]);
+            for _ in 1..lists {
+                v = json!([v]);
+            }
+            build_with(0, false, |b| {
+                b["exp"] = window["exp"].clone();
+                b["cnf"] = v;
+            })
+        };
+        let signed = |mut b: Built| {
+            b.exp = clear.exp;
+            val(&honest(&b))
+        };
+        let (deepest, too_deep) = (nested(126), nested(127));
+        let half = build_dup(0, window.clone(), |t| t.replacen("cp-1", "cp-\\ud800", 1));
+        let mut e = entry(Some(&status_key));
+        e.issuer_ed25519 = b64::encode(&deepest.issuer_pub.ed25519);
+        e.issuer_mldsa65 = b64::encode(&deepest.issuer_pub.mldsa65);
+        e.log_root_slh = b64::encode(&deepest.root_pub);
+        let own_directory = dir(vec![e], vec![]);
         let shapes: Vec<(&str, &str, &Value, Value, &str)> = vec![
             ("g59-checkpoint-written-as-a-list",
              "the checkpoint's three values in a list, in the order they are declared: a list is not the object",
@@ -5328,6 +5352,18 @@ fn gate_vectors() -> Vec<Value> {
             ("g68-another-registrars-status-key-unreadable",
              "a second accredited registrar publishes a status key that cannot be read: that registrar's passports have no status, and the first one's are untouched",
              &beside, val(&good), "valid"),
+            ("g69-claims-nested-127-deep",
+             "control for g70: cnf holds lists in lists, 127 levels with the claims' own object, really signed: the deepest a record may be",
+             &own_directory, signed(deepest), "valid"),
+            ("g70-claims-nested-128-deep",
+             "the same passport one list deeper, really signed: past what every reader reads, so no reader reads it",
+             &own_directory, signed(too_deep), "schema_violation"),
+            ("g71-half-a-surrogate-pair",
+             "the signed claims hold the escape \\ud800 alone: half a character, which has no UTF-8 and is not text",
+             &own_directory, signed(half), "schema_violation"),
+            ("g72-two-faults-shape-first",
+             "the issuer is not a name and the tier is a number: what is malformed is said before what is misnamed",
+             &directory, claims(&|c| { c["iss"] = json!("x"); c["tier"] = json!(1); }), "schema_violation"),
         ];
         for (name, what, directory, bundle, want) in shapes {
             let mut v = json!({
@@ -8017,6 +8053,27 @@ fn decision_vectors() -> Vec<Value> {
         );
         rs.iter().map(line).collect::<Vec<_>>()
     };
+    // Rust has no string that holds half a surrogate pair, so the escape goes into the text the gate signs.
+    let half = {
+        let mut r = rec(
+            &gate,
+            0,
+            1_000,
+            String::new(),
+            "passport",
+            "invalid",
+            Some("expired"),
+        );
+        r.policy.audience.push_str("HALF");
+        let escaped = |b: Vec<u8>| {
+            String::from_utf8(b)
+                .expect("utf8")
+                .replace("HALF", "\\ud800")
+        };
+        let msg = escaped(r.signing_bytes().expect("signing bytes"));
+        r.sig = b64::encode(&gate.sign(msg.as_bytes()));
+        escaped(r.to_line().expect("line"))
+    };
     let r_good = receipt(&at_head, &log_root, reg, false, &mut hrng);
     // name, what it tests, the log, the bare head (or null), the receipt (or null), the answer.
     type HeadCase<'a> = (&'a str, &'a str, Vec<String>, Value, Value, Value);
@@ -8032,6 +8089,7 @@ fn decision_vectors() -> Vec<Value> {
         ("d30-receipt-wrong-proof", "a receipt whose inclusion proof is another leaf's", g_lines.clone(), Value::Null, receipt(&at_head, &log_root, reg, true, &mut hrng), json!({ "ok": false, "head": "not_logged" })),
         ("d31-receipt-foreign-checkpoint", "a receipt under a checkpoint another log key signed", g_lines.clone(), Value::Null, receipt(&at_head, &foreign_log, reg, false, &mut hrng), json!({ "ok": false, "head": "checkpoint_invalid" })),
         ("d32-receipt-unaccredited-registrar", "a receipt from a registrar the directory does not list", g_lines.clone(), Value::Null, receipt(&at_head, &log_root, "registrar-99", false, &mut hrng), json!({ "ok": false, "head": "unknown_registrar" })),
+        ("d33-half-a-surrogate-pair", "one record, really signed, whose audience ends in the escape \\ud800 alone: half a character is not text", vec![half], Value::Null, Value::Null, brk(0, "schema")),
     ];
     for (name, what, lines, head, rcpt, want) in heads {
         let mut v = json!({ "name": name, "description": what, "gate_key": key, "anchor": Value::Null, "lines": lines });
