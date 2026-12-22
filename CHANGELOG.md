@@ -72,7 +72,7 @@ All six post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fiv
 
 - Three packages did work for a request without a limit (INC-2026-021, D-139). `@ainra/sdk` (0.5.0 to 0.10.2) took a
   time that grows with the square of a run of blanks in a signature header: 22 seconds for 180,000, on a server that
-  accepts headers that long. The Python gate (`ainra` 0.3.0 to 0.10.2) read a body of any size into memory before it had
+  accepts headers that long. The Python gate (`ainra` 0.4.0 to 0.10.2) read a body of any size into memory before it had
   checked anybody. `@ainra/edge` (0.8.0 to 0.10.2) on Node never answered a body over its limit that did not say its
   length.
 - **The Python gate now refuses a body over 1 MiB with 413 where it reads one:** when no passport stands in the header,

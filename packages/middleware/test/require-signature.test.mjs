@@ -188,6 +188,8 @@ test("over HTTP/2 the host that was signed is the one in :authority, and another
     assert.equal(await two.ask(null, null, { host: own.toUpperCase() }), "read: ", "the same said twice");
     assert.equal(await two.ask(null, null, { host: "evil.example" }), "403 presentation_sig_invalid", "two hosts: the service might believe the other one");
     assert.equal(await two.ask(null, null, { ":authority": "evil.example", host: own }), "403 presentation_sig_invalid", "the other way round");
+    const forNobody = await sign("");
+    assert.equal(checkRequest(believes, signedBy, { now: () => T, requireSignature: true, binding: { method: "POST", authority: "", path: "/orders", headers: { ...forNobody } } }).reason, "presentation_sig_invalid", "signed for no host at all");
   } finally { two.close(); }
 });
 
