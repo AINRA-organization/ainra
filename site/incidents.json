@@ -274,6 +274,48 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: a Python gate accepted a delegation chain without its passports"
       }
+    },
+    {
+      "id": "INC-2026-018",
+      "class": "HIGH",
+      "surface": "@ainra/edge, @ainra/sdk (and @ainra/middleware and @ainra/mcp through it) and PyPI ainra: every release up to 0.10.2, each for its own malformed forms; and the copy of @ainra/sdk that ainra.org and examples/verify-in-browser serve to browsers, which also lacked the fix for INC-2026-014. A registrar's key is needed to sign such a passport or status list and the passport's own key to sign such a running copy, and no check of a signature, proof, date or revocation was skipped",
+      "title": "D-133: the gates gave different answers about malformed records, and each accepted some that another refused",
+      "opened": "2026-12-22",
+      "disclosed": "2026-12-23",
+      "fixed": "2026-12-23",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: the gates did not agree about malformed records"
+      }
+    },
+    {
+      "id": "INC-2026-019",
+      "class": "MEDIUM",
+      "surface": "npm @ainra/middleware (ainraGate, checkRequest) in every release up to 0.10.2, and verifyWimseRequest in @ainra/sdk; availability only, nothing was accepted that should have been refused. The edge and Python gates are not affected",
+      "title": "D-133: a passport header that decodes to null made the Node gate raise, and stopped a server that did not catch it",
+      "opened": "2026-12-22",
+      "disclosed": "2026-12-23",
+      "fixed": "2026-12-23",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: one request header could stop a Node server"
+      }
+    },
+    {
+      "id": "INC-2026-020",
+      "class": "HIGH",
+      "surface": "npm @ainra/sdk 0.5.0 to 0.10.2, for services that check requests with verifyWimseRequest. None of our gates calls it, and AINRA's own request signature is not affected",
+      "title": "D-134: a signed WIMSE request whose body was removed on the way was accepted",
+      "opened": "2026-12-22",
+      "disclosed": "2026-12-23",
+      "fixed": "2026-12-23",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a signed WIMSE request was accepted without its body"
+      }
     }
   ],
   "not_incidents": [

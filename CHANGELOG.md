@@ -12,20 +12,100 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [0.10.3] — 2026-12-23
 
-The release commit; its board is `docs/releases/v0.10.3-board.md`. A security release for the Python package on the 0.10
-line (incidents INC-2026-016 and INC-2026-017, both HIGH), beside 0.11.0, published to npm (under the tag `line-0.10`, so
-`latest` stays on 0.11) and PyPI from the tag on the operator's instruction. Two changes:
+The release commit; its board is `docs/releases/v0.10.3-board.md`. A security release for the 0.10 line (incidents
+INC-2026-016, INC-2026-017, INC-2026-018 and INC-2026-020, HIGH, and INC-2026-019, MEDIUM), beside 0.11.0, published to
+npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI from the tag on the operator's instruction. It
+carries every security fix of 0.11.0 that needs no new rule, and none of its new features. The Python, Node, edge and
+Rust code all change:
 - **the Python gates check WebSockets** (D-129): `AinraGate` and `AinraLinkGate` passed WebSocket connections to the app
   unchecked, in every release up to 0.10.2. A handshake is now checked like any request and refused before the app sees
-  it. A WebSocket client that sends no passport will stop working.
+  it.
 - **a Python gate asks a delegation chain for its delegators' passports** (D-131): from 0.10.0 to 0.10.2 a gate built
   from a signed directory dropped `chains_bound_from_leaf`. A directory entry whose cutoff is not a log position is now
-  refused, as the core always did.
+  refused by the Python and TypeScript packages, as the core always did.
+- **one request header can no longer stop a Node server** (INC-2026-019),
+- **a signed WIMSE request needs the body it was signed with** (D-134, INC-2026-020), and
+- **the gates give one answer about a malformed record** (D-133, INC-2026-018), all three below.
 
-The Node and edge gates were not affected by either fault, and their code is the same as in 0.10.2; they move to 0.10.3
-only to keep the five versions together. Both post-mortems are in `SECURITY.md`.
+All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
 
-Versions 0.10.2 → 0.10.3 in the five packages.
+### Security — one request header could stop a Node server
+
+- A passport header that decodes to the JSON word `null` made `ainraGate` and `checkRequest` (`@ainra/middleware`, every
+  release up to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches
+  answered 500, and a plain Node server that does not catch stopped. Anything that is no presentation is now
+  `schema_violation` (INC-2026-019). `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header or payload is
+  `null`, and now answers `instance_sig_invalid`.
+
+### Security — a signed WIMSE request needs the body it was signed with
+
+- `verifyWimseRequest` in `@ainra/sdk`, every release from 0.5.0 to 0.10.2, compared `Content-Digest` with the body only
+  when it was given a body that was not empty, so a request whose body was cut out on the way was accepted
+  (INC-2026-020, D-134). The body at hand must now be the one that was signed. **Pass the raw bytes as `req.body`:** a
+  request that says it has a body and is checked without it is refused.
+- It also refuses what a JOSE library refuses: a critical parameter it does not know, an unencoded payload, a token that
+  is not valid yet, bytes that are no UTF-8, a part of the request covered twice, and a workload name with a query, a
+  fragment or a `..` in it. Only the passport's own holder could have signed those.
+- An accepted request says whether the client asked for a signed answer (`signResponse`). Nothing here signs one; the
+  draft wants a service that does not to answer 501.
+- `make wimse-check` asks our verifier and an independent one 276 wrong requests, each signed with the right keys. What
+  theirs refuses, ours refuses.
+
+### Security — the gates give one answer about a malformed record
+
+- Every release up to 0.10.2 accepted some malformed records that another of our gates refused. `@ainra/edge` read an
+  object written as a list of its values as the object, and a status list cut short before its end as a whole one;
+  `@ainra/sdk` read a checkpoint signature of an unknown mode as a delegate's and half a surrogate pair as text; the
+  Python package accepted mandates it could not read or whose parents did not line up; both SDKs counted a running
+  copy's name in letters and not in bytes, and read claims nested deeper than the core's 127 levels. Nobody could get in
+  with this who should not: signatures, proofs, dates and revocation were still checked (D-133).
+- Each implementation now reads through one table of what every member must be, asked before anything else. Members no
+  reader knows are still ignored in the unsigned envelope and refused inside anything signed.
+- A gate no longer looks at `now`, `audience`, `freshness`, `revoked_delegates` or `mandate_revocations` in a
+  presentation at all, so a presentation that leaves them out, or fills them with anything, is judged on the rest.
+- One unreadable status key in the directory made the edge gate refuse every registrar. It now costs only that one.
+- **How a presentation is written:** every gate now reads the header, the proof of possession and a bundle sent once the
+  same way: the JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded. The Node prime door reads the raw
+  bytes where it is given them (`req.rawBody`), not what a body parser made of them. `readPresented` in `@ainra/sdk` is
+  that one reader.
+- **Where it stands:** in the Node and Python gates a passport header that is there is the presentation, whatever it
+  says; the Python gate looked in the body after a header it could not read. Both read the body field `ainra_passport`
+  as they read the header, a digest included. A list of passports is no passport, and a proof of possession nobody can
+  read is refused even where none was needed. The Python gate takes off the spaces a server leaves after a value, as
+  uvicorn does on httptools.
+- **A directory that pins a status list** (`distrust_status`) is refused whole on this line, by all three gates. The pin
+  is a new rule (D-130), so it ships in the newest line only, from 0.11.0 on (`SECURITY.md`, "Supported versions"). The
+  core always refused a directory with a member it does not know; the TypeScript and Python packages skipped the member
+  up to 0.10.2 and would have believed the very list the root had ruled out. No published directory carries one. The day
+  one does, a gate on this line cannot load it, and has to move to 0.11.
+- `ainra_verify` in `@ainra/mcp` raised on a presentation that is `null`. It now answers `schema_violation`.
+- `make shapes` writes every part of a signed passport, link, directory, status list and decision log in every wrong
+  shape, and the presentation itself in every wrong spelling, and asks the three gates: about 11,300 questions, one
+  answer each but for the 39 it lists with their reasons. The main line's gate vectors g59 to g74 and decision vector
+  d33 stand beside the Python tests, and all three implementations are held to them. The published corpus is the one of
+  0.10.2, unchanged. CI and the board now build the site's pages and the browser copy of the SDK again and check them.
+- `verify_chain` in Python raised on a decision log line that holds half a surrogate pair. It now answers `schema`.
+- `verifyInclusion` in TypeScript cut log positions to 32 bits while it walked a proof, so a true proof past leaf
+  2,147,483,647 was refused. It walks any position JavaScript can count.
+- **The browser copy of the SDK** (`site/vendor`, `examples/verify-in-browser`) was built on 17 November and lacked the
+  fix for INC-2026-014. It is built again, unpacks status lists with a strict reader of our own in place of a library
+  that checked neither length nor checksum, and `make site-check` now compares it with the source and runs the vectors
+  through it without Node's `Buffer`, as a browser does.
+
+### Changed — what a client or a service that did nothing wrong may notice
+
+- At a Python gate, a WebSocket client that sends no passport is refused (D-129), and a delegation chain without its
+  delegators' passports too, where the registrar binds its chains (D-131).
+- A client that sends padded base64 or the `+/` alphabet, in `x-ainra-passport` or `x-ainra-pop`, worked with the Node
+  and edge gates and never with the Python one; it is now refused by all three. What our own packages send does not
+  change.
+- A client that leaves out `chain_keys` or `hop_proofs` when there is no chain worked with the Python gate and never
+  with the other two; it is now refused by all three. Send them as empty lists, as our registrars do.
+- A client that sends an empty or unreadable passport header beside a good `ainra_passport` in the body worked with the
+  Python gate and never with the Node one; it is now refused by both.
+- A client that leaves out `now`, `freshness` or `mandate_revocations` was refused by the edge gate, and is no longer.
+- A service that calls `verifyWimseRequest` must pass the request's raw body as `req.body`, or a request that has one is
+  refused.
 
 ## [0.10.2] — 2026-12-14
 

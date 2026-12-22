@@ -130,6 +130,93 @@ this line they stand beside the Python tests, and the published corpus is unchan
 **What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line. Until you have,
 know that a Python gate does not ask a delegation chain for its delegators' passports; the Node and edge gates do.
 
+## Post-mortem: the gates did not agree about malformed records (INC-2026-018, D-133, fixed in 0.10.3 and 0.11.0)
+
+**What was wrong.** A passport and what travels with it are records with named members. When a member was written in the
+wrong form, our three gates did not always give one answer. The Rust engine, in `@ainra/edge`, read an object written as
+a plain list of its values as if it were the object, and took a switch-off list cut short before its end for a whole
+one. `@ainra/sdk` read a checkpoint signature of an unknown kind as one it knew. The Python package `ainra` accepted
+mandates it could not read, or whose parents did not line up. Both SDKs let a running copy's name be longer than the
+limit, because they counted letters where the engine counts bytes, and read claims nested deeper than the engine reads.
+`@ainra/sdk` took half of a two-part character for text. This holds for every release up to 0.10.2.
+
+The copy of `@ainra/sdk` that our site and the example `verify-in-browser` hand to a browser was worse off. It was built
+on 17 November and never again, so it lacked the fix for INC-2026-014, and it unpacked switch-off lists with a library
+that neither stopped at the length a list declares nor looked at its checksum.
+
+**What it allowed.** One gate could say yes to a record another refuses. It did not let anybody in who should not be:
+the signatures, the log proof, the dates and the switch-off list were still checked in full. Only a registrar can sign a
+passport or a list written that way, and only the holder of a passport a running copy's credential, which can do no more
+than the passport does. We count it as serious because a published gate accepted what the standard says to refuse.
+
+**How it was found.** By us, on 22 December 2026. Our own review found the first case, and we then wrote a tool that
+puts every part of a signed passport in every wrong form and asks the three gates. Our vectors had not shown it, because
+they hold only the forms their author thought of.
+
+**The fix.** Each gate now reads the outside world through one table of what every member must be (D-133). The tool runs
+with our other checks (`make shapes`): about 11,300 questions to the three gates and to the browser's copy, which is now
+built and tested, as a browser runs it, with every change. They get one answer, but for the 39 we list with their
+reasons: how a number may be spelled, how deep a list may nest, and one way to pack a list that no packer uses.
+Seventeen new vectors carry the cases for other implementations; on this line they stand beside the Python tests, and
+the published corpus is unchanged.
+
+**What you should do.** Upgrade to 0.10.3, or to 0.11.0 on the newest line. Until you have, nobody needs to be switched
+off for this. If you run two kinds of gate and compare their answers, a difference on a malformed passport is this. If
+you serve a copy of `examples/verify-in-browser` yourself, take its new `ainra-sdk.js` too. A client that sends a
+passport in padded base64 has to drop the padding: the changelog lists what a client may notice.
+
+## Post-mortem: one request header could stop a Node server (INC-2026-019, D-133, fixed in 0.10.3 and 0.11.0)
+
+**What was wrong.** The Node gate, `@ainra/middleware`, reads the passport from a request header, as JSON in base64url.
+The word `null` is correct JSON and no passport. The gate decoded such a header, refused it, and then wrote the event
+that describes every decision; that code expected an object, and raised an exception. Anybody can send such a header,
+without a passport. `ainraGate` and `checkRequest` do this in every release on npm up to 0.10.2. In `@ainra/sdk`,
+`verifyWimseRequest` did the same for a WIMSE token whose header is `null`, or whose payload is `null` and signed by the
+passport's own key, when a valid passport came with it. The edge and Python gates are not affected.
+
+**What it allowed.** Nobody got in: the request was never passed on. A framework that catches exceptions, as Express
+does, answered 500 where it should have answered 403. A plain Node server that does not catch them stopped, and one
+request was enough.
+
+**How it was found.** By us, on 22 December 2026, when we first sent badly written presentations to the gates' own doors
+and not only to the verifiers behind them. We had fixed a fault of the same kind in the same place on 12 November
+(INC-2026-011) and tested only for that one: names no header can hold.
+
+**The fix.** What is not an object is refused by name before anything reads it, and the event can be written for what is
+no presentation at all. `packages/middleware/test/doors.test.mjs` sends every kind of JSON to every door of the Node
+gate. `make shapes` sends more than 400 badly written presentations to the gates' doors and expects one status and one
+reason, but for the ones it lists.
+
+**What you should do.** Upgrade `@ainra/middleware` to 0.10.3, or to 0.11.0 on the newest line. Until you have, if your
+server is not built on a framework that catches exceptions, put a `try` around the gate and answer 403 when it raises.
+
+## Post-mortem: a signed WIMSE request was accepted without its body (INC-2026-020, D-134, fixed in 0.10.3 and 0.11.0)
+
+**What was wrong.** `verifyWimseRequest` in `@ainra/sdk` checks a request that a running copy of an agent signed in the
+form of the IETF's WIMSE drafts. The signature covers a digest of the body. The function compared that digest with the
+body only when it was given a body that was not empty. So it accepted a request whose body had been taken away on the
+way, and any request whose body the caller did not pass on. Every release from 0.5.0 to 0.10.2 does this.
+
+**What it allowed.** Somebody who can change a request between the agent and the service, at a proxy for example, could
+cut its body out, and the function still said that the agent had signed what arrived. A body that was changed was
+refused. So was one that was added, if the caller passed it on. The passport, the token, the method, the path, the
+audience and the time were checked in full. None of our gates calls this function: they check AINRA's own request
+signature, which refuses all of this. A service that uses it calls it itself.
+
+**How it was found.** By us, on 22 December 2026, reading the function beside the newest version of the draft it
+follows. Our test changed the body and never took it away. The independent verifier we compare with is built from other
+people's libraries, but the line that compares the digest in it is ours, and had the same gap.
+
+**The fix.** The body at hand must be the one that was signed, a missing or empty one included. A request that says it
+has a body is refused when the caller passes none (D-134). The function also took some tokens that an ordinary JOSE
+library refuses: one with a critical parameter it does not know, one that is not valid yet, one that is no UTF-8. Only
+the passport's own key could have signed those. `make wimse-check` now asks our verifier and the independent one 276
+wrong requests, each signed with the right keys. What theirs refuses, ours must refuse; 0.10.2 fails 21 of them.
+
+**What you should do.** If you call `verifyWimseRequest`, upgrade `@ainra/sdk` to 0.10.3, or to 0.11.0 on the newest
+line, and pass the raw body as `req.body`. Until you have, whenever a request carries `Content-Digest`, compare it with
+the body yourself, also when there is no body.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key
