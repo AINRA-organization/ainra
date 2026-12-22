@@ -290,7 +290,7 @@
       "id": "INC-2026-019",
       "class": "MEDIUM",
       "surface": "npm @ainra/middleware (ainraGate, checkRequest) in every release up to 0.10.2, and verifyWimseRequest in @ainra/sdk; availability only, nothing was accepted that should have been refused. The edge and Python gates are not affected",
-      "title": "D-133: a passport header that says null made the Node gate raise, and stopped a server that did not catch it",
+      "title": "D-133: a passport header that decodes to null made the Node gate raise, and stopped a server that did not catch it",
       "opened": "2026-12-22",
       "disclosed": "2026-12-22",
       "fixed": "2026-12-22",

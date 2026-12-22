@@ -4530,7 +4530,7 @@ different answers, and sometimes one said `valid` where another refused:
 - both SDKs read claims nested deeper than the core's parser goes, 127 levels, and the TypeScript SDK took half a
   surrogate pair (`"\ud800"`) for text; a decision log line with one made the Python package raise;
 - each gate read a header its own way: Node took padded base64, the other alphabet and bytes that are no UTF-8, the edge
-  took padding and a byte order mark, Python took UTF-16 in a body. And a header that said `null` made the Node gate
+  took padding and a byte order mark, Python took UTF-16 in a body. And a header that decoded to `null` made the Node gate
   raise, which stopped a server that did not catch it (INC-2026-019);
 - the SDK file the site serves was built on 17 November and never again. It lacked D-118, and unpacked a status list with
   a library that checks neither its length nor its checksum. Built again, it refused every passport: a browser has no

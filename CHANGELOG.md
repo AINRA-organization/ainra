@@ -38,10 +38,11 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ### Security — one request header could stop a Node server
 
-- A passport header that holds the word `null` made `ainraGate` and `checkRequest` (`@ainra/middleware`, every release up
-  to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches answered 500, and a
-  plain Node server that does not catch stopped. Anything that is no presentation is now `schema_violation` (INC-2026-019).
-  `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header is `null`, and now answers `instance_sig_invalid`.
+- A passport header that decodes to the JSON word `null` made `ainraGate` and `checkRequest` (`@ainra/middleware`, every
+  release up to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches answered
+  500, and a plain Node server that does not catch stopped. Anything that is no presentation is now `schema_violation`
+  (INC-2026-019). `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header or payload is `null`, and now
+  answers `instance_sig_invalid`.
 
 ### Security — the gates give one answer about a malformed record
 

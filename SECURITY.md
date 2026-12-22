@@ -164,11 +164,12 @@ two kinds of gate and compare their answers, a difference on a malformed passpor
 
 ## Post-mortem: one request header could stop a Node server (INC-2026-019, fixed on main, not yet released)
 
-**What was wrong.** The Node gate, `@ainra/middleware`, reads the passport from a request header. The word `null` is
-correct JSON and no passport. The gate read it, refused it, and then wrote the event that describes every decision; that
-code expected an object, and raised an exception. Anybody can send such a header, without a passport. `ainraGate` and
-`checkRequest` do this in every release up to 0.10.2. In `@ainra/sdk`, `verifyWimseRequest` did the same for a WIMSE
-token whose header is `null`, when a valid passport came with it. The edge and Python gates are not affected.
+**What was wrong.** The Node gate, `@ainra/middleware`, reads the passport from a request header, as JSON in base64url. The
+word `null` is correct JSON and no passport. The gate decoded such a header, refused it, and then wrote the event that
+describes every decision; that code expected an object, and raised an exception. Anybody can send such a header, without a
+passport. `ainraGate` and `checkRequest` do this in every release up to 0.10.2. In `@ainra/sdk`, `verifyWimseRequest` did
+the same for a WIMSE token whose header or payload is `null`, when a valid passport came with it. The edge and Python gates
+are not affected.
 
 **What it allowed.** Nobody got in: the request was never passed on. A framework that catches exceptions, as Express
 does, answered 500 where it should have answered 403. A plain Node server that does not catch them stopped, and one

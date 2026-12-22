@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // How a presentation is written down, before anybody asks whether it is good (D-133). `make shapes` sends the same texts to
 // the three gates; this holds the Node gate alone. What a presenter writes is refused by name, and never an exception: until
-// 0.11.0 a header that said `null` was one, and it stopped a server that did not catch it (INC-2026-019).
+// 0.11.0 a header that decoded to `null` was one, and it stopped a server that did not catch it (INC-2026-019).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
