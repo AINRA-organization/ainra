@@ -152,10 +152,11 @@
       "date": "2026-12-22",
       "kind": "security",
       "major": false,
-      "title": "The ainra command made passport keys that anybody could compute",
+      "title": "Our registrar tools made passport keys that anybody could compute",
       "body": [
-        "The ainra command, a download on our release pages, made the key of each passport from public facts: the name of the agent's lineage, or for a renewal the passport's name and its start. Whoever had seen such a passport could work out its secret key and sign requests as that agent. Every version from 0.2.0 to 0.10.2 does this. We know of nobody who was affected: it takes a registrar with keys of its own whose operator issues with the command. Our registrar service, registrar-box, makes its keys another way.",
-        "The fix is on main and in no release yet. If you issued or renewed passports with the command on such a registrar, revoke them and issue new ones through registrar-box, for keys the agents made themselves."
+        "When an agent brings no key of its own, our tools make one for its passport. The ainra command, a download on our release pages, made it from the name of the agent's lineage, or for a renewal from the passport's name and its start. Our registrar service, registrar-box, made it from the registrar's id when its clock was set to a fixed time, as for a drill. Whoever had seen such a passport could work out its secret key and sign requests as that agent.",
+        "We are affected ourselves: 12 of the 15 passports in the record of our test network have such a key. They are test passports and give nobody access to anything, and we replace them after this release. Beside them we know of nobody. The command does this in every version from 0.2.0 to 0.10.2.",
+        "The fix is on main and in no release yet. If you issued or renewed passports with the command on a registrar with keys of its own, or ran one on a fixed clock, revoke them and issue new ones, for keys the agents made themselves."
       ],
       "proof": [
         {
@@ -167,8 +168,12 @@
           "href": "incidents.json"
         },
         {
-          "label": "The tests",
+          "label": "The tests of the command",
           "href": "https://github.com/AINRA-organization/ainra/blob/main/crates/ainra-cli-rs/tests/cli_keys_from_os_entropy.rs"
+        },
+        {
+          "label": "The test of the service",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/services/ainra-services/tests/review_2026_11_07.rs"
         },
         {
           "label": "Decision D-142",

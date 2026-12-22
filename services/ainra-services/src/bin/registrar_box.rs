@@ -105,11 +105,15 @@ fn default_renew_now() -> u64 {
 /// identity keys (those now come from `create_seeded`). A seeded generator replays on every restart, so after a
 /// redeploy the public door re-drew versions it had already issued and refused its first visitors with `duplicate
 /// subject` — and would have re-drawn the same holder keys for any passport minted without one. The live registrar
-/// therefore reads the operating system's entropy, and refuses to run on a replayable seed if it cannot. Pinned,
-/// hermetic drills keep the seed: their transcripts are meant to reproduce.
-fn operational_rng(id_seed: u64, id: &str) -> ChaCha20Rng {
-    if clock_pinned() {
-        return ChaCha20Rng::seed_from_u64(id_seed);
+/// therefore reads the operating system's entropy, and refuses to run on a replayable seed if it cannot. Hermetic
+/// drills keep the seed: their transcripts are meant to reproduce.
+///
+/// `replay` is that seed, and only a pinned registrar whose OWN keys come from it is given one. A pinned clock alone
+/// used to be enough. The standing TEST network is pinned and has keys of its own (`AINRA_FRESH_KEYS`, D-107), so anybody
+/// could compute the passport keys it made (INC-2026-022, D-142).
+fn operational_rng(replay: Option<u64>, id: &str) -> ChaCha20Rng {
+    if let Some(seed) = replay {
+        return ChaCha20Rng::seed_from_u64(seed);
     }
     let mut seed = [0u8; 32];
     let read = std::fs::File::open("/dev/urandom").and_then(|mut f| {
@@ -373,7 +377,6 @@ fn main() {
         seed ^= u64::from(b);
         seed = seed.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    let rng = operational_rng(seed, &id);
     // RELOAD BEFORE CREATE. This binary used to call `create` unconditionally, which meant the daemon started with
     // an EMPTY set of issued records on every single start — for the whole life of the systemd stage. The keys are
     // derived deterministically from the id above, so `/accreditation` always matched the published directory and
@@ -462,6 +465,11 @@ fn main() {
         );
         std::process::exit(2);
     }
+    // What the registrar IS decides, not the clock and not a switch: a reload may come without `AINRA_FRESH_KEYS`.
+    let rng = operational_rng(
+        (clock_pinned() && rb.seed_u64() == Some(seed)).then_some(seed),
+        &id,
+    );
     // M35: certify the delegates at the WALL CLOCK before serving anything. A registrar reloaded from a snapshot —
     // or created at the fixed genesis instant below — would otherwise sign with certs that lapsed long ago.
     let mut rb = rb;

@@ -331,15 +331,15 @@
     {
       "id": "INC-2026-022",
       "class": "MEDIUM",
-      "surface": "the ainra command on the release pages, 0.2.0 to 0.10.2 (ainra issue and ainra renew, also when @ainra/mcp calls them), on a registrar with keys of its own. registrar-box, the npm packages themselves and the Python package make no such key",
-      "title": "D-142: the ainra command made passport keys that anybody could compute from the passport",
+      "surface": "the ainra command on the release pages, 0.2.0 to 0.10.2 (ainra issue and ainra renew, also when @ainra/mcp calls them), and registrar-box, on a pinned clock up to 0.10.2 and on any clock up to 0.4.1, each on a registrar with keys of its own. 12 of the 15 passports in the published record of the TEST network are among them; no production key exists. A key an agent brought is not affected, unless the command renewed its passport",
+      "title": "D-142: our registrar tools made passport keys that anybody could compute",
       "opened": "2026-12-22",
       "disclosed": "2026-12-22",
       "fixed": "2026-12-22",
       "released": null,
       "record": {
         "file": "SECURITY.md",
-        "heading": "Post-mortem: the ainra command made passport keys that anybody could compute"
+        "heading": "Post-mortem: our registrar tools made passport keys that anybody could compute"
       }
     }
   ],

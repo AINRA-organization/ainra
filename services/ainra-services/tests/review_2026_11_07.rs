@@ -233,6 +233,56 @@ fn a_pinned_registrar_asked_for_fresh_keys_gets_keys_nobody_can_recompute() {
     }
 }
 
+/// The key a passport certifies, both halves, from a record as a door answers it.
+fn passport_key(rec: &Value) -> (String, String) {
+    let claims: Value = serde_json::from_str(rec["claims"].as_str().expect("claims")).unwrap();
+    let half = |n: &str| claims["keys"][0][n].as_str().expect(n).to_string();
+    (half("ed25519"), half("mldsa65"))
+}
+
+/// INC-2026-022, D-142: a registrar with keys of its own on a pinned clock, as the standing TEST network runs, made
+/// passport keys from its public id. Anybody could make them again by starting a registrar of the same name.
+#[test]
+fn a_registrar_with_keys_of_its_own_makes_no_passport_key_from_its_id() {
+    let spec = json!({
+        "operator": "acme", "lineage": "keys", "version": "1.0.0", "tier": "L1", "auth_class": "A2",
+        "principal_proof": "x", "capabilities": [], "scope_ceiling": [],
+    });
+    // `restart`: born with the switch, then started without it. What the registrar is decides, not the switch.
+    let first_keys = |tag: &str, fresh: bool, restart: bool| {
+        let (d, a) = (dir(tag), format!("127.0.0.1:{}", free_port()));
+        let mut c = command(&a, &d, true, true);
+        if fresh {
+            c.env("AINRA_FRESH_KEYS", "1");
+        }
+        let mut r = up(&a, &mut c);
+        if restart {
+            drop(r);
+            r = up(&a, &mut command(&a, &d, true, true));
+        }
+        let door = |path: &str, body: &Value| passport_key(&post(&a, path, body));
+        let keys = [
+            door("/issue", &spec),
+            door(
+                "/demo/issue",
+                &json!({ "operator": "visitor", "lineage": "demo" }),
+            ),
+        ];
+        drop(r);
+        keys
+    };
+    // A drill whose own keys come from the id repeats itself, and is meant to: this is what anybody can compute.
+    let computed = first_keys("replay-1", false, false);
+    assert_eq!(computed, first_keys("replay-2", false, false));
+    for (tag, restart) in [("own-1", false), ("own-2", true)] {
+        let own = first_keys(tag, true, restart);
+        for (mine, theirs) in own.iter().zip(&computed) {
+            assert_ne!(mine.0, theirs.0, "the Ed25519 half follows from the id");
+            assert_ne!(mine.1, theirs.1, "the ML-DSA half follows from the id");
+        }
+    }
+}
+
 #[test]
 fn a_registrar_on_a_real_clock_refuses_keys_derived_from_its_id() {
     let data = dir("keys");
