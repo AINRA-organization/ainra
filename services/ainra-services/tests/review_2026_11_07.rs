@@ -283,6 +283,52 @@ fn a_registrar_with_keys_of_its_own_makes_no_passport_key_from_its_id() {
     }
 }
 
+/// The exit code of a registrar that must not start on a real clock.
+fn real_clock_exit(addr: &str, data: &Path) -> Option<i32> {
+    let mut child = Daemon(command(addr, data, false, false).spawn().unwrap());
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        if let Some(s) = child.0.try_wait().unwrap() {
+            return s.code();
+        }
+        assert!(
+            Instant::now() < deadline,
+            "a real-clock registrar on keys anybody can compute must refuse to start"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// `ainra init` seeds with the id's hash and its lowest bit set, or with the number after `--seed`. The refusal knew
+/// only the plain hash, and that of `registrar-07` is even (INC-2026-022, D-142).
+#[test]
+fn a_registrar_from_ainra_init_does_not_start_on_a_real_clock() {
+    let hash = "registrar-07"
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+    assert_eq!(hash & 1, 0, "an id whose hash `ainra init` changes");
+    for (tag, seed) in [("init", hash | 1), ("init-seed", 7)] {
+        let data = dir(tag);
+        let nbf = 1_775_865_600;
+        ainra_services::registrar::RegistrarBox::create_seeded(
+            &data,
+            "registrar-07",
+            64,
+            seed,
+            nbf,
+            nbf,
+            nbf + 86_400,
+        )
+        .unwrap()
+        .save()
+        .unwrap();
+        let addr = format!("127.0.0.1:{}", free_port());
+        assert_eq!(real_clock_exit(&addr, &data), Some(2), "{tag}");
+    }
+}
+
 #[test]
 fn a_registrar_on_a_real_clock_refuses_keys_derived_from_its_id() {
     let data = dir("keys");
@@ -303,19 +349,7 @@ fn a_registrar_on_a_real_clock_refuses_keys_derived_from_its_id() {
     }
     assert!(data.join("registrar.json").exists());
     // The same data directory on a real clock: refused, the process exits.
-    let mut child = command(&addr, &data, false, false).spawn().unwrap();
-    let deadline = Instant::now() + Duration::from_secs(60);
-    let status = loop {
-        if let Some(s) = child.try_wait().unwrap() {
-            break s;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "a real-clock registrar on derived keys must refuse to start"
-        );
-        std::thread::sleep(Duration::from_millis(200));
-    };
-    assert_eq!(status.code(), Some(2));
+    assert_eq!(real_clock_exit(&addr, &data), Some(2));
     // Told it is a TEST drill, it runs.
     let mut cmd = command(&addr, &data, false, false);
     cmd.env("AINRA_TEST_DERIVED_KEYS", "1");

@@ -155,7 +155,7 @@
       "title": "Our registrar tools made passport keys that anybody could compute",
       "body": [
         "When an agent brings no key of its own, our tools make one for its passport. The ainra command, a download on our release pages, made it from the name of the agent's lineage, or for a renewal from the passport's name and its start. Our registrar service, registrar-box, made it from the registrar's id when its clock was set to a fixed time, as for a drill. Whoever had seen such a passport could work out its secret key and sign requests as that agent.",
-        "We are affected ourselves: 12 of the 15 passports in the record of our test network have such a key. They are test passports and give nobody access to anything, and we replace them after this release. Beside them we know of nobody. The command does this in every version from 0.2.0 to 0.10.2.",
+        "We are affected ourselves: 12 of the 15 passports in the record of our test network have such a key. They are test passports and give nobody access to anything, and we replace them after this release. Beside them we know of nobody. The service also failed to refuse some registrars made only for trials when somebody ran them as real ones. The command does this in every version from 0.2.0 to 0.10.2.",
         "The fix is on main and in no release yet. If you issued or renewed passports with the command on a registrar with keys of its own, or ran one on a fixed clock, revoke them and issue new ones, for keys the agents made themselves."
       ],
       "proof": [

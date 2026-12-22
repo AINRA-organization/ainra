@@ -331,7 +331,7 @@
     {
       "id": "INC-2026-022",
       "class": "MEDIUM",
-      "surface": "the ainra command on the release pages, 0.2.0 to 0.10.2 (ainra issue and ainra renew, also when @ainra/mcp calls them), and registrar-box, on a pinned clock up to 0.10.2 and on any clock up to 0.4.1, each on a registrar with keys of its own. 12 of the 15 passports in the published record of the TEST network are among them; no production key exists. A key an agent brought is not affected, unless the command renewed its passport",
+      "surface": "the ainra command on the release pages, 0.2.0 to 0.10.2 (ainra issue and ainra renew, also when @ainra/mcp calls them), and registrar-box, on a pinned clock up to 0.10.2 and on any clock up to 0.4.1. From 0.8.0 to 0.10.2 registrar-box also ran some registrars made by ainra init on a real clock, whose own keys anybody can compute, where it should have refused them. 12 of the 15 passports in the published record of the TEST network are among them; no production key exists. A key an agent brought is not affected, unless the command, or registrar-box on a pinned clock, renewed its passport",
       "title": "D-142: our registrar tools made passport keys that anybody could compute",
       "opened": "2026-12-22",
       "disclosed": "2026-12-22",

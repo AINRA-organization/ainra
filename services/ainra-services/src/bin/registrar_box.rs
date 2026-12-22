@@ -447,20 +447,22 @@ fn main() {
         }
         created
     };
-    // A registrar keeping real time refuses to run on keys anyone can recompute from its public id. Such a snapshot is
-    // from before the 2026-11-07 fix, or from a drill; it must be re-keyed (a new data directory, re-accredited).
+    // A registrar keeping real time runs on 32 bytes from the OS and on nothing else. Keys from a 64-bit seed come from
+    // before the 2026-11-07 fix, from a drill or from `ainra init`, and must be made anew (a new data directory,
+    // re-accredited). This used to compare the seed with the id's hash alone. `ainra init` sets that hash's lowest bit,
+    // so about every second id passed, registrar-07 among them; and a number from `--seed` can be tried out (D-142).
     // `AINRA_TEST_DERIVED_KEYS=1` is the one exception: the TEST-ROOT wall-clock drill (`make live-up`) runs
     // registrar-07 on purpose with the key the published TEST directory accredits. Never on a production network.
     let test_derived = std::env::var("AINRA_TEST_DERIVED_KEYS").ok().as_deref() == Some("1")
         && std::env::var("AINRA_NETWORK").ok().as_deref() != Some("production");
-    if test_derived && !clock_pinned() && rb.seed_u64() == Some(seed) {
+    if test_derived && !clock_pinned() && rb.seed_u64().is_some() {
         eprintln!(
-            "registrar-box '{id}': TEST ONLY — keys derive from the public id (AINRA_TEST_DERIVED_KEYS=1); anyone can recompute them"
+            "registrar-box '{id}': TEST ONLY — keys derive from the public id or a small seed (AINRA_TEST_DERIVED_KEYS=1); anyone can recompute them"
         );
     }
-    if !test_derived && !clock_pinned() && rb.seed_u64() == Some(seed) {
+    if !test_derived && !clock_pinned() && rb.seed_u64().is_some() {
         eprintln!(
-            "registrar-box '{id}': this registrar's keys derive from its public id, so anyone can recompute them — \
+            "registrar-box '{id}': this registrar's keys derive from its public id or a small seed, so anyone can recompute them — \
              refusing to run it on a real clock. Start it with a new data directory (fresh keys) and re-accredit it."
         );
         std::process::exit(2);

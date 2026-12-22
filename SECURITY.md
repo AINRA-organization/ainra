@@ -296,26 +296,31 @@ does not move a passport to another registrar: that takes the operator's signatu
   under a test root and give nobody access to anything. We replace them after this release.
 - **Whoever runs a registrar with keys of its own** and issued or renewed with the command, or ran `registrar-box` on a
   pinned clock. We know of nobody but ourselves.
-- **Not affected:** passports from `registrar-box` 0.5.0 or later on a real clock, and every key an agent brought, until
-  the command renewed its passport.
+- **Whoever ran a registrar made by `ainra init` as a real one.** That command is for trying things out: the registrar's
+  own keys follow from its id, or from the number given with `--seed`. Since 0.8.0 `registrar-box` was meant to refuse
+  such keys on a real clock. It knew one form of the seed and `ainra init` writes another, so about every second id
+  passed, `registrar-07` among them. Everything such a registrar signed can be forged. We know of nobody who did this.
+- **Not affected:** on a registrar with keys of its own, passports from `registrar-box` 0.5.0 or later on a real clock,
+  and every key an agent brought, until the command, or `registrar-box` on a pinned clock, renewed its passport.
 
-A registrar made by `ainra init` is for trying things out, and one made by a `registrar-box` before 0.8.0 had keys that
-follow from its id (D-104). Nothing such a registrar signed was safe to rely on in the first place.
+A registrar made by a `registrar-box` before 0.8.0 had keys that follow from its id as well, as we wrote in November
+(D-104).
 
-**How it was found.** By us, on 22 December 2026: the command while we repaired renewals, and `registrar-box` when a
-second reader checked that fix. In September we had taken this generator out of `registrar-box` for real clocks, and had
-looked neither at the command nor at the pinned clock.
+**How it was found.** By us, on 22 December 2026: the command while we repaired renewals, and `registrar-box`, with its
+refusal, when a second reader checked that fix. In September we had taken this generator out of `registrar-box` for real
+clocks, and had looked neither at the command nor at the pinned clock.
 
 **The fix.** The commands take their randomness from the operating system, and stop if they cannot. `registrar-box`
-repeats itself only in a drill whose registrar has keys that follow from its id as well. Three tests compute the keys as
-an attacker would, and fail without the fix (D-142). By our runbook the class is MEDIUM: a weakness on the secret side
-while no production key exists.
+repeats itself only in a drill whose registrar has keys that follow from its id as well, and on a real clock it runs
+only on 32 bytes from the operating system. Four tests hold this and fail without the fix (D-142). By our runbook the
+class is MEDIUM: a weakness on the secret side while no production key exists.
 
 **What you should do.** Take the command from the next release when it is out. Until then, issue with `registrar-box` on
-a real clock and not with the command. If passports of yours are affected, revoke them and issue new ones. For an agent
-that signs its requests, always issue for the key it made itself, through `registrar-box`: a key that the registrar
-makes, at issue or at a renewal, never reaches the agent. Keeping an agent's own key through a renewal comes in a later
-release.
+a real clock and not with the command. If passports of yours are affected, revoke them and issue new ones. If you ran a
+registrar made by `ainra init` as a real one, start a new one in a new data directory and have it accredited again. For
+an agent that signs its requests, always issue for the key it made itself, through `registrar-box`: a key that the
+registrar makes, at issue or at a renewal, never reaches the agent. Keeping an agent's own key through a renewal comes
+in a later release.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

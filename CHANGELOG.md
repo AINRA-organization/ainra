@@ -90,8 +90,11 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   passport could sign as the agent. The commands now draw from the operating system and stop if they cannot, and
   `registrar-box` repeats itself only in a drill whose registrar has keys from its id.
 - If you issued or renewed with the command on a registrar with keys of its own, or ran one on a pinned clock, revoke
-  those passports and issue new ones. No tool keeps a copy of a key it makes: for an agent that signs its requests,
-  issue for the agent's own key.
+  those passports and issue new ones. Neither the command nor `registrar-box` keeps a copy of a key it makes: for an
+  agent that signs its requests, issue for the agent's own key.
+- `registrar-box` on a real clock no longer starts a registrar made by `ainra init`, whose own keys anybody can compute.
+  It was meant to refuse them since 0.8.0 and let about every second id through. Start a new registrar in a new data
+  directory.
 
 ### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
 
