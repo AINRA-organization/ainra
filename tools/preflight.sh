@@ -58,7 +58,7 @@ echo "────────────────────────�
 
 run "fmt + clippy"       "rustfmt clean, no clippy warns" make lint-check
 run "build + tests"      "release test suite"          make test
-run "differential"       "4 impls agree over vectors"  make diff
+run "differential"       "core, TS, Python: every vector" make diff
 run "conformance"        "runner: 3 clean, broken caught" make conformance
 run "CLI hybrid"         "download: Ed25519+ML-DSA both" make cli-check
 run "genesis-local"      "whole stack boots on 1 host"  make genesis-local
@@ -94,8 +94,10 @@ run "signer differential" "PY + TS sign, 3 verifiers accept" make sign-diff
 run "status list (IETF)" "independent TSL + JOSE read it"   make tsl-check
 run "online verifier"   "signed receipts, no lookup, static" make online-verifier-check
 if command -v wasm-bindgen >/dev/null 2>&1; then
+  run "every wrong shape" "3 gates, one answer each"      make shapes
   run "link parity"      "3 link gates, one answer"         make link-parity
 else
+  skip "every wrong shape" "needs wasm-bindgen-cli for the edge engine (enforced in CI; see make shapes)"
   skip "link parity"     "needs wasm-bindgen-cli for the edge engine (enforced in CI; see make link-parity)"
 fi
 if command -v wasm-bindgen >/dev/null 2>&1 && node tools/wasm-differential.mjs --probe >/dev/null 2>&1; then
@@ -107,6 +109,8 @@ else
   skip "engine parity"     "needs the WASM build (enforced in CI; see make engine-parity)"
   skip "number syntax"     "needs the WASM build (enforced in CI; see make number-syntax)"
 fi
+site_pages() { make -s site && make -s site-check; }
+run "site pages"         "as their sources make them"   site_pages
 run "S7 neutrality"      "no brands / no impersonation" node tools/s7-lint.mjs
 run "license headers"    "SPDX on every source file"    node tools/license-check.mjs
 run "status honesty"     "README == STATUS claim"       node tools/status-consistency.mjs
