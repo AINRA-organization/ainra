@@ -21,6 +21,8 @@ paths = [
   '''samples/.*''',
   '''packages/sdk-ts/.*/fixtures/.*''',
   '''packages/middleware/.*/fixtures/.*''',
+  # the 0.10 line keeps copies of published gate and decision vectors beside its Python tests; this scan reads every branch
+  '''packages/sdk-py/tests/data/[dg][0-9]{2}-[a-z0-9-]+\.json''',
   # specimen-network site data (current + historical layouts): accreditation/log/issuer PUBLIC keys only —
   # verified 32-byte Ed25519 verification keys, zero private markers (L1 pre-push audit, docs/PLAN-L1.md)
   '''site/data/.*\.json''',

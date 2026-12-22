@@ -254,11 +254,13 @@ const oneField = (v: string | string[] | undefined): string | undefined => (Arra
 /** Does the request carry a body the gate was not given the raw bytes of? HTTP/1.1 says so in its headers. HTTP/2 need not:
  *  there a request has no body when its stream ended with the headers, or when it says `content-length: 0`, which Node holds
  *  it to. Anything else may still bring one, and a body parser that looks for a length passes it by (INC-2026-020). Some of
- *  it may have come already, or been read by somebody who did not hand it on. */
+ *  it may have come already, or been read by somebody who did not hand it on. Bytes that wait beside the ones the gate was
+ *  given are a body nobody showed it, unless somebody put the same ones back for the service. */
 function bodyUnseen(req: ReqLike): boolean {
-  if (req.rawBody !== undefined && req.rawBody !== null) return false;
+  const raw = req.rawBody, waiting = req.readableLength ?? 0;
+  if (raw !== undefined && raw !== null) return waiting > 0 && waiting !== (typeof raw === "string" ? Buffer.byteLength(raw) : raw.byteLength);
   if (bodyNotAtHand(req.headers) || req.headers["content-digest"] !== undefined) return true;
-  if ((req.readableLength ?? 0) > 0 || req.readableDidRead === true) return true;
+  if (waiting > 0 || req.readableDidRead === true) return true;
   const ended = (req.stream as { endAfterHeaders?: unknown } | undefined)?.endAfterHeaders === true;
   if ((req.httpVersionMajor ?? 1) >= 2 && !ended && req.headers["content-length"] === undefined) return true;
   const b = req.body;
@@ -270,11 +272,12 @@ function bodyUnseen(req: ReqLike): boolean {
   return false;
 }
 
-/** Hold a request that is let through as having no body to that. What it said can be short of the truth: a Node from before
+/** Hold a request that is let through to the body it was judged by: none, or the one in `rawBody`, which had come whole. What it
+ *  said can be short of the truth, and so can an empty `rawBody` from a reader that trusted it: a Node from before
  *  CVE-2026-58044 drops every header field past the thousandth without a word, the one that announces a body included, and
  *  the `spdy` package serves HTTP/2 and calls it 1.1. So the first byte that comes after all ends the request, before the
  *  service can read it (INC-2026-020). A request that is no stream, made by hand or by an adapter, has nothing to hold. */
-function holdToNoBody(req: ReqLike): void {
+function holdToTheBody(req: ReqLike): void {
   const stream = req as unknown as { push?: (this: unknown, chunk: unknown, ...rest: unknown[]) => boolean; destroy?: () => unknown };
   const { push, destroy } = stream;
   if (typeof push !== "function" || typeof destroy !== "function") return;
@@ -390,7 +393,7 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
     // Emit the canonical verdict event on every request (allow or deny) — one event shape everywhere (PRESENTATION.md).
     res.setHeader("x-ainra-verdict", verdictHeaderValue(result.event));
     if (result.allow) {
-      if (opts.requireSignature && (req.rawBody === undefined || req.rawBody === null)) holdToNoBody(req);
+      if (opts.requireSignature) holdToTheBody(req);
       if (opts.streams && source && bundle) {
         // Asked to cut answers on a response that cannot be cut: say so now, not on the day somebody is switched off.
         if (!canHold(res)) throw new TypeError("ainraGate: `streams` needs a Node response (write, end, destroy, once)");

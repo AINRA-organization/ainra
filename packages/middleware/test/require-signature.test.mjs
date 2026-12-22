@@ -124,7 +124,7 @@ async function served({ http2: two, before = () => {} }) {
   const gate = ainraGate(believes, { now: () => T, requireSignature: true, store });
   const app = (req, res) => {
     const shim = { status: (c) => { res.statusCode = c; return shim; }, json: (b) => res.end(JSON.stringify(b)), setHeader: (k, v) => res.setHeader(k, v) };
-    const go = () => gate(req, shim, async () => res.end(`read: ${req.rawBody ?? (req.readableEnded ? "" : await read(req, (part) => reached.push(part)))}`));
+    const go = () => gate(req, shim, async () => res.end(`read: ${req.rawBody?.length ? req.rawBody : (req.readableEnded ? "" : await read(req, (part) => reached.push(part)))}`));
     const first = before(req, res); // nothing in front of the gate, nothing between it and the headers
     if (first) first.then(go); else go();
   };
@@ -227,6 +227,22 @@ test("INC-2026-020: a request let through without a body is held to it, whatever
     }
     assert.deepEqual(real.reached, []);
   } finally { real.close(); }
+});
+
+test("INC-2026-020: an empty rawBody from a reader that trusted the headers opens no door", async () => {
+  const hide = (req) => { delete req.headers["content-length"]; delete req.headers["transfer-encoding"]; }, trusting = (req) => { hide(req); req.rawBody = Buffer.alloc(0); };
+  const one = await served({ before: trusting }), two = await served({ http2: true, before: trusting });
+  const late = await served({ before: async (req) => { trusting(req); await new Promise((r) => req.once("readable", r)); } });
+  const back = await served({ before: async (req) => { req.rawBody = await read(req); Object.defineProperty(req, "readableLength", { value: req.rawBody.length }); } });
+  try {
+    assert.equal(await one.ask(null, null, { "content-length": "0" }), "read: ", "the control");
+    assert.equal(await one.ask(null, "EVIL", { "content-length": "4" }), "cut", "HTTP/1.1, hidden and added");
+    assert.equal(await two.ask(null, null), "read: ", "the control");
+    assert.equal(await two.ask(null, "EVIL"), "cut", "HTTP/2, added");
+    assert.equal(await late.ask(null, "EVIL", { "content-length": "4" }), UNSEEN, "it waits already, beside the empty one");
+    assert.equal(await back.ask("PAID", "PAID", { "content-length": "4" }), "read: PAID", "read, and put back for the service");
+    assert.deepEqual([one.reached, two.reached, late.reached], [[], [], []], "and nothing was read");
+  } finally { for (const d of [one, two, late, back]) d.close(); }
 });
 
 test("INC-2026-020: a body that came before the gate looked, or that somebody read and kept, is not taken for none", async () => {

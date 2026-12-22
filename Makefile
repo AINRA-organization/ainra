@@ -502,7 +502,7 @@ site-down:
 # its bytes are the toolchain's; `make wasm-diff` holds what it answers.
 site-fresh:
 	$(MAKE) -s site
-	@seen=$$(git status --porcelain -- site ':!site/assets/wasm') || exit 1; if printf '%s\n' "$$seen" | grep '^.[^ ]'; then \
+	@seen=$$(git status --porcelain --untracked-files=all -- site ':!site/assets/wasm') || exit 1; if printf '%s\n' "$$seen" | grep '^.[^ ]'; then \
 	  echo "✗ these pages were not what their sources make, or are not in the commit: run 'make site' and commit them"; exit 1; fi
 	$(MAKE) -s site-check
 site-check:
