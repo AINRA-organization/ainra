@@ -210,7 +210,7 @@ interface ReqLike {
   httpVersionMajor?: number;
   stream?: unknown;
   readableLength?: number;
-  readableBuffer?: Iterable<Uint8Array | string>;
+  readableBuffer?: Iterable<Uint8Array | string | null>;
   readableDidRead?: boolean;
   ainra?: GateResult;
 }
@@ -225,13 +225,14 @@ type Next = () => void;
  *  framework that hands over a list means the same. Two passports are no passport, whichever comes first. */
 const oneField = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v.join(", ") : v);
 
-/** The bytes in `rawBody`; none when there is none. */
-const shownBytes = (raw: RequestBody | null | undefined): Buffer =>
-  raw === undefined || raw === null ? Buffer.alloc(0) : typeof raw === "string" ? Buffer.from(raw)
-    : ArrayBuffer.isView(raw) ? Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength) : Buffer.from(raw);
-/** The bytes that wait in the request for the service; null when they cannot be looked at. */
+/** The bytes of a body or a part of one, text as its UTF-8. Anything else is no bytes: the signature check refuses it. */
+const bytesOf = (raw: unknown): Buffer =>
+  typeof raw === "string" ? Buffer.from(raw) : ArrayBuffer.isView(raw) ? Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength)
+    : raw instanceof ArrayBuffer ? Buffer.from(raw) : Buffer.alloc(0);
+/** The bytes that wait in the request for the service; null when they cannot be looked at. Node leaves holes in its list where
+ *  somebody has read already. */
 const waitingBytes = (req: ReqLike): Buffer | null =>
-  !req.readableLength ? Buffer.alloc(0) : req.readableBuffer ? Buffer.concat(Array.from(req.readableBuffer, (c) => Buffer.from(c as Uint8Array))) : null;
+  !req.readableLength ? Buffer.alloc(0) : req.readableBuffer ? Buffer.concat(Array.from(req.readableBuffer, bytesOf)) : null;
 /** Is this what `shown` says from `at` on? */
 const isNext = (shown: Buffer, at: number, chunk: Uint8Array): boolean => shown.subarray(at, at + chunk.length).equals(chunk);
 
@@ -242,7 +243,7 @@ const isNext = (shown: Buffer, at: number, chunk: Uint8Array): boolean => shown.
  *  gate was shown, put back by whoever read it. */
 function bodyUnseen(req: ReqLike): boolean {
   const waiting = waitingBytes(req);
-  if (!waiting || !isNext(shownBytes(req.rawBody), 0, waiting)) return true;
+  if (!waiting || (req.readableLength && !waiting.length) || !isNext(bytesOf(req.rawBody), 0, waiting)) return true;
   if (req.rawBody !== undefined && req.rawBody !== null) return false;
   if (bodyNotAtHand(req.headers) || req.headers["content-digest"] !== undefined) return true;
   if (req.readableDidRead === true) return true;
@@ -263,15 +264,15 @@ function bodyUnseen(req: ReqLike): boolean {
  *  HTTP/2 and calls it 1.1. So the first bytes that are not the next ones of that body end the request, before the service
  *  can read them (INC-2026-020). An adapter for a serverless platform hands over the body when somebody reads it, after the
  *  gate, and what was signed passes. A request that is no stream, made by hand, has nothing to hold. */
-function holdToTheBody(req: ReqLike): void {
+function holdToTheBody(req: ReqLike): true {
   const stream = req as unknown as { push?: (this: unknown, chunk: unknown, ...rest: unknown[]) => boolean; destroy?: () => unknown };
-  const { push, destroy } = stream, shown = shownBytes(req.rawBody);
-  if (typeof push !== "function" || typeof destroy !== "function") return;
+  const { push, destroy } = stream, shown = bytesOf(req.rawBody);
+  if (typeof push !== "function" || typeof destroy !== "function") return true;
   let at = waitingBytes(req)?.length ?? 0; // what waits already was compared
   stream.push = function (chunk, ...rest) {
     if (!(chunk as { length?: number } | null)?.length) return push.call(this, chunk, ...rest);
-    const bytes = typeof chunk === "string" ? Buffer.from(chunk, rest[0] as BufferEncoding | undefined) : (chunk as Uint8Array);
-    if (isNext(shown, at, bytes)) { at += bytes.length; return push.call(this, chunk, ...rest); }
+    const bytes = typeof chunk === "string" && Buffer.isEncoding(String(rest[0])) ? Buffer.from(chunk, rest[0] as BufferEncoding) : bytesOf(chunk);
+    if (bytes.length && isNext(shown, at, bytes)) { at += bytes.length; return push.call(this, chunk, ...rest); }
     stream.push = () => false;
     // Without an error: an HTTP/2 request raises one that nobody listens for, and that would stop the server (INC-2026-019).
     destroy.call(this);
@@ -279,7 +280,11 @@ function holdToTheBody(req: ReqLike): void {
     (this as { socket?: { destroy?: () => unknown } }).socket?.destroy?.();
     return false;
   };
+  return true;
 }
+/** What somebody in front of the gate left on the request can have any shape. A question about it that raises is answered no:
+ *  the gate refuses and goes on, for an error here would stop a server that does not catch it. */
+const surely = (ask: () => boolean): boolean => { try { return ask(); } catch { return false; } };
 
 /** Build the signed-over view of an Express/Node request. `authority` comes from the Host header, which is what
  *  the client addressed and therefore what it signed. */
@@ -344,21 +349,23 @@ export function ainraGate(verifier: Verifier, opts: GateOptions = {}) {
     const popRaw = oneField(req.headers[popHeader]);
     // A signed request whose body the gate cannot see is refused, not checked as if it had none: a signature captured
     // on a bodyless request would otherwise pass with any body attached (2026-11-07 review).
-    const blind = opts.requireSignature === true && bodyUnseen(req);
-    const result: GateResult =
+    const blind = opts.requireSignature === true && !surely(() => !bodyUnseen(req));
+    const unreadable = (): GateResult =>
+      ({ allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) });
+    let result: GateResult =
       raw === undefined || blind
-        ? { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) }
+        ? unreadable()
         : checkRequest(verifier, raw, {
             ...opts,
             binding: opts.requireSignature ? bindingFromReq(req) : undefined,
             pop: popRaw,
           });
+    if (result.allow && opts.requireSignature && !surely(() => holdToTheBody(req))) result = unreadable();
     req.ainra = result;
     if (opts.decisions) recordDecision(opts.decisions, raw, result, req, opts);
     // Emit the canonical verdict event on every request (allow or deny) — one event shape everywhere (PRESENTATION.md).
     res.setHeader("x-ainra-verdict", verdictHeaderValue(result.event));
     if (result.allow) {
-      if (opts.requireSignature) holdToTheBody(req);
       next();
       return;
     }

@@ -161,7 +161,7 @@ async function served({ http2: two, before = () => {} }) {
     const s = connect(port, "127.0.0.1", () => s.write(`POST /orders HTTP/1.1\r\nhost: ${host}\r\ncontent-length: 10\r\n\r\nabc`, () => s.destroy()));
     s.on("close", () => setTimeout(gone, 50));
   });
-  return { ask, raw, leave, reached, close: () => { client?.close(); server.close(); } };
+  return { ask, raw, leave, reached, port, close: () => { client?.close(); server.close(); } };
 }
 const UNSEEN = "403 schema_violation"; // the reason docs/PRESENTATION.md names
 
@@ -267,6 +267,37 @@ test("a signed body that arrives only when the service reads it passes, and noth
   assert.equal(await read([b("EVIL")]), " ended by the gate", "another body");
   assert.equal(await read([b("PAID"), b("EVIL")]), "PAID ended by the gate", "and one behind it");
   assert.equal(await read([b("PAIDEVIL")]), " ended by the gate", "in one piece");
+});
+
+test("whatever somebody in front left on the request, the gate answers and never raises", async () => {
+  // A reader has taken the first bytes and more wait: Node leaves a hole in its list. A stranger needs only two packets for it.
+  const peeked = await served({ before: (req) => new Promise((go) => req.once("data", () => { req.pause(); setTimeout(go, 60); })) });
+  const twice = () => new Promise((done) => {
+    let text = "";
+    const s = connect(peeked.port, "127.0.0.1", () => { s.setNoDelay(true); s.write("POST /orders HTTP/1.1\r\nhost: x\r\nconnection: close\r\ncontent-length: 12\r\n\r\nabcd"); setTimeout(() => s.write("efgh"), 20); setTimeout(() => s.write("ijkl"), 40); });
+    s.on("data", (d) => { text += d; }).on("error", () => {}).on("close", () => done(text.slice(9, 12)));
+  });
+  try { assert.deepEqual([await twice(), await twice()], ["403", "403"], "refused, and the server answers the next one too"); } finally { peeked.close(); }
+
+  const store = createPresentationStore(); store.put(REF, stable, T + 60);
+  const gate = ainraGate(believes, { now: () => T, requireSignature: true, store });
+  const signed = { host: "shop.example", ...await sign("shop.example") }, bad = () => { throw new Error("a getter that raises"); };
+  const ask = (more, headers = signed) => {
+    let said = "nothing";
+    const req = Object.defineProperties(new Readable({ read() {} }), Object.getOwnPropertyDescriptors({ method: "POST", url: "/orders", headers }));
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(more))) Object.defineProperty(req, k, { ...d, configurable: true });
+    gate(req, { status() { return this; }, json: (b) => { said = b.reason; }, setHeader() {} }, () => { said = "allowed"; });
+    return said;
+  };
+  assert.equal(ask({}), "allowed", "the control");
+  const odd = [{ pay: 10 }, [1, 2], 7, 0n, true, Symbol("x"), () => {}, new Map(), new Date(0), NaN, new Proxy({}, { get: bad, getPrototypeOf: bad })];
+  for (const rawBody of odd) { assert.notEqual(ask({ rawBody }), "allowed"); assert.notEqual(ask({ rawBody }, { host: "x" }), "allowed", "without a passport"); }
+  for (const readableBuffer of [undefined, null, [], [null], [null, Buffer.from("x")], [{}], [7], 7, {}, { [Symbol.iterator]: bad }])
+    assert.equal(ask({ readableLength: 1, readableBuffer }), "schema_violation", "something waits, and it is not what was signed");
+  for (const k of ["rawBody", "readableLength", "readableBuffer", "readableDidRead", "push"]) {
+    const more = Object.defineProperty(k === "readableBuffer" ? { readableLength: 1 } : {}, k, { get: bad, enumerable: true });
+    assert.equal(ask(more), "schema_violation", `${k} raises`);
+  }
 });
 
 test("INC-2026-020: a body that came before the gate looked, or that somebody read and kept, is not taken for none", async () => {
