@@ -12,7 +12,7 @@
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use std::io::{Read, Write};
+use std::io::Write;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -114,13 +114,18 @@ impl StatusList {
             ));
         }
         let need = bit_len.div_ceil(8);
-        let max_out = need + 8; // the list needs `need` bytes; a little slack, anything past it is an attack
-        let mut dec = flate2::read::ZlibDecoder::new(compressed).take((max_out + 1) as u64);
-        let mut packed = Vec::new();
-        dec.read_to_end(&mut packed)
+        // The list needs `need` bytes; a little slack, and anything past it is an attack. `decompress_vec` never grows
+        // the vector, so a zlib bomb stops at its end. The stream must reach its own end inside it, checksum included:
+        // a reader that takes what came before the cut calls a list whole that every other gate refuses (D-133).
+        let max_out = need + 8;
+        let mut packed = Vec::with_capacity(max_out);
+        let done = flate2::Decompress::new(true)
+            .decompress_vec(compressed, &mut packed, flate2::FlushDecompress::Finish)
             .map_err(|e| Error::Canon(alloc::format!("zlib read: {e}")))?;
-        if packed.len() > max_out {
-            return Err(Error::malformed("status list inflates past bound")); // zlib bomb → fail closed
+        if done != flate2::Status::StreamEnd || packed.len() > max_out {
+            return Err(Error::malformed(
+                "status list stops early or inflates past bound",
+            ));
         }
         if packed.len() < need {
             return Err(Error::malformed("status list shorter than declared length"));
@@ -587,6 +592,26 @@ mod tests {
             };
             assert_eq!(list.status_of(i as u64), want);
         }
+    }
+
+    #[test]
+    fn a_packed_list_is_one_whole_stream_within_its_bound() {
+        let zeros = |bytes: usize| StatusList::from_bits(vec![false; bytes * 8]);
+        let whole = zeros(2).encode().unwrap();
+        assert_eq!(StatusList::decode(&whole, 16).unwrap(), zeros(2));
+        for n in 0..whole.len() {
+            assert!(
+                StatusList::decode(&whole[..n], 16).is_err(),
+                "{n} bytes of it"
+            );
+        }
+        let mut other = whole.clone();
+        *other.last_mut().unwrap() ^= 1;
+        assert!(StatusList::decode(&other, 16).is_err(), "another checksum");
+        // Eight bytes more than the entries need, and not one past that.
+        assert!(StatusList::decode(&zeros(10).encode().unwrap(), 16).is_ok());
+        assert!(StatusList::decode(&zeros(11).encode().unwrap(), 16).is_err());
+        assert!(StatusList::decode(&zeros(1 << 20).encode().unwrap(), 16).is_err());
     }
 
     // ── delta + fresh-head codec (M3) ───────────────────────────────────────────────────────────────────────────

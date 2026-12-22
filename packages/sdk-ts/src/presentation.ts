@@ -71,7 +71,19 @@ const REF_RE = /^sha-256=:[A-Za-z0-9+/]{43}=:$/;
 
 /** Is this header value a digest reference (`sha-256=:<base64>:`, RFC 9530 syntax) rather than a bundle? */
 export function isPresentationRef(v: string): boolean {
-  return REF_RE.test(v.trim());
+  return REF_RE.test(v);
+}
+
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+/** What a presenter wrote, a bundle or a proof of possession, read as every AINRA gate reads it: the JSON text itself, or
+ *  its UTF-8 bytes in base64url, canonical and unpadded (D-029). Anything else is no presentation, and throws. */
+export function readPresented(written: string | Uint8Array): unknown {
+  if (typeof written !== "string") return JSON.parse(utf8.decode(written));
+  if (/^[ \t\r\n]*\{/.test(written)) return JSON.parse(written);
+  const bytes = b64uDecode(written);
+  if (b64uEncode(bytes) !== written) throw new Error("not canonical base64url");
+  return JSON.parse(utf8.decode(bytes));
 }
 
 type Bundle = Record<string, unknown> & { instance?: Record<string, unknown> };

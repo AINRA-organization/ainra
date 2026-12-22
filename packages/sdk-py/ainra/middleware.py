@@ -20,9 +20,10 @@ import json
 import time
 
 from ._b64 import decode as b64d
+from ._canon import CanonError
 from .presentation import (
-    POP_HEADER, PRIME_PATH, is_presentation_ref, join_presentation, presentation_ref, split_presentation,
-    verify_presentation,
+    POP_HEADER, PRIME_PATH, is_presentation_ref, join_presentation, presentation_ref, read_presented,
+    split_presentation, verify_presentation,
 )
 from .stream import Streams, Watch, hold, share_source, watch_passport
 from .verdict import Verdict
@@ -33,29 +34,13 @@ BODY_FIELD = "ainra_passport"
 
 
 def parse_bundle(value) -> dict | None:
-    """Decode a presentation bundle: base64url(canonical JSON) or raw JSON."""
-    if isinstance(value, dict):
-        return value
-    if not isinstance(value, (str, bytes)):
-        return None
-    if isinstance(value, bytes):
+    """A presentation as :func:`ainra.presentation.read_presented` reads it, or None when it is not an object."""
+    if not isinstance(value, dict):
         try:
-            value = value.decode("utf-8")
+            value = read_presented(value)
         except Exception:
             return None
-    raw = b64d(value)
-    if raw is not None:
-        try:
-            obj = json.loads(raw.decode("utf-8"))
-            if isinstance(obj, dict):
-                return obj
-        except Exception:
-            pass
-    try:
-        obj = json.loads(value)
-        return obj if isinstance(obj, dict) else None
-    except Exception:
-        return None
+    return value if isinstance(value, dict) else None
 
 
 class PresentationStore:
@@ -170,22 +155,26 @@ class AinraGate:
         # ── send once (D-065): verify in full, keep the stable part, answer with its digest ─────────────────────
         if self.store is not None and scope.get("method") == "POST" and scope.get("path") == self.prime_path:
             body, receive = await _buffer_body(receive)
-            try:
-                bundle = json.loads(body) if body else None
-            except Exception:
-                bundle = None
-            if not isinstance(bundle, dict):
+            bundle = parse_bundle(body)
+            if bundle is None:
                 await _deny(refuse, "schema_violation", b"{}")
                 return
             verdict = self.verifier.verify(bundle, now)
-            if not verdict.valid:
+            ref = None
+            if verdict.valid:
+                try:
+                    ref = presentation_ref(bundle)
+                except CanonError:
+                    # A member nobody reads may hold what has no canonical form (a fraction, half a surrogate pair). The
+                    # passport is good, and there is no digest to name it by.
+                    pass
+            if ref is None:
                 await _deny(refuse, verdict.reason or "schema_violation",
                             json.dumps(verdict.event(), separators=(",", ":")).encode("latin1"))
                 return
             stable, _ = split_presentation(bundle)
             inst = bundle.get("instance")
             expires = inst["exp"] if isinstance(inst, dict) and isinstance(inst.get("exp"), int) else now + 300
-            ref = presentation_ref(bundle)
             self.store.put(ref, stable, expires)
             await _respond(send, 201, {"ref": ref, "expires": expires}, [])
             return
@@ -193,7 +182,7 @@ class AinraGate:
         bundle = None
         raw_header = headers.get(HEADER)
         if raw_header is not None and is_presentation_ref(raw_header):
-            stable = self.store.get(raw_header.strip(), now) if self.store is not None else None
+            stable = self.store.get(raw_header, now) if self.store is not None else None
             if stable is None:
                 await _respond(refuse, 428, {"error": "send the presentation first", "reason": "presentation_unknown",
                                            "prime": self.prime_path},
@@ -209,12 +198,9 @@ class AinraGate:
             # Fall back to the JSON body field, buffering + replaying the body.
             body, receive = await _buffer_body(receive)
             if body:
-                try:
-                    parsed = json.loads(body)
-                    if isinstance(parsed, dict) and BODY_FIELD in parsed:
-                        bundle = parse_bundle(parsed[BODY_FIELD])
-                except Exception:
-                    bundle = None
+                parsed = parse_bundle(body)
+                if parsed is not None and BODY_FIELD in parsed:
+                    bundle = parse_bundle(parsed[BODY_FIELD])
 
         if bundle is None:
             verdict = Verdict(False, "schema_violation")

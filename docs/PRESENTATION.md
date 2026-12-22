@@ -11,7 +11,7 @@ Present the passport bundle in a single request header:
 | | |
 |---|---|
 | **Header** | `x-ainra-passport` |
-| **Encoding** | the presentation bundle as **base64url of its canonical JSON** (raw JSON is also accepted for local testing) |
+| **Encoding** | the presentation bundle as **base64url of its JSON in UTF-8**, unpadded and canonical (D-029); the JSON itself is also read, for local testing. Any other spelling (padding, the `+/` alphabet, a byte order mark) is `schema_violation` at every gate (D-133) |
 | **Size** | AINRA bundles are **tens of KB** (`make identity-e2e` measures ~62 KB for a running copy) — the post-quantum signatures and delegate certificates dominate. That is **over every common header limit** (Apache refuses one header line over 8190 bytes, nginx over 8 KB, Node 16 KB in total), and a signed request (D-062) covers the header, so the body fallback cannot carry a signed presentation. **Send the bundle once and name it by digest** — next section. The full-bundle header still works for local tests. |
 | **Streaming-safe** | the header is set once, before the body streams; verification never needs the body |
 
@@ -29,7 +29,8 @@ app.use("/agent", ainraGate(verifier));   // every /agent request must carry a v
 The part of a bundle that holds for the credential's lifetime is sent **once**; every request after that names it.
 
 1. `POST /.well-known/ainra-presentation` with the full bundle (JSON body, a fresh proof of possession included).
-   The gate verifies it **in full** and keeps it only if it is VALID, answering `201 {"ref": "sha-256=:…:"}`.
+   The gate verifies it **in full** and keeps it only if it is VALID, answering `201 {"ref": "sha-256=:…:"}`. A bundle
+   with a member that has no canonical form, such as a fraction, has no digest and is refused as `schema_violation`.
 2. Each request carries three small things: `x-ainra-passport: <that ref>`, `x-ainra-pop: <base64url JSON of a
    fresh proof of possession>`, and the RFC 9421 `signature-input` / `signature` (which cover `x-ainra-passport`,
    so the signature binds the digest, and a SHA-256 digest names exactly one bundle).
@@ -128,7 +129,8 @@ intended recipient of anything, so the default refuses every instance credential
 the verifier's own to choose (D-068, D-133). A presenter may leave them out; whatever it writes there, of any type,
 changes nothing. A test vector carries them because it has to say which clock and policy it was made for. Any other
 member of the wrong type is `schema_violation`, and a member nobody defined is ignored in this envelope and refused
-inside the claims. Half a surrogate pair is not text, and claims nest 127 levels at most, their own object counted.
+inside the claims. Half a surrogate pair is not text, in a name either, and claims nest 127 levels at most, their own
+object counted.
 
 **Verify order.** The nine passport steps run first, unchanged; the instance rung is step 10. That ordering is
 what makes revoking a passport kill every live copy under it *and* report `revoked` rather than an

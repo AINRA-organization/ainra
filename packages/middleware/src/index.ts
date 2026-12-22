@@ -10,7 +10,7 @@
 
 import {
   Verifier, verdictEvent, serializeVerdictEvent, decodeInstance, verifyPresentation,
-  isPresentationRef, splitPresentation, joinPresentation, presentationRef, POP_HEADER, PRIME_PATH,
+  isPresentationRef, readPresented, splitPresentation, joinPresentation, presentationRef, POP_HEADER, PRIME_PATH,
   decisionRequestDigest, linkFromIndex, presentedKeyThumbprint,
   type LinkIndex, type StatusPublication, type LinkVerdict,
   type PresentationBundle, type HeldPassport, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
@@ -176,21 +176,19 @@ function judgeRequest(
   // M36 (D-065): the request names a bundle it sent earlier. Look it up and put the per-request proof of possession
   // back where the verifier expects it — from here on it is the same bundle, checked the same way.
   if (typeof bundle === "string" && isPresentationRef(bundle)) {
-    const stable = opts.store?.get(bundle.trim(), now);
+    const stable = opts.store?.get(bundle, now);
     if (!stable)
       return { allow: false, reason: "presentation_unknown", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, now) };
     let pop: unknown = null;
     if (opts.pop !== undefined) {
-      try { pop = JSON.parse(Buffer.from(opts.pop.trim(), "base64url").toString("utf8")); }
+      try { pop = readPresented(opts.pop); }
       catch { return { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, now) }; }
     }
     bundle = joinPresentation(stable, pop);
   }
   try {
     if (typeof bundle === "string") {
-      // Accept raw JSON or base64url(JSON) — a header is easiest as the latter.
-      const text = bundle.trim().startsWith("{") ? bundle : Buffer.from(bundle, "base64url").toString("utf8");
-      parsed = JSON.parse(text) as PresentationBundle;
+      parsed = readPresented(bundle) as PresentationBundle;
     } else if (bundle && typeof bundle === "object") {
       parsed = bundle as PresentationBundle;
     } else {
@@ -277,7 +275,7 @@ function recordDecision(log: DecisionLog, raw: unknown, result: GateResult, req:
     let b: Partial<PresentationBundle> = {};
     const v = Array.isArray(raw) ? raw[0] : raw;
     if (typeof v === "string" && !isPresentationRef(v)) {
-      try { b = JSON.parse(v.trim().startsWith("{") ? v : Buffer.from(v, "base64url").toString("utf8")); } catch { /* digests only */ }
+      try { b = readPresented(v) as PresentationBundle; } catch { /* digests only */ }
     } else if (v && typeof v === "object") b = v as PresentationBundle;
     const binding = bindingFromReq(req);
     const cd = binding.headers["content-digest"];
@@ -404,7 +402,7 @@ export function ainraPrime(verifier: CurrentVerifier, opts: { store: Presentatio
     const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
     let body: unknown = req.body;
     if ((body === undefined || typeof body !== "object") && req.rawBody) {
-      try { body = JSON.parse(Buffer.from(req.rawBody).toString("utf8")); } catch { body = undefined; }
+      try { body = readPresented(req.rawBody); } catch { body = undefined; }
     }
     const deny = (reason: string) => {
       if (opts.onDeny) opts.onDeny(reason);
@@ -420,7 +418,10 @@ export function ainraPrime(verifier: CurrentVerifier, opts: { store: Presentatio
     const { stable } = splitPresentation(bundle);
     const iexp = typeof bundle.instance?.exp === "number" ? bundle.instance.exp : undefined;
     const expiresAt = iexp ?? now + DIRECT_PASSPORT_TTL_SECS;
-    const ref = presentationRef(bundle);
+    // A member nobody reads may hold what has no canonical form (a fraction, half a surrogate pair). The passport is good,
+    // and there is no digest to name it by.
+    let ref: string;
+    try { ref = presentationRef(bundle); } catch { return deny("schema_violation"); }
     opts.store.put(ref, stable, expiresAt);
     res.status(201).json({ ref, expires: expiresAt });
   };

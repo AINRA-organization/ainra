@@ -20,6 +20,7 @@ cannot fill someone else's replay cache. This layer holds no state: pass ``seen`
 from __future__ import annotations
 
 import base64
+import json
 import re
 from typing import Callable, Iterable, Sequence
 
@@ -271,7 +272,28 @@ _REF = re.compile(r"sha-256=:[A-Za-z0-9+/]{43}=:")
 
 
 def is_presentation_ref(value: str) -> bool:
-    return isinstance(value, str) and _REF.fullmatch(value.strip()) is not None
+    return isinstance(value, str) and _REF.fullmatch(value) is not None
+
+
+def _never(constant):
+    raise ValueError(f"{constant} is not JSON")
+
+
+#: JSON as everybody else reads it: `NaN` is not a number, and a whole number of thousands of digits, which `int` will not
+#: read, is one too large to be anything.
+_JSON = json.JSONDecoder(parse_constant=_never, parse_int=lambda digits: int(digits) if len(digits) < 1000 else float(digits))
+
+
+def read_presented(written) -> object:
+    """What a presenter wrote, a bundle or a proof of possession, read as every AINRA gate reads it: the JSON text itself,
+    or its UTF-8 bytes in base64url, canonical and unpadded (D-029). Raises on anything else."""
+    if not isinstance(written, (str, bytes)):  # a number, say: bytes(10**10) is ten thousand million zeros
+        raise TypeError("a presentation is text")
+    if isinstance(written, str) and not written.lstrip(" \t\r\n").startswith("{"):
+        written = _b64.decode(written)
+        if written is None:
+            raise ValueError("not canonical base64url")
+    return _JSON.decode(written if isinstance(written, str) else written.decode("utf-8"))
 
 
 def split_presentation(bundle: dict) -> tuple[dict, object]:

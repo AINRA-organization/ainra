@@ -134,27 +134,56 @@ that it does not ask for the delegators' passports; the Node and edge gates do.
 
 **What was wrong.** A passport and what travels with it are records with named members. When a member was written in the
 wrong form, our three gates did not always give one answer. The Rust engine, in `@ainra/edge`, read an object written as
-a plain list of its values as if it were the object. `@ainra/sdk` read a checkpoint signature of an unknown kind as one
-it knew. The Python package `ainra` accepted mandates it could not read, or whose parents did not line up. Both
-SDKs let a running copy's name be longer than the limit, because they counted letters where the engine counts bytes, and
-read claims nested deeper than the engine reads. `@ainra/sdk` took half of a two-part character for text. This holds for
-every release up to 0.10.2.
+a plain list of its values as if it were the object, and took a switch-off list cut short before its end for a whole one.
+`@ainra/sdk` read a checkpoint signature of an unknown kind as one it knew. The Python package `ainra` accepted mandates
+it could not read, or whose parents did not line up. Both SDKs let a running copy's name be longer than the limit,
+because they counted letters where the engine counts bytes, and read claims nested deeper than the engine reads.
+`@ainra/sdk` took half of a two-part character for text. This holds for every release up to 0.10.2.
+
+The copy of `@ainra/sdk` that our site and the example `verify-in-browser` hand to a browser was worse off. It was built on
+17 November and never again, so it lacked the fix for INC-2026-014, and it unpacked switch-off lists with a library that
+neither stopped at the length a list declares nor looked at its checksum.
 
 **What it allowed.** One gate could say yes to a record another refuses. It did not let anybody in who should not be:
 the signatures, the log proof, the dates and the switch-off list were still checked in full. Only a registrar can sign a
-passport written that way, and only the holder of a passport a running copy's credential, which can do no more than the
-passport does. We count it as serious because a published gate accepted what the standard says to refuse.
+passport or a list written that way, and only the holder of a passport a running copy's credential, which can do no more
+than the passport does. We count it as serious because a published gate accepted what the standard says to refuse.
 
 **How it was found.** By us, on 22 December 2026. Our own review found the first case, and we then wrote a tool that
 puts every part of a signed passport in every wrong form and asks the three gates. Our vectors had not shown it, because
 they hold only the forms their author thought of.
 
 **The fix.** Each gate now reads the outside world through one table of what every member must be (D-133). The tool runs
-with our other checks (`make shapes`): about 10,000 records, one answer from all three. Fifteen new vectors carry the
-cases for other implementations.
+with our other checks (`make shapes`): about 11,200 questions, one answer from all three and from the browser's copy, which
+is now built and tested, as a browser runs it, with every change. Seventeen new vectors carry the cases for other
+implementations.
 
 **What you should do.** Upgrade when the release is out. Until then nobody needs to be switched off for this. If you run
-two kinds of gate and compare their answers, a difference on a malformed passport is this.
+two kinds of gate and compare their answers, a difference on a malformed passport is this. If you serve a copy of
+`examples/verify-in-browser` yourself, take its new `ainra-sdk.js` too.
+
+## Post-mortem: one request header could stop a Node server (INC-2026-019, fixed on main, not yet released)
+
+**What was wrong.** The Node gate, `@ainra/middleware`, reads the passport from a request header. The word `null` is
+correct JSON and no passport. The gate read it, refused it, and then wrote the event that describes every decision; that
+code expected an object, and raised an exception. Anybody can send such a header, without a passport. `ainraGate` and
+`checkRequest` do this in every release up to 0.10.2. In `@ainra/sdk`, `verifyWimseRequest` did the same for a WIMSE
+token whose header is `null`, when a valid passport came with it. The edge and Python gates are not affected.
+
+**What it allowed.** Nobody got in: the request was never passed on. A framework that catches exceptions, as Express
+does, answered 500 where it should have answered 403. A plain Node server that does not catch them stopped, and one
+request was enough.
+
+**How it was found.** By us, on 22 December 2026, when we first sent badly written presentations to the gates' own doors
+and not only to the verifiers behind them. We had fixed a fault of the same kind in the same place on 12 November
+(INC-2026-011) and tested only for that one: names no header can hold.
+
+**The fix.** What is not an object is refused by name before anything reads it, and the event can be written for what is
+no presentation at all. `packages/middleware/test/doors.test.mjs` sends every kind of JSON to every door of the Node gate.
+`make shapes` sends more than 300 badly written presentations to all three gates and expects one status and one reason.
+
+**What you should do.** Upgrade `@ainra/middleware` when the release is out. Until then, if your server is not built on a
+framework that catches exceptions, put a `try` around the gate and answer 403 when it raises.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

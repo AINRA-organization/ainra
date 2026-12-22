@@ -36,27 +36,40 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - `Verifier.verify` in Python raised on a passport whose `status` member has the wrong shape. It now answers
   `schema_violation`, as it promises never to raise.
 
+### Security — one request header could stop a Node server
+
+- A passport header that holds the word `null` made `ainraGate` and `checkRequest` (`@ainra/middleware`, every release up
+  to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches answered 500, and a
+  plain Node server that does not catch stopped. Anything that is no presentation is now `schema_violation` (INC-2026-019).
+  `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header is `null`, and now answers `instance_sig_invalid`.
+
 ### Security — the gates give one answer about a malformed record
 
 - Every release up to 0.10.2 accepted some malformed records that another of our gates refused. `@ainra/edge` read an
-  object written as a list of its values as the object; `@ainra/sdk` read a checkpoint signature of an unknown mode as a
-  delegate's and half a surrogate pair as text; the Python package accepted mandates it could not read or whose parents
-  did not line up; both SDKs counted a running copy's name in letters and not in bytes, and read claims nested deeper
-  than the core's 127 levels. Nobody could get in with this who should not: signatures, proofs, dates and revocation
-  were still checked (D-133).
+  object written as a list of its values as the object, and a status list cut short before its end as a whole one;
+  `@ainra/sdk` read a checkpoint signature of an unknown mode as a delegate's and half a surrogate pair as text; the
+  Python package accepted mandates it could not read or whose parents did not line up; both SDKs counted a running
+  copy's name in letters and not in bytes, and read claims nested deeper than the core's 127 levels. Nobody could get in
+  with this who should not: signatures, proofs, dates and revocation were still checked (D-133).
 - Each implementation now reads through one table of what every member must be, asked before anything else. Members no
   reader knows are still ignored in the unsigned envelope and refused inside anything signed.
 - A gate no longer looks at `now`, `audience`, `freshness`, `revoked_delegates` or `mandate_revocations` in a
   presentation at all, so a presentation that leaves them out, or fills them with anything, is judged on the rest.
 - One unreadable status key in the directory made the edge gate refuse every registrar. It now costs only that one.
+- **How a presentation is written:** every gate now reads the header, the proof of possession and the body the same way: the
+  JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded. A client that sends padded base64 or the `+/`
+  alphabet worked with the Node and edge gates and never with the Python one; it is now refused by all three. What our own
+  packages send does not change. `readPresented` in `@ainra/sdk` is that one reader.
 - `make shapes` writes every part of a signed passport, link, directory, status list and decision log in every wrong
-  shape and asks the three gates: about 10,000 records, one answer each. New gate vectors g59 to g72, and decision
-  vector d33.
+  shape, and the presentation itself in every wrong spelling, and asks the three gates: about 11,200 questions, one
+  answer each. New gate vectors g59 to g74, and decision vector d33.
 - `verify_chain` in Python raised on a decision log line that holds half a surrogate pair. It now answers `schema`.
 - `verifyInclusion` in TypeScript cut log positions to 32 bits while it walked a proof, so a true proof past leaf
   2,147,483,647 was refused. It walks any position JavaScript can count.
-- The browser copy of the SDK (`site/vendor`, `examples/verify-in-browser`) is built again and compared by
-  `make site-check`.
+- **The browser copy of the SDK** (`site/vendor`, `examples/verify-in-browser`) was built on 17 November and lacked the fix
+  for INC-2026-014. It is built again, unpacks status lists with a strict reader of our own in place of a library that
+  checked neither length nor checksum, and `make site-check` now compares it with the source and runs the vectors through it
+  without Node's `Buffer`, as a browser does.
 
 ### Security — a stolen registrar can no longer bring a revoked agent back once the root has acted
 

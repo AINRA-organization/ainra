@@ -152,6 +152,29 @@ test("D-072: the gate believes only status the registrar signed — every edit a
   }
 });
 
+test("D-133: how a presentation is written: one way, and whatever else is refused by name, never an exception", async () => {
+  const g = await make({ store: createStore() }), text = JSON.stringify(valid);
+  const say = (r) => `${r.response.status} ${r.response.headers.get("x-ainra-reason") ?? ""}`;
+  const ask = async (value) => say(await g(req("/orders", { headers: { "x-ainra-passport": value } })));
+  const prime = async (body) => say(await g(req(PRIME_PATH, { method: "POST", body })));
+  assert.equal(await ask(b64u(text)), "403 presentation_unsigned", "read, valid, and only the signature is missing");
+  assert.equal(await ask(text), "403 presentation_unsigned");
+  for (const t of ["null", "true", "7", '"x"', "[]", "{}"]) {
+    assert.equal(await ask(b64u(t)), "403 schema_violation", t);
+    assert.equal(await prime(t), "403 schema_violation", `${t}, sent once`);
+  }
+  for (const [what, value] of [["padded", `${b64u(text + " ".repeat((4 - (Buffer.byteLength(text) % 3)) % 3))}==`], ["a space inside", `${b64u(text).slice(0, 9)} ${b64u(text).slice(9)}`],
+    ["a byte order mark", b64u(`\ufeff${text}`)], ["UTF-16", Buffer.from(text, "utf16le").toString("base64url")], ["a no-break space", `\u00a0${text}`]])
+    assert.equal(await ask(value), "403 schema_violation", what);
+  assert.equal(await prime(`\ufeff${text}`), "403 schema_violation");
+  // What nobody named is not read; what no digest can hold cannot be named by one, a number JavaScript cannot hold included.
+  for (const odd of ["1.5", '"\\ud83d"', "1e999", "9".repeat(400), `${"[".repeat(200)}${"]".repeat(200)}`]) {
+    const t = `${text.slice(0, -1)},"zzz":${odd}}`;
+    assert.equal(await ask(b64u(t)), "403 presentation_unsigned", odd.slice(0, 20));
+    assert.equal(await prime(t), "403 schema_violation", `${odd.slice(0, 20)}, sent once`);
+  }
+});
+
 test("no presentation is refused; a gate without an audience or with an unknown class refuses to exist", async () => {
   assert.equal((await (await make())(req("/orders"))).response.status, 403);
   await assert.rejects(createAinraEdgeGate({ directory, roots }), /audience/);

@@ -106,6 +106,16 @@ test("an AINRA-backed WIMSE request is accepted", async () => {
   assert.equal(verify(get).ok, true, "no body, no query: @query is '?', and no content-digest is required");
 });
 
+test("a token whose header or payload is JSON and no object is refused, never an exception (INC-2026-019)", async () => {
+  const good = (await wit()).split(".");
+  for (const part of [0, 1]) for (const t of ["null", "7", "true", '"x"', "[]"]) {
+    const two = good.slice(0, 2);
+    two[part] = b64u(t);
+    const token = `${two.join(".")}.${b64u(control.sign(enc.encode(two.join("."))))}`; // signed by the passport's own key
+    assert.deepEqual(verify(await signed({ w: token })), { ok: false, reason: "instance_sig_invalid" }, `${part ? "payload" : "header"} ${t}`);
+  }
+});
+
 test("THE POINT: a revoked passport's workload is refused, though its WIT and signature are perfect", async () => {
   const g = JSON.parse(readFileSync(new URL("../../../vectors/v1-gate/g02-revoked.json", import.meta.url), "utf8"));
   const gate = Verifier.fromDirectoryB64(g.directory, g.roots.root_ed25519, g.roots.root_slh, g.freshness, false, g.audience);

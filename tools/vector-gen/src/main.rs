@@ -5315,6 +5315,15 @@ fn gate_vectors() -> Vec<Value> {
         e.issuer_mldsa65 = b64::encode(&deepest.issuer_pub.mldsa65);
         e.log_root_slh = b64::encode(&deepest.root_pub);
         let own_directory = dir(vec![e], vec![]);
+        // The valid passport's own list, its packed bytes changed and then signed: every entry can still be read.
+        let packed = |change: &dyn Fn(&mut Vec<u8>)| {
+            let mut p = good.clone();
+            let mut bytes = b64::decode(&p.status_list).expect("the valid passport's list");
+            change(&mut bytes);
+            p.status_list = b64::encode(&bytes);
+            gate_sign_status(&mut p, &uri, &status_key);
+            val(&p)
+        };
         let shapes: Vec<(&str, &str, &Value, Value, &str)> = vec![
             ("g59-checkpoint-written-as-a-list",
              "the checkpoint's three values in a list, in the order they are declared: a list is not the object",
@@ -5364,6 +5373,12 @@ fn gate_vectors() -> Vec<Value> {
             ("g72-two-faults-shape-first",
              "the issuer is not a name and the tier is a number: what is malformed is said before what is misnamed",
              &directory, claims(&|c| { c["iss"] = json!("x"); c["tier"] = json!(1); }), "schema_violation"),
+            ("g73-status-list-cut-before-its-end",
+             "a signed list whose packed bytes stop just before their checksum: every entry is there to read, and the stream is not whole",
+             &directory, packed(&|z| z.truncate(z.len() - 4)), "stale_status"),
+            ("g74-status-list-of-another-checksum",
+             "a signed list whose packed bytes end in a checksum its entries do not have",
+             &directory, packed(&|z| *z.last_mut().expect("a checksum") ^= 1), "stale_status"),
         ];
         for (name, what, directory, bundle, want) in shapes {
             let mut v = json!({

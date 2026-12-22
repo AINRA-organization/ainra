@@ -221,6 +221,7 @@ export function verifyWimseRequest(args: {
     if (!h || !c) return { ok: false, reason: "instance_sig_invalid" };
     header = JSON.parse(Buffer.from(h).toString("utf8"));
     claims = JSON.parse(Buffer.from(c).toString("utf8"));
+    if (!header || !claims) return { ok: false, reason: "instance_sig_invalid" }; // `null` is JSON, and no token
   } catch { return { ok: false, reason: "instance_sig_invalid" }; }
   const witSig = strict(parts[2]);
   if (header.typ !== WIT_TYP || header.alg !== "EdDSA" || !witSig ||

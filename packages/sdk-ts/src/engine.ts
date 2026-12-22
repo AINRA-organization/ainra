@@ -36,7 +36,7 @@ export {
   signPresentation, verifyPresentation, signatureBase, contentDigest, coveredComponents,
   SIG_LABEL, SIG_ALG, PRESENTATION_HEADER, MAX_AGE_SECS, MAX_FUTURE_SECS,
   // M36 (D-065): send the bundle once, name it by digest after that
-  PRIME_PATH, POP_HEADER, isPresentationRef, splitPresentation, joinPresentation, presentationRef,
+  PRIME_PATH, POP_HEADER, isPresentationRef, readPresented, splitPresentation, joinPresentation, presentationRef,
   // PLAN-M34 Task 3–4: hold this implementation to the core's presentation corpus
   runPresentationVector,
 } from "./presentation.js";
@@ -176,11 +176,12 @@ const list = (t: Shape): Shape => (x) => Array.isArray(x) && x.every(t);
 const maybe = (t: Shape): Shape => (x) => x === undefined || x === null || t(x);
 /** serde's `default`: missing or of its type, never null. */
 const missing = (t: Shape): Shape => (x) => x === undefined || t(x);
-/** An object holding each named member; a member nobody named is ignored, or refused when `closed`. */
+/** An object holding each named member; a member nobody named is ignored, or refused when `closed`. Its name is text all
+ *  the same: the core reads a name to learn that nobody named it. */
 const object = (members: Record<string, Shape>, closed = false): Shape => {
   const need = Object.entries(members);
   return (x) => typeof x === "object" && x !== null && !Array.isArray(x) && need.every(([k, t]) => t((x as Record<string, unknown>)[k]))
-    && (!closed || Object.keys(x).every((k) => Object.hasOwn(members, k)));
+    && Object.keys(x).every((k) => (closed ? Object.hasOwn(members, k) : text(k)));
 };
 const word = (...names: string[]): Shape => (x) => names.includes(x as string);
 const PAIR = { ed25519: text, mldsa65: text };
@@ -276,7 +277,7 @@ function parseChecked(claims: Uint8Array): Passport {
   } catch {
     throw new Reject("schema_violation");
   }
-  if (!Buffer.from(again, "utf8").equals(Buffer.from(claims))) throw new Reject("schema_violation");
+  if (!eqBytes(new TextEncoder().encode(again), claims)) throw new Reject("schema_violation");
   scanForbidden(raw);
   // Types before names, as the core's typed decode comes before its structure check (D-133): a member that is not even of
   // the right type is malformed, whatever the names say.
@@ -1958,12 +1959,14 @@ export function numberFromName(sub: string): string | null {
   const m = /^ainra:([a-z0-9-]+):([a-z0-9-]+):([a-z0-9-]+)@/.exec(sub);
   return m ? `did:ainra:${m[1]}:${m[2]}:${m[3]}` : null;
 }
-/** Build the canonical verdict event from a presentation bundle (wire form), its verdict, and the verifier's `now`. */
+/** Build the canonical verdict event from a presentation bundle (wire form), its verdict, and the verifier's `now`. A
+ *  refusal has an event too, and what was refused may be `null`: JSON, and no presentation (INC-2026-019). */
 export function verdictEvent(
-  pres: { claims?: string; status_issued_at?: number; instance?: { iid?: string; exp?: number } },
+  presented: { claims?: string; status_issued_at?: number; instance?: { iid?: string; exp?: number } } | null | undefined,
   verdict: Verdict,
   now: number,
 ): VerdictEvent {
+  const pres = presented ?? {};
   let name: string | null = null, number: string | null = null, tier: string | null = null, age: number | null = null;
   try {
     if (typeof pres.claims === "string") {

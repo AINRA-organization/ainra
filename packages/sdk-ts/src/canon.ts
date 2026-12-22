@@ -17,7 +17,8 @@ function isAscii(s: string): boolean {
 
 /** The deepest a record may nest, its own outer object counted: the limit of the core's parser (serde_json). */
 const DEEPEST = 127;
-const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/** Half a surrogate pair. Read by code points (`u`), a whole pair is one character outside this range. */
+const LONE = /[\uD800-\uDFFF]/u;
 
 /** Can the core's parser read this at all (D-133)? Half a surrogate pair is not text, and lists and objects nest to
  *  {@link DEEPEST} at most. `JSON.parse` accepts both, so without this question a record the core refuses is valid here. */

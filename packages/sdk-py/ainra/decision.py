@@ -201,7 +201,7 @@ def _parse_head(line: object) -> dict | None:
         return None
     try:
         h = json.loads(line)
-    except ValueError:
+    except Exception:  # ValueError, and RecursionError for a line nested deeper than json.loads goes
         return None
     if not _exact(h, _HEAD_FIELDS):
         return None

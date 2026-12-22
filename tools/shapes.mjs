@@ -10,8 +10,10 @@
 //   node tools/shapes.mjs links heads     only these
 //   node tools/shapes.mjs --rows=80 …     print more of what differs
 //
-// Asked: the Rust core as the edge gate carries it, @ainra/sdk, and the Python package. Exit 1 on any difference that
-// is not in REVIEWED below, and on any subject whose own unchanged record is not accepted (a sweep of refusals proves
+// Asked: the Rust core as the edge gate carries it, @ainra/sdk, and the Python package; and the site's own copy of the
+// SDK, run without Node's `Buffer` as a browser runs it, which must say what @ainra/sdk says. The last two subjects are
+// the doors: the same passport written down badly, sent to the three gates as requests. Exit 1 on any difference that is
+// not in REVIEWED below, and on any subject whose own unchanged record is not accepted (a sweep of refusals proves
 // nothing).
 import { readFileSync } from "node:fs";
 import { execFileSync, execFile } from "node:child_process";
@@ -22,13 +24,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-// Differences somebody looked at and kept, each with its reason. A name here that stops differing fails too: the list
-// says what is true today.
-const REVIEWED = new Map([]);
+// Differences somebody looked at and kept, each with its reason. One that stops differing fails too: the list says what is
+// true today. All of them are about the unsigned envelope as text.
+const REVIEWED = [
+  [/^(sent-once|asked) · .*written \S+(, as it is)?$/, "D-054: JavaScript cannot tell 16.0 or 16e0 from 16 once it has parsed them, and Python can"],
+  [/^sent-once · with an unread "1\.0"$/, "D-054 again: to JavaScript it is 1, which has a digest; a fraction has none"],
+  [/^asked · .*100000 lists deep(, as it is)?$/, "Python's JSON parser stops at a depth of its own, a thousand levels or tens of thousands by its version; nobody named the member, so the others read past it"],
+];
 
 const SUBJECTS = ["passport", "hop", "hop-resigned", "party", "bundle", "status-resigned", "checkpoint-resigned", "copy",
   "copy-resigned", "directory", "directory-resigned", "link", "link-resigned", "currency", "currency-resigned", "head",
-  "head-resigned", "decision-resigned", "misnamed"];
+  "head-resigned", "decision-resigned", "misnamed", "packed", "sent-once", "asked"];
 
 // ── The world: a root, a registrar, its status key, its log and a delegate, all made here ─────────────────────────
 const req = createRequire(`${ROOT}packages/sdk-ts/package.json`);
@@ -53,7 +59,7 @@ if (!one) {
       failed += code;
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all([worker(), worker(), worker(), worker()]);
   console.log(failed ? `\nSHAPES: ${failed} subject(s) disagree or did not run` : `\nSHAPES OK — ${total} records in every shape, ${valid} accepted, three gates, one answer each`);
   process.exit(failed ? 1 : 0);
 }
@@ -61,10 +67,18 @@ if (!one) {
 const { slh_dsa_sha2_128s: slh } = await load("@noble/post-quantum/slh-dsa");
 const { ml_dsa65: mldsa } = await load("@noble/post-quantum/ml-dsa");
 const { ed25519 } = await load("@noble/curves/ed25519");
-const { Verifier, jwkThumbprintEd25519 } = await import(`${ROOT}packages/sdk-ts/dist/index.js`);
+const { Verifier, jwkThumbprintEd25519, signPresentation, PRIME_PATH, PRESENTATION_HEADER, POP_HEADER } = await import(`${ROOT}packages/sdk-ts/dist/index.js`);
 const { runDecisionVector } = await import(`${ROOT}packages/sdk-ts/dist/conformance.js`);
-const { core, initAinra } = await import(`${ROOT}packages/edge/src/_engine.mjs`);
+const { ainraGate, ainraPrime, createPresentationStore } = await import(`${ROOT}packages/middleware/dist/index.js`);
+const { createAinraEdgeGate, initAinra } = await import(`${ROOT}packages/edge/src/index.mjs`);
+const { core } = await import(`${ROOT}packages/edge/src/_engine.mjs`);
 await initAinra(readFileSync(`${ROOT}packages/edge/wasm/ainra_wasm_bg.wasm`));
+// The page's copy brings a small `Buffer` of its own, and only where there is none: hide Node's while it loads and runs.
+const nodes = globalThis.Buffer;
+delete globalThis.Buffer;
+const page = await import(`${ROOT}site/vendor/ainra-sdk.js`), its = globalThis.Buffer;
+globalThis.Buffer = nodes;
+const asPage = (f) => (...a) => { globalThis.Buffer = its; try { return f(...a); } finally { globalThis.Buffer = nodes; } };
 
 const u = (b) => Buffer.from(b).toString("base64url");
 const sha = (b) => createHash("sha256").update(b).digest();
@@ -212,7 +226,7 @@ const decisionCase = (lines, r) => ({ kind: "decision", vector: { gate_key: u(ga
 const ORDER = { "": [...Object.keys(PASSPORT).slice(0, 15), "mandates_root", "mandates_size", ...Object.keys(PASSPORT).slice(15)] };
 function* variants(v, order, inObject) {
   if (inObject) yield ["left out", undefined];
-  for (const x of [null, true, 0, 1, -1, 1.5, 2 ** 53, "", "x", [], {}, [null], [1], ["x"]]) yield [JSON.stringify(x), x];
+  for (const x of [null, true, 0, 1, -1, 1.5, 2 ** 53, "", "x", [], {}, [null], [1], ["x"], { "\ud83d": 1 }]) yield [JSON.stringify(x), x];
   yield ["[itself]", [v]];
   yield ["{0: itself}", { 0: v }];
   if (typeof v === "string") {
@@ -243,6 +257,7 @@ function* variants(v, order, inObject) {
     yield ["as pairs", Object.entries(v)];
     for (const k of ["zzz", "email", ""]) yield [`with a member ${JSON.stringify(k)}`, { ...v, [k]: 1 }];
     yield ["with an unread member of half a pair", { ...v, zzz: "\ud83d" }];
+    yield ["with a member named half a pair", { ...v, "\ud83d": 1 }];
     yield ["with a member __proto__", JSON.parse(`{"__proto__":{"a":1}${Object.keys(v).length ? "," : ""}${JSON.stringify(v).slice(1)}`)];
   }
 }
@@ -269,6 +284,21 @@ function sweep(base, build, { order, skip = [] } = {}) {
 /** Lists in lists, `n` of them. The core reads 127 levels, the record's own object counted, and not one more. */
 const nest = (n) => { let v = []; while (--n) v = [v]; return v; };
 const deep = (base, build, members) => members.flatMap((k) => [2, 126, 127, 500].map((n) => [`${k}: ${n} lists deep`, build({ ...base, [k]: nest(n) })]));
+/** The signed list as it is packed, and all that can go wrong with that: each gate unpacks it with a library of its own. */
+function packings() {
+  const bits = Buffer.from([0b10, 0]), z = deflateSync(bits), stored = deflateSync(bits, { level: 0 }), out = [];
+  const add = (n, bytes, bit_len = 16) => out.push([n, { ...statusBody, bit_len, status_list: u(bytes) }]);
+  for (const [n, s] of [["packed", z], ["stored", stored]]) {
+    for (let i = 0; i < s.length * 8; i++) { const d = Buffer.from(s); d[i >> 3] ^= 1 << (i & 7); add(`${n}, bit ${i} turned`, d); }
+    for (let i = 0; i < s.length; i++) add(`${n}, ${i} bytes of it`, s.subarray(0, i));
+    add(`${n}, twice`, Buffer.concat([s, s]));
+  }
+  for (let i = 0; i < 60; i++) add(`noise ${i} behind a good header`, Buffer.concat([Buffer.from([0x78, 1]), seed(`packed/${i}`, 8 + i)]));
+  for (let i = 0; i < 60; i++) add(`noise ${i} for a code`, Buffer.concat([Buffer.from([0x78, 1, 5 | (i << 3 & 255)]), seed(`code/${i}`, 40)]));
+  for (let n = 0; n < 14; n++) add(`${n} bytes where 16 entries want 2`, deflateSync(Buffer.alloc(n)));
+  for (const [len, n] of [[0, 0], [1, 1], [8, 1], [9, 1], [9, 2], [2 ** 24, 2 ** 21], [2 ** 24 + 1, 2 ** 21 + 1]]) add(`${len} entries in ${n} bytes`, deflateSync(Buffer.alloc(n)), len);
+  return out;
+}
 const gate = (bundle, directory = DIRECTORY) => ({ kind: "gate", directory, bundle });
 const link = (l) => ({ kind: "link", directory: DIRECTORY, link: l });
 const inTime = (bundle) => ({ kind: "currency", directory: DIRECTORY, bundle });
@@ -316,7 +346,73 @@ const CASES = {
   head: () => sweep(receipt(signGate(HEAD)), (r) => decisionCase([LINE], r === undefined ? null : r)).filter(([n]) => !/ud83d|ude00|half a pair/.test(n)),
   "head-resigned": () => sweep(HEAD, (h) => decisionCase([LINE], receipt(signedLine(h)))),
   "decision-resigned": () => sweep(DECISION, (d) => decisionCase([signedLine(d)])),
+  packed: () => [["unchanged", gate(present(PASSPORT))], ...packings().map(([n, b]) => [n, gate({ ...present(PASSPORT), ...signStatus(b) })])],
+  // The doors. An HTTP server strips spaces and tabs around a field before any gate sees it, so they are not asked here.
+  "sent-once": () => [...texts(COPY)].map(([n, t]) => [n, door(send(t))]),
+  asked: async () => {
+    const out = [], b64 = (t) => u(Buffer.from(t)), whole = JSON.stringify(COPY), pop = b64(JSON.stringify(COPY.instance.pop));
+    const ref = JSON.parse(await doorOfNode({ steps: [send(whole)] }).then((x) => JSON.stringify(x.split(" ")[1])));
+    const one = async (n, value, more = {}, before = []) => {
+      const field = value.replace(/^[ \t]+|[ \t]+$/g, "");
+      if (/^[\t\x20-\x7e\x80-\xff]*$/.test(field)) out.push([n, door(...before, await signed({ [PRESENTATION_HEADER]: field, ...more }))]);
+    };
+    for (const [n, t] of texts(COPY)) { await one(n, b64(t)); if (typeof t === "string") await one(`${n}, as it is`, t); }
+    const odd = b64(`${whole}${" ".repeat((4 - (Buffer.byteLength(whole) % 3)) % 3)}`); // 3n + 1 bytes: two letters at the end, four bits of them unused
+    await one("in base64url with padding", `${odd}==`);
+    await one("in base64url that says more at its end", odd.slice(0, -1) + String.fromCharCode(odd.charCodeAt(odd.length - 1) + 1));
+    await one("in the other base64", Buffer.from(whole).toString("base64"));
+    await one("in base64url with a space in it", `${odd.slice(0, 40)} ${odd.slice(40)}`);
+    await one("in base64url, twice", `${odd}, ${odd}`);
+    for (const [n, r] of [["named", ref], ["named, in capitals", ref.replace("sha", "SHA")], ["named with a letter after", `${ref}x`], ["named behind a no-break space", `\u00a0${ref}`], ["named behind a next line", `\u0085${ref}`], ["named twice", `${ref}, ${ref}`], ["named by half", ref.slice(0, 30)]]) {
+      await one(`${n}, never sent`, r, { [POP_HEADER]: pop });
+      await one(n, r, { [POP_HEADER]: pop }, [send(whole)]);
+    }
+    await one("named, without a proof", ref, {}, [send(whole)]);
+    for (const [n, t] of texts(COPY.instance.pop)) {
+      await one(`the proof: ${n}`, ref, { [POP_HEADER]: b64(t) }, [send(whole)]);
+      if (typeof t === "string" && /^[\x20-\x7e]+$/.test(t)) await one(`the proof: ${n}, as it is`, ref, { [POP_HEADER]: t }, [send(whole)]);
+    }
+    for (const [n, p] of [["with padding", `${pop}=`], ["with a letter after", `${pop}A`], ["empty", ""]]) await one(`the proof ${n}`, ref, { [POP_HEADER]: p }, [send(whole)]);
+    return out.sort(([a], [b]) => (b === "unchanged") - (a === "unchanged"));
+  },
 };
+
+/** One presentation as text, in the ways text can be wrong. */
+function* texts(whole) {
+  const t = JSON.stringify(whole), open = t.slice(0, -1), lists = (n) => "[".repeat(n) + "]".repeat(n);
+  yield ["unchanged", t];
+  yield ["with space around it", ` \r\n\t${t}\n `];
+  yield ["behind a byte order mark", `\ufeff${t}`];
+  yield ["behind a no-break space", `\u00a0${t}`];
+  yield ["in UTF-16", Buffer.from(t, "utf16le")];
+  yield ["cut short", open];
+  yield ["twice over", t + t];
+  yield ["with a comma too many", `${open},}`];
+  yield ["with a comment", `${t}//`];
+  yield ["in a list", `[${t}]`];
+  yield ["as the text of its text", JSON.stringify(t)];
+  for (const x of ["", "null", "true", "0", '""', '"x"', "[]", "{}", "{", "NaN"]) yield [x || "nothing", x];
+  for (const x of ["1.5", "1.0", "-0", "1e21", "1e999", "9007199254740993", "NaN", "Infinity", "-Infinity", "01", "+1", ".5", "0x10", "'x'", "", '"\\ud83d"', '"\\ud83d\\ude00"', '"\\u0000"', '"\u0001"', '"\\x41"', "[1,]"])
+    yield [`with an unread ${JSON.stringify(x)}`, `${open},"zzz":${x}}`];
+  yield ["with an unread number of 5,000 digits", `${open},"zzz":${"1".repeat(5000)}}`];
+  for (const n of [126, 127, 500, 100_000]) yield [`with an unread member ${n} lists deep`, `${open},"zzz":${lists(n)}}`];
+  for (const [n, b] of [["a byte that is no UTF-8", [0xff]], ["half a pair in UTF-8", [0xed, 0xa0, 0xbd]], ["an overlong letter", [0xc1, 0x81]]]) yield [`with ${n}`, Buffer.concat([Buffer.from(`${open},"zzz":"`), Buffer.from(b), Buffer.from('"}')])];
+  for (const k of ['"é"', '"\\ud83d"', '"__proto__"', '""', "zzz", "'zzz'"]) yield [`with a member named ${k}`, `${open},${k}:1}`];
+  const [first] = Object.keys(whole);
+  yield ["with a member twice, the good one last", `{"${first}":"x",${t.slice(1)}`];
+  yield ["with a member twice, the good one first", `${open},"${first}":"x"}`];
+  for (const [k, v] of Object.entries(whole)) if (Number.isInteger(v)) for (const x of [`${v}.0`, `${v}e0`, `${v}0e-1`]) yield [`with ${k} written ${x}`, t.replace(`"${k}":${v}`, `"${k}":${x}`)];
+}
+const COPY = (({ now: _n, freshness: _f, audience: _a, mandate_revocations: _m, revoked_delegates: _r, ...b }) => ({ ...b, instance: signCopy(copyBody) }))(present(PASSPORT));
+const door = (...steps) => ({ kind: "door", directory: DIRECTORY, steps });
+const send = (t) => ({ method: "POST", path: PRIME_PATH, headers: [["content-type", "application/json"]], body: Buffer.from(t).toString("base64") });
+/** A request as the running copy signs it: whatever stands in the header is what it signed. */
+async function signed(headers) {
+  const raw = (s) => ({ ed25519: Buffer.from(s.ed25519, "base64url"), mldsa65: Buffer.from(s.mldsa65, "base64url") });
+  const all = { host: "shop.example", ...headers };
+  const add = await signPresentation({ req: { method: "GET", authority: all.host, path: "/orders", headers: all }, keyid: copyBody.iid, nonce: "n-1", created: NOW, instanceSign: (m) => raw(copyKey.sign(m)) });
+  return { method: "GET", path: "/orders", headers: Object.entries({ ...all, ...add }) };
+}
 
 // ── The three gates ───────────────────────────────────────────────────────────────────────────────────────────────
 const say = (r) => r.verdict ? (r.verdict === "valid" ? "valid" : r.reason) : r.ok ? "valid" : r.head ?? r.problem;
@@ -332,18 +428,44 @@ function edge(c) {
   const e = c.kind === "currency" ? JSON.parse(core.credential_currency(b, t, NOW, AUDIENCE, "F2", "{}")).event : JSON.parse(core.credential(b, t, NOW, AUDIENCE, "F2"));
   return e.reason ?? e.status;
 }
-const sdkGate = keep((d) => Verifier.fromDirectoryB64(d, roots.root_ed25519, roots.root_slh, "F2", false, AUDIENCE));
-function sdk(c) {
-  if (c.kind === "decision") return say(runDecisionVector(c.vector));
-  const g = c.kind === "currency" ? Verifier.fromDirectoryB64(c.directory, roots.root_ed25519, roots.root_slh, "F2", true, AUDIENCE) : sdkGate(c.directory);
-  if (!g) return "no gate";
-  return say(c.kind === "link" ? g.verifyLink(c.link, linkedKey, NOW, "read:x") : g.verify(c.bundle, NOW));
+const reader = (Verifier, runDecisionVector) => {
+  const gateOf = (d, currency = false) => Verifier.fromDirectoryB64(d, roots.root_ed25519, roots.root_slh, "F2", currency, AUDIENCE), kept = keep((d) => gateOf(d));
+  return (c) => {
+    if (c.kind === "decision") return say(runDecisionVector(c.vector));
+    const g = c.kind === "currency" ? gateOf(c.directory, true) : kept(c.directory);
+    if (!g) return "no gate";
+    return say(c.kind === "link" ? g.verifyLink(c.link, linkedKey, NOW, "read:x") : g.verify(c.bundle, NOW));
+  };
+};
+const sdk = reader(Verifier, runDecisionVector), site = asPage(reader(page.Verifier, page.conformance.runDecisionVector));
+
+// The code around the three, asked as an HTTP server asks it. An answer is the status, the reason, and the name given.
+const answer = (...a) => a.filter(Boolean).join(" ");
+async function doorOfNode({ steps }) {
+  const v = Verifier.fromDirectoryB64(DIRECTORY, roots.root_ed25519, roots.root_slh, "F2", false, AUDIENCE), o = { store: createPresentationStore(), now: () => NOW }, out = [];
+  for (const s of steps) {
+    const h = {};
+    let code = 200, ref;
+    const res = { setHeader: (k, x) => { h[k] = x; }, status: (c) => { code = c; return res; }, json: (b) => { ref = b.ref; } };
+    const handler = s.path === PRIME_PATH ? ainraPrime(v, o) : ainraGate(v, { ...o, requireSignature: true });
+    handler({ method: s.method, url: s.path, headers: Object.fromEntries(s.headers), ...(s.body === undefined ? {} : { rawBody: Buffer.from(s.body, "base64") }) }, res, () => {});
+    out.push(answer(code, h["x-ainra-reason"], ref));
+  }
+  return out.join(", then ");
 }
-const never = (f) => (c) => { try { return f(c); } catch (e) { return `RAISED ${String(e?.message ?? e).slice(0, 60)}`; } };
+async function doorOfEdge({ steps }) {
+  const g = await createAinraEdgeGate({ directory: DIRECTORY, roots, audience: AUDIENCE, now: () => NOW, maxPrimeBytes: 1 << 24 }), out = [];
+  for (const s of steps) {
+    const r = await g(new Request(`${AUDIENCE}${s.path}`, { method: s.method, headers: s.headers, ...(s.body === undefined ? {} : { body: Buffer.from(s.body, "base64") }) }));
+    out.push(r.allow ? "200" : answer(r.response.status, r.response.headers.get("x-ainra-reason"), (await r.response.json()).ref));
+  }
+  return out.join(", then ");
+}
+const never = (f) => async (c) => { try { return await f(c); } catch (e) { return `RAISED ${String(e?.message ?? e).slice(0, 60)}`; } };
 
 const PYTHON = `
-import json, sys
-from ainra import Verifier
+import asyncio, base64, json, sys
+from ainra import AinraGate, PresentationStore, Verifier
 from ainra.conformance import run_decision_vector
 q = json.load(sys.stdin)
 gates = {}
@@ -354,7 +476,23 @@ def gate(d, currency=False):
         if currency: return g
         gates[key] = g
     return gates[key]
+async def app(scope, receive, send):
+    await send({"type": "http.response.start", "status": 200, "headers": []})
+    await send({"type": "http.response.body", "body": b"{}"})
+async def step(door, s):
+    got = {"body": b""}
+    async def receive(): return {"type": "http.request", "body": base64.b64decode(s.get("body") or ""), "more_body": False}
+    async def send(m):
+        got["body"] += m.get("body", b"")
+        if "status" in m: got["status"], got["headers"] = str(m["status"]), dict(m["headers"])
+    await door({"type": "http", "method": s["method"], "path": s["path"], "raw_path": s["path"].encode(), "query_string": b"",
+                "headers": [(k.encode("latin1"), v.encode("latin1")) for k, v in s["headers"]]}, receive, send)
+    return " ".join(x for x in (got["status"], got["headers"].get(b"x-ainra-reason", b"").decode(), json.loads(got["body"]).get("ref")) if x)
+async def through(c):
+    door = AinraGate(app, gate(c["directory"]), now=q["now"], require_signature=True, store=PresentationStore())
+    return ", then ".join([await step(door, s) for s in c["steps"]])
 def say(c):
+    if c["kind"] == "door": return asyncio.run(through(c))
     if c["kind"] == "decision":
         r = run_decision_vector(c["vector"])
         return "valid" if r.get("ok") else r.get("head") or r["problem"]
@@ -376,25 +514,28 @@ if (one === "directory-resigned" && !nativeKey(rootSlh)) {
   process.exit(0);
 }
 const began = Date.now();
-const cases = CASES[one]();
+const cases = await CASES[one]();
 const python = JSON.parse(execFileSync("python3", ["-c", PYTHON], { maxBuffer: 1 << 30, encoding: "utf8", env: { ...process.env, PYTHONPATH: `${ROOT}packages/sdk-py` },
   input: JSON.stringify({ roots, audience: AUDIENCE, now: NOW, linked: Buffer.from(linkedKey).toString("hex"), cases: cases.map(([, c]) => c) }) }));
-const answers = cases.map(([n, c], i) => ({ name: `${one} · ${n}`, edge: never(edge)(c), sdk: never(sdk)(c), python: python[i] }));
+const answers = [];
+for (const [i, [n, c]] of cases.entries())
+  answers.push({ name: `${one} · ${n}`, python: python[i], ...(c.kind === "door" ? { edge: await never(doorOfEdge)(c), sdk: await never(doorOfNode)(c) } : { edge: await never(edge)(c), sdk: await never(sdk)(c), site: await never(site)(c) }) });
 
-const said = (a) => [a.edge, a.sdk, a.python];
+const said = (a) => [a.edge, a.sdk, a.python, ...("site" in a ? [a.site] : [])];
+const good = (x) => x === "valid" || /(^|then )20[01]( sha-256=:\S+)?$/.test(x);
 const differ = answers.filter((a) => new Set(said(a)).size > 1);
-const isReviewed = (a) => REVIEWED.has(a.name);
+const isReviewed = (a) => REVIEWED.some(([names]) => names.test(a.name));
 const fresh = differ.filter((a) => !isReviewed(a));
-const sharp = fresh.filter((a) => said(a).some((x) => x === "valid"));
-const gone = [...REVIEWED.keys()].filter((n) => n.startsWith(`${one} · `) && !differ.some((a) => a.name === n));
+const sharp = fresh.filter((a) => said(a).some(good));
+const gone = REVIEWED.filter(([names]) => answers.some((a) => names.test(a.name)) && !differ.some((a) => names.test(a.name)));
 const raised = answers.filter((a) => said(a).some((x) => String(x).startsWith("RAISED")));
-const accepted = answers.filter((a) => said(a).every((x) => x === "valid")).length;
-const whole = said(answers[0]).every((x) => x === "valid");
+const accepted = answers.filter((a) => said(a).every(good)).length;
+const whole = said(answers[0]).every(good);
 const ok = whole && !fresh.length && !gone.length && !raised.length;
 
-console.log(`${ok ? "ok  " : "FAIL"} ${one.padEnd(20)} ${answers.length} asked, ${accepted} valid, ${differ.length} differ${differ.length ? ` (${sharp.length} accepted by one and refused by another)` : ""}, ${((Date.now() - began) / 1000).toFixed(0)} s`);
-const row = (a) => console.log(`     ${a.name.padEnd(56)} edge ${String(a.edge).padEnd(22)} sdk ${String(a.sdk).padEnd(22)} python ${a.python}`);
+console.log(`${ok ? "ok  " : "FAIL"} ${one.padEnd(20)} ${answers.length} asked, ${accepted} valid, ${fresh.length} differ${fresh.length ? ` (${sharp.length} accepted by one and refused by another)` : ""}${differ.length > fresh.length ? ` and ${differ.length - fresh.length} as known` : ""}, ${((Date.now() - began) / 1000).toFixed(0)} s`);
+const row = (a) => console.log(`     ${a.name.padEnd(56)} edge ${String(a.edge).padEnd(22)} sdk ${String(a.sdk).padEnd(22)} python ${String(a.python).padEnd(22)}${"site" in a && a.site !== a.sdk ? ` site ${a.site}` : ""}`);
 if (!whole) { console.log("     its own record is refused:"); row(answers[0]); }
 [...sharp, ...fresh.filter((a) => !sharp.includes(a)), ...raised.filter((a) => !fresh.includes(a))].slice(0, rows).forEach(row);
-for (const n of gone) console.log(`     ${n}: reviewed as a difference, and the gates now agree. Take it off the list.`);
+for (const [names, why] of gone) console.log(`     ${names}: kept as a difference (${why}), and the gates now agree. Take it off the list.`);
 process.exit(ok ? 0 : 1);

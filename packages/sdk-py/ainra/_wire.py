@@ -41,13 +41,14 @@ def option(kind):
 
 def obj(need: dict, may: dict | None = None, closed: bool = False):
     """An object with every member of ``need``, and those of ``may`` missing or of their type. A member nobody named is
-    ignored, or refused when ``closed`` (``deny_unknown_fields``)."""
+    ignored, or refused when ``closed`` (``deny_unknown_fields``). Its name is text all the same: the core reads a name to
+    learn that nobody named it."""
     may = may or {}
 
     def fits(x) -> bool:
         return (isinstance(x, dict) and all(k in x and t(x[k]) for k, t in need.items())
                 and all(k not in x or t(x[k]) for k, t in may.items())
-                and (not closed or all(k in need or k in may for k in x)))
+                and all(k in need or k in may if closed else text(k) for k in x))
     return fits
 
 

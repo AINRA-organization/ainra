@@ -54,7 +54,7 @@ diff: sdk-build
 
 # D-133 — the vectors ask what their author thought of. This asks the three gates about every part of a signed world in
 # every wrong shape (left out, null, a list, a number …), signing the signed parts again. One answer each, or it fails.
-shapes: sdk-build edge-build
+shapes: sdk-build wedge-build edge-build
 	node tools/shapes.mjs
 
 # M24 Task 2 — the conformance programme: the language-agnostic runner drives the FULL public corpus against ANY

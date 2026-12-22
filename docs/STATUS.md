@@ -303,7 +303,7 @@ DECISIONS D-027/D-028, MTS ADR-017.
 ## Known limitations honestly stated
 
 - 1187 passport + 17 delta + 9 directory vectors, plus 46 request-signature vectors (`vectors/v1-presentation`, D-067,
-  D-070), 72 gate vectors (`vectors/v1-gate`, D-073, PLAN-M50, PLAN-M51, D-100, D-111, D-130, D-131, D-133), 94 link
+  D-070), 74 gate vectors (`vectors/v1-gate`, D-073, PLAN-M50, PLAN-M51, D-100, D-111, D-130, D-131, D-133), 94 link
   vectors (`vectors/v1-link`, D-078, D-082, D-108, D-110, D-111, D-112, D-130), 33 decision vectors
   (`vectors/v1-decision`, D-079, D-081, D-133), 9 directory-epoch vectors (D-083) and 20 currency vectors
   (`vectors/v1-currency`, D-086, D-130) — not the 10 k GA target; broad but not the full combinatorial cross-product.

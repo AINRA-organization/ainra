@@ -344,7 +344,7 @@ real pipeline data and recomputing every verdict in the browser — the "verify 
 `fflate.inflateSync` is raw RFC-1951 and was the first-try bug). Zero external requests. **Proven equivalent:** the
 browser bundle reproduces core's verdict on all **745** vectors and all **13** seeded records — the browser runs the
 exact code that anchors the differential. esbuild + fflate are build-time devDeps; they don't affect the `tsc` build
-or the differential.
+or the differential. (Since D-133 the `inflateSync` is our own, and the file is tested without Node's `Buffer`.)
 
 **Real data, every lifecycle state.** `seed.rs` gained an ADR-017 `renew` field; `make ainrascan` seeds a real
 network (real hybrid signing / RFC 6962 inclusion / signed status deltas) including a renewal chain (`prev_leaf`),
@@ -4520,7 +4520,8 @@ signed passports whose members had been left out, set to null, or written as som
 different answers, and sometimes one said `valid` where another refused:
 
 - the core, and so the edge gate, read an object written as a list of its values, and a name written as `{"L1":null}`,
-  as if they were the record. That is what serde does with a derived struct and a unit variant, unasked;
+  as if they were the record. That is what serde does with a derived struct and a unit variant, unasked. It also took a
+  status list whose packed bytes stop before their end for a whole one;
 - the TypeScript SDK read a checkpoint signature of an unknown mode as a delegate's;
 - the Python package accepted mandates it could not read or whose parents did not line up, and raised on some malformed
   members;
@@ -4528,14 +4529,21 @@ different answers, and sometimes one said `valid` where another refused:
   bytes passed;
 - both SDKs read claims nested deeper than the core's parser goes, 127 levels, and the TypeScript SDK took half a
   surrogate pair (`"\ud800"`) for text; a decision log line with one made the Python package raise;
+- each gate read a header its own way: Node took padded base64, the other alphabet and bytes that are no UTF-8, the edge
+  took padding and a byte order mark, Python took UTF-16 in a body. And a header that said `null` made the Node gate
+  raise, which stopped a server that did not catch it (INC-2026-019);
+- the SDK file the site serves was built on 17 November and never again. It lacked D-118, and unpacked a status list with
+  a library that checks neither its length nor its checksum. Built again, it refused every passport: a browser has no
+  `Buffer`, the small one the file brings had no `equals`, and every test of the file had run in Node;
 - the edge and TypeScript gates refused a presentation for the shape of members they are meant never to read (D-068);
 - one unreadable status key in the directory made the edge gate refuse every registrar, not that one.
 
 None of these lets anybody in who should not be. A passport needs the registrar's key and a running copy's credential
 the key of the passport it narrows, everything else about them was still checked, and the envelope around them holds
 nothing that is not checked against a signature or a proof. But a standard with two answers to one question has no
-answer. Put to the published 0.10.2 packages, the tool below finds about 4,600 of its 10,000 questions answered in more
-than one way, and about 950 where one gate says `valid` and another refuses. Many of those are D-131 seen again.
+answer. Put to the published 0.10.2 packages and the site's file, the tool below finds about 5,200 of its 11,200 questions
+answered in more than one way, and about 1,250 where one says `valid` and another refuses. Many of those are D-131 seen
+again.
 
 *Decision:*
 
@@ -4545,25 +4553,41 @@ than one way, and about 950 where one gate says `valid` and another refuses. Man
   first, so nothing after it meets a type it did not expect.
 - What the core's parser refuses, no reader reads: half a surrogate pair is not text, and a record nests 127 levels at
   most, its own object counted. Both SDKs ask that before they write a canonical form, so it holds for all that is
-  signed.
+  signed. The name of a member is read before anybody can say that nobody named it, so it is text too.
+- A presentation is written one way: the JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded (D-029). One
+  function in each gate reads it, wherever it stands (`readPresented` in `@ainra/sdk`, `read_presented` in Python). What
+  comes out may be `null`, a number or a list, and is refused by name like everything else that is no presentation.
+- A passport that verifies beside something no canonical form can hold, a fraction in a member nobody named for one,
+  passes the gate and cannot be sent once: it has no digest to be named by. All three answer `schema_violation` there.
+- A packed status list is one whole zlib stream with its own checksum, and at most eight bytes longer than its entries need.
 - The reasons come in one order. Shape first, then the passport's own claims, then the status list, then the rest of the
   decoding, then the checks.
 - Members no reader knows are refused inside anything signed and ignored in the envelope around it, as before.
 - `now`, `audience`, `freshness`, `revoked_delegates` and `mandate_revocations` are the verifier's own to choose. A gate
   does not read them from a presenter, so their shape decides nothing. A conformance runner reads them, from a vector.
 - An unreadable status key costs that registrar its passports and nobody else's.
-- `make shapes` keeps it so. It makes a whole signed world, writes every part of it in every wrong shape, signs the
-  signed parts again, and asks the three gates: about 10,000 records, one answer each, or it fails. Fourteen gate
-  vectors (g59 to g72) and a decision vector (d33) carry the cases another implementation is most likely to get wrong.
-- The browser copy of the SDK is a committed file. `make site-check` builds it again and fails when the two differ, so a
-  fix in the SDK cannot leave the site's own verifier behind, as this one first did.
+- `make shapes` keeps it so. It makes a whole signed world, writes every part of it in every wrong shape, damages the
+  packed status list, signs the signed parts again, and asks the three gates; then it writes the presentation itself down
+  badly and sends that to their doors, as requests. About 11,200 questions, one answer each, or it fails. Sixteen gate
+  vectors (g59 to g74) and a decision vector (d33) carry the cases another implementation is most likely to get wrong.
+- The browser copy of the SDK is a committed file, with an `inflateSync` of our own in place of the library, held to
+  Node's on whole and damaged streams. `make site-check` builds the file again, fails when the two differ, and puts the
+  vectors to it without Node's `Buffer`; `make shapes` asks it every question it asks the SDK.
 
-*Known limits, all in the unsigned envelope as text (D-054):* JavaScript cannot tell `1.0` from `1` once parsed, nor
-Python `-0` from `0`; the core refuses a repeated member and the other two keep the last; Python reads `NaN` in a member
-nobody knows. Signed bytes must be canonical (D-029, D-118), so none of these reaches them. The refused fields
-`mandates_root` and `mandates_size` (D-013) stay refused; the core alone takes a null there as absent.
+*Known limits,* all in the unsigned envelope as text (D-054). The tool keeps the first two in a list with their reasons:
+
+- JavaScript cannot tell `16.0` from `16` once parsed, so Node and the edge take a whole number written so, and Python
+  refuses it.
+- Python's JSON parser stops at a depth of its own, a thousand levels or tens of thousands by its version, in a member the
+  others read past.
+- Where the text does not come through a gate's door: the core, given the text itself, refuses a repeated member, and
+  `1e999` in a member nobody reads of the fresh head, which JavaScript and Python read as the last copy and as infinity.
+  Python's `json.loads` takes `NaN` and `-0`.
+
+Signed bytes must be canonical (D-029, D-118), so none of these reaches them. The refused fields `mandates_root` and
+`mandates_size` (D-013) stay refused; the core alone takes a null there as absent.
 
 *The lesson:* agreeing on a corpus is agreeing about what its author thought of. Ask the gates against each other, not
-only against the list.
+only against the list; ask their doors, not only what is behind them; and run a copy where it will run.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018); on main, in no release yet.
