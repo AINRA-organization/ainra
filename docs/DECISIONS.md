@@ -4655,7 +4655,8 @@ second signature with the same tag. Only the passport's own key could have signe
   changes nothing about that: whoever filled it may have trusted the same headers. An adapter that hands over the body
   only when the service reads it is served as before, for those are the bytes that were signed. So it does not matter by
   which trick an announcement was lost, or which version the server says it speaks. The request ends without an error,
-  because over HTTP/2 nobody would catch one, and that would stop the server.
+  because over HTTP/2 nobody would catch one, and that would stop the server. What the gate cannot read, whatever
+  somebody in front left there, it refuses.
 - The edge gate looks at the body whatever the method. Where a runtime dropped a body the headers announce, it refuses.
 - For WIMSE, whenever there is a body or a `Content-Digest`, the two are compared, and a missing body is no bytes. The
   body is bytes or their text. A parsed object is not what was sent; an empty one is no body, for Express 4 puts it
