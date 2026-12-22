@@ -10,6 +10,45 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-23
+
+The release commit; its board is `docs/releases/v0.11.0-board.md`. A security release, published to npm and PyPI from
+the tag on the operator's instruction: two faults in the Python package (incidents INC-2026-016 and INC-2026-017, HIGH),
+one in every package (INC-2026-018, HIGH), one in the Node gate (INC-2026-019, MEDIUM), and one in the Node gate, the edge
+gate and the SDK (INC-2026-020, HIGH), one in the SDK, the Python package and the edge gate (INC-2026-021, MEDIUM), and
+one in the `ainra` command and `registrar-box` (INC-2026-022, MEDIUM):
+- **the Python gates check WebSockets** (D-129): `AinraGate` and `AinraLinkGate` passed WebSocket connections to the
+  app unchecked, in every release up to 0.10.2. Upgrade `ainra` to 0.11.0. A WebSocket client that sends no
+  passport is refused from now on.
+- **a Python gate asks a delegation chain for its delegators' passports** (D-131): from 0.10.0 to 0.10.2 a gate
+  built from a signed directory did not. Upgrade `ainra` to 0.11.0.
+- **the gates give one answer about a malformed record** (D-133). Up to 0.10.2 each accepted some that another refused.
+  Upgrade every AINRA package you run.
+- **one request header can no longer stop a Node server** (D-133): up to 0.10.2 a passport header that decodes to
+  the word `null` made `ainraGate` raise an exception. Upgrade `@ainra/middleware`.
+- **a signed request is checked with its body, at every door** (D-134): up to 0.10.2 the Node gate, the edge gate on a
+  `GET` and three functions could accept a body nobody signed, or miss one that was cut out. Upgrade
+  `@ainra/middleware`, `@ainra/edge` and `@ainra/sdk`. If your Node server speaks HTTP/2, read the body before the gate.
+- **one request can no longer hold up a server** (D-139): up to 0.10.2 a very long signature header kept a Node server busy,
+  and a body of any size went into the memory of a Python gate. Upgrade `@ainra/sdk` with `@ainra/middleware`, `@ainra/edge`
+  and `ainra`. A Python gate now refuses a body over 1 MiB where it reads one: set `max_body` if your clients send more.
+- **a passport key is never made from public facts** (D-142): up to 0.10.2 `ainra issue`, `ainra renew` and, on a
+  pinned clock, `registrar-box` did that, and anybody could compute the key. Upgrade both. If you issued that way on a
+  registrar with keys of its own, revoke those passports and issue again. Our TEST network has twelve, which we replace
+  after this release. `registrar-box` on a real clock no longer starts a registrar made by `ainra init`.
+- **an answer streamed behind the Python gate** no longer stops after its first part when the gate read the body.
+- **a presentation is written one way** (D-133): base64url without padding, as our packages always sent it. Up to 0.10.2
+  the Node and edge gates also took padded base64 and the `+/` alphabet, and the Python gate never did.
+- It is 0.11.0 and not a patch because the directory gains a field that every verifier must read: the root can
+  pin a stolen registrar's last honest status list (D-130). No published directory carries the field. This release
+  comes first, as the releases for D-111 and D-113 did.
+- Also new: an open answer is cut when its agent is switched off (D-128), and the root's suite policy in reference
+  CLI 0.4.0 (D-127).
+
+The Node and edge gates were not affected by the two Python faults. The seven post-mortems are in `SECURITY.md`.
+
+Versions 0.10.2 → 0.11.0 in the five packages.
+
 ### Security — the Python gates let WebSockets through unchecked
 
 - `AinraGate` and `AinraLinkGate` (PyPI `ainra`, every release up to 0.10.2) passed WebSocket connections to the app

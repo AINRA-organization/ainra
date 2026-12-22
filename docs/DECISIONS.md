@@ -4609,7 +4609,7 @@ Signed bytes must be canonical (D-029, D-118), so none of these reaches them. Th
 *The lesson:* agreeing on a corpus is agreeing about what its author thought of. Ask the gates against each other, not
 only against the list; ask their doors, not only what is behind them; and run a copy where it will run.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018); on main, in no release yet.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018); released in 0.11.0.
 
 ## D-134 — A signed request is checked with its body, at every door, and WIMSE against somebody else's reading
 
@@ -4685,7 +4685,7 @@ Python's `verify_presentation` asks for the body by name. In WIMSE the algorithm
 followed are those of October, and a running copy's name is still its own and not its agent's. The drafts have moved on
 in all three, and that is work of its own.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); on main, in no release yet.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); released in 0.11.0.
 
 ## D-139 — What a gate does for a request nobody has checked yet has a limit
 
@@ -4714,7 +4714,7 @@ had a limit since the review of 7 November, and on Node it waited there for a st
   told of a normal end. The words now say so. Whoever needs to know there that an answer is whole gives it a mark at its
   end, or a known length through `FixedLengthStream`.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); on main, in no release yet.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); released in 0.11.0.
 
 ## D-142 — A passport key is never made from public facts
 
@@ -4749,4 +4749,4 @@ renewal does not keep that key yet; that is work of its own.
 `a_registrar_with_keys_of_its_own_makes_no_passport_key_from_its_id`, for both doors of the service and after a restart
 without the switch, and `a_registrar_from_ainra_init_does_not_start_on_a_real_clock`. Each fails on the code of 0.10.2.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-022); on main, in no release yet.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-022); released in 0.11.0.

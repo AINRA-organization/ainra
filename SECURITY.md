@@ -14,7 +14,7 @@ AINRA is security-critical infrastructure: it is a **root of trust**. We treat i
 
 ## Supported versions
 
-The two newest minor lines receive security fixes, as patch releases of each: today **0.10.x** and **0.9.x**. Older
+The two newest minor lines receive security fixes, as patch releases of each: today **0.11.x** and **0.10.x**. Older
 lines get none, and a fix that cannot be made without a rule change ships in the newest line only. A security fix is
 released together with its post-mortem below and its entry in the [incident log](site/incidents.json), never ahead of
 a fixed release. Every release, and how a change becomes one, is described in
@@ -87,7 +87,7 @@ The historical examples in "Our posture" above are exactly that record: each one
 decision in the log. That is the standard your report will be held to — and the reason a good report here is
 permanent, not just patched.
 
-## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, fixed on main, not yet released)
+## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, D-129, fixed in 0.11.0)
 
 **What was wrong.** `AinraGate` and `AinraLinkGate` in the PyPI package `ainra` looked only at HTTP requests. A server
 hands an app its WebSocket connections separately, and the gates passed those on without looking for a passport. Every
@@ -104,11 +104,11 @@ start and stop messages and wrong for a connection. Nothing in our tests opened 
 **The fix.** A WebSocket handshake is checked as a request is, and refused before the app sees it (D-129). A kind of
 connection the gate does not know raises an error instead of passing. Eight tests hold it, and each failed before.
 
-**What you should do.** No published release has the fix yet. Until one does, check a passport yourself on every
+**What you should do.** Upgrade the Python package `ainra` to 0.11.0. Until you have, check a passport yourself on every
 WebSocket route, or do not serve WebSockets behind these gates. After you upgrade, a WebSocket client that sends no
 passport will be refused.
 
-## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, fixed on main, not yet released)
+## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, D-131, fixed in 0.11.0)
 
 **What was wrong.** When one agent acts for another, a registrar can bind its chains: the directory then says that each
 delegator must show its own passport (D-113). The Python package `ainra`, from 0.10.0 to 0.10.2, dropped that field
@@ -127,10 +127,10 @@ signed directory, which is how a gate gets it.
 **The fix.** The field is carried, and three new vectors put the question to every gate through a signed directory
 (D-131). Another test reads the core's own list of directory fields and fails if Python drops one.
 
-**What you should do.** No published release has the fix yet. If you accept delegation chains at a Python gate, know
-that it does not ask for the delegators' passports; the Node and edge gates do.
+**What you should do.** Upgrade the Python package `ainra` to 0.11.0. Until you have, know that a Python gate does not
+ask a delegation chain for its delegators' passports; the Node and edge gates do.
 
-## Post-mortem: the gates did not agree about malformed records (INC-2026-018, fixed on main, not yet released)
+## Post-mortem: the gates did not agree about malformed records (INC-2026-018, D-133, fixed in 0.11.0)
 
 **What was wrong.** A passport and what travels with it are records with named members. When a member was written in the
 wrong form, our three gates did not always give one answer. The Rust engine, in `@ainra/edge`, read an object written as
@@ -159,11 +159,11 @@ built and tested, as a browser runs it, with every change. They get one answer, 
 reasons: how a number may be spelled, how deep a list may nest, and one way to pack a list that no packer uses.
 Seventeen new vectors carry the cases for other implementations.
 
-**What you should do.** Upgrade when the release is out. Until then nobody needs to be switched off for this. If you run
-two kinds of gate and compare their answers, a difference on a malformed passport is this. If you serve a copy of
+**What you should do.** Upgrade every AINRA package you run to 0.11.0. Nobody needs to be switched off for this. If you
+run two kinds of gate and compare their answers, a difference on a malformed passport is this. If you serve a copy of
 `examples/verify-in-browser` yourself, take its new `ainra-sdk.js` too.
 
-## Post-mortem: one request header could stop a Node server (INC-2026-019, fixed on main, not yet released)
+## Post-mortem: one request header could stop a Node server (INC-2026-019, D-133, fixed in 0.11.0)
 
 **What was wrong.** The Node gate, `@ainra/middleware`, reads the passport from a request header, as JSON in base64url.
 The word `null` is correct JSON and no passport. The gate decoded such a header, refused it, and then wrote the event
@@ -185,10 +185,10 @@ no presentation at all. `packages/middleware/test/doors.test.mjs` sends every ki
 gate. `make shapes` sends more than 400 badly written presentations to the gates' doors and expects one status and one
 reason, but for the ones it lists.
 
-**What you should do.** Upgrade `@ainra/middleware` when the release is out. Until then, if your server is not built on
-a framework that catches exceptions, put a `try` around the gate and answer 403 when it raises.
+**What you should do.** Upgrade `@ainra/middleware` to 0.11.0. Until you have, if your server is not built on a
+framework that catches exceptions, put a `try` around the gate and answer 403 when it raises.
 
-## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, fixed on main, not yet released)
+## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, D-134, fixed in 0.11.0)
 
 **What was wrong.** A running copy of an agent signs each request it sends. The signature covers a digest of the body,
 or no digest when there is no body. So whoever checks it has to know whether a body came. Three of our packages could be
@@ -233,7 +233,7 @@ ordinary JOSE library refuses: one with a critical parameter it does not know, o
 UTF-8. Only the passport's own key could have signed those. `make wimse-check` now puts 281 odd requests to our verifier
 and to an independent one. What theirs refuses, ours must refuse; 0.10.2 fails 22 of them.
 
-**What you should do.** Upgrade when the release is out. Until then:
+**What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge` and `@ainra/sdk` to 0.11.0. Until you have:
 
 - On a Node server with `requireSignature`, read the whole body yourself before the gate and put its bytes in
   `req.rawBody`. A body parser is not enough: it trusts the same headers.
@@ -243,7 +243,7 @@ and to an independent one. What theirs refuses, ours must refuse; 0.10.2 fails 2
 - If you call `verifyWimseRequest`, pass the raw body on as `req.body`. Compare it with `Content-Digest` yourself, also
   when there is no body, and refuse a request that has a body and no `Content-Digest`.
 
-## Post-mortem: one request could hold up a server (INC-2026-021, fixed on main, not yet released)
+## Post-mortem: one request could hold up a server (INC-2026-021, D-139, fixed in 0.11.0)
 
 **What was wrong.** Three of our packages did work for a request without a limit.
 
@@ -266,10 +266,11 @@ was to stop or fill a server.
 bundle sent once, `max_prime` (256 KiB) with 413, by its announced length or as soon as it is too long. The edge gate no
 longer waits for a stream that nobody ends. Each has a test that fails on 0.10.2 (D-139).
 
-**What you should do.** Upgrade when the release is out. Until then, leave Node's header limit as it is, or set it only
-as high as you need, and put a limit on the size of a body in front of a Python gate, in the proxy for example.
+**What you should do.** Upgrade `@ainra/sdk`, `@ainra/middleware`, `@ainra/edge` and the Python package `ainra` to
+0.11.0. Until you have, leave Node's header limit as it is, or set it only as high as you need, and put a limit on the
+size of a body in front of a Python gate, in the proxy for example.
 
-## Post-mortem: our registrar tools made passport keys that anybody could compute (INC-2026-022, fixed on main, not yet released)
+## Post-mortem: our registrar tools made passport keys that anybody could compute (INC-2026-022, D-142, fixed in 0.11.0)
 
 **What was wrong.** A passport names a key, and an agent shows that a request is its own by signing it with that key.
 When an agent brings no key, our tools make one. Two of them made it from a generator started with public facts:
@@ -316,12 +317,12 @@ repeats itself only in a drill whose registrar has keys that follow from its id 
 only on 32 bytes from the operating system. Four tests hold this and fail without the fix (D-142). By our runbook the
 class is MEDIUM: a weakness on the secret side while no production key exists.
 
-**What you should do.** Take the command from the next release when it is out. Until then, issue with `registrar-box` on
-a real clock and not with the command. If passports of yours are affected, revoke them and issue new ones. If you ran a
-registrar made by `ainra init` as a real one, make a new one: let `registrar-box` make it in a new data directory.
-`ainra init` would give it the same keys again. Then have it accredited anew. For an agent that signs its requests,
-always issue for the key it made itself, through `registrar-box`: a key that the registrar makes, at issue or at a
-renewal, never reaches the agent. Keeping an agent's own key through a renewal comes in a later release.
+**What you should do.** Upgrade the `ainra` command and `registrar-box` to 0.11.0. Until you have, issue with
+`registrar-box` on a real clock and not with the command. If passports of yours are affected, revoke them and issue new
+ones. If you ran a registrar made by `ainra init` as a real one, make a new one: let `registrar-box` make it in a new
+data directory. `ainra init` would give it the same keys again. Then have it accredited anew. For an agent that signs
+its requests, always issue for the key it made itself, through `registrar-box`: a key that the registrar makes, at issue
+or at a renewal, never reaches the agent. Keeping an agent's own key through a renewal comes in a later release.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
