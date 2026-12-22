@@ -132,6 +132,24 @@ fn default_seed(id: &str) -> u64 {
     h | 1 // never 0 (0 marks a non-reloadable snapshot)
 }
 
+/// A CSPRNG seeded from the OS, for the passport holder keypair that `issue` and `renew` mint. That keypair must
+/// never be reproducible from public facts — a lineage name, a subject, a clock — because its secret half is the
+/// agent's own: a holder key anyone can recompute is a passport anyone can present. We read 32 bytes from the OS
+/// and fail closed if it has none, exactly as the registrar's `operational_rng` does, rather than fall back to a
+/// derivable seed. (`init` keeps `default_seed` for the registrar seed, which `--seed` overrides; that is the
+/// registrar's identity, not an agent's key.)
+fn os_rng() -> rand_chacha::ChaCha20Rng {
+    let mut seed = [0u8; 32];
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut seed))
+        .is_err()
+    {
+        eprintln!("no OS randomness (/dev/urandom): refusing to mint a passport key that could be derived");
+        std::process::exit(2);
+    }
+    rand_chacha::ChaCha20Rng::from_seed(seed)
+}
+
 // ── commands ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 fn cmd_init(a: &[String]) -> i32 {
@@ -226,7 +244,7 @@ fn cmd_issue(a: &[String]) -> i32 {
         Ok(rb) => rb,
         Err(c) => return c,
     };
-    let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(default_seed(lineage));
+    let mut rng = os_rng();
     match rb.issue(&spec, &[], &mut rng) {
         Ok(rec) => {
             if let Err(e) = rb.save() {
@@ -322,7 +340,7 @@ fn cmd_renew(a: &[String]) -> i32 {
         }
         return 1;
     }
-    let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(default_seed(sub) ^ now);
+    let mut rng = os_rng();
     match rb.reissue(sub, opt(a, "version"), now, audit.as_ref(), &mut rng) {
         Ok(rec) => {
             if let Err(e) = rb.save() {
