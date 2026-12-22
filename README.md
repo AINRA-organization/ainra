@@ -112,7 +112,7 @@ make preflight        # from a cold clone: build+test, differential, genesis-loc
 Expected — a stranger sees this board go all-green in one command:
 
 ```
-AINRA preflight — clone-and-it-works board          (66 rows; a representative slice)
+AINRA preflight — clone-and-it-works board          (68 rows; a representative slice)
   [PASS] build + tests          release test suite
   [PASS] differential           4 impls agree over vectors
   [PASS] genesis-local          whole stack boots on 1 host
