@@ -398,7 +398,8 @@ pub struct LinkClaims {
 impl LinkClaims {
     /// Parse the exact signed bytes, refusing anything that is not a well-formed version-1 link.
     pub fn parse_checked(bytes: &[u8]) -> core::result::Result<Self, Reason> {
-        let c: LinkClaims = serde_json::from_slice(bytes).map_err(|_| Reason::SchemaViolation)?;
+        let c: LinkClaims =
+            crate::strict::from_slice(bytes).map_err(|_| Reason::SchemaViolation)?;
         // The signed bytes must already be canonical: one record, one byte string, everywhere (D-029).
         let again = canon::canonicalize(&c).map_err(|_| Reason::SchemaViolation)?;
         if again.as_bytes() != bytes {

@@ -42,6 +42,7 @@ pub mod name;
 pub mod passport;
 pub mod presentation;
 pub mod status;
+pub mod strict;
 pub mod verdict;
 pub mod verify;
 

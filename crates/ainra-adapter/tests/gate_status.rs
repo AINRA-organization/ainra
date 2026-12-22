@@ -171,6 +171,62 @@ fn the_presenter_does_not_supply_mandate_revocations() {
     assert_eq!(g.verdict(&b), "valid");
 }
 
+/// D-133: what is the verifier's own to choose is never read from a presenter, so its shape decides nothing.
+#[test]
+fn what_a_presenter_writes_in_the_verifiers_own_members_is_not_read() {
+    let g = Gate::new();
+    for own in [
+        "now",
+        "audience",
+        "freshness",
+        "revoked_delegates",
+        "mandate_revocations",
+    ] {
+        for odd in [
+            json!(null),
+            json!(true),
+            json!(-1),
+            json!("x"),
+            json!([1]),
+            json!({}),
+        ] {
+            let mut b = bundle("bundle-valid.json");
+            b[own] = odd.clone();
+            assert_eq!(g.verdict(&b), "valid", "{own}: {odd}");
+        }
+        let mut b = bundle("bundle-valid.json");
+        b.as_object_mut().unwrap().remove(own);
+        assert_eq!(g.verdict(&b), "valid", "{own} left out");
+    }
+}
+
+/// D-133: serde alone reads a struct from a list of its values. A gate that did would accept what the others refuse.
+#[test]
+fn an_object_written_as_a_list_is_not_the_object() {
+    let g = Gate::new();
+    let places: [(&str, &[&str]); 4] = [
+        ("/checkpoint", &["origin", "size", "root"]),
+        ("/issuer_sig", &["ed25519", "mldsa65"]),
+        ("/checkpoint_sig", &["mode", "slh", "cert", "sig_ed25519"]),
+        (
+            "/checkpoint_sig/cert",
+            &["delegate_ed25519", "scopes", "nbf", "exp", "sig_slh"],
+        ),
+    ];
+    let mut asked = 0;
+    for (place, order) in places {
+        let mut b = bundle("bundle-valid.json");
+        let Some(o) = b.pointer(place).filter(|o| o.is_object()).cloned() else {
+            continue; // this sample's checkpoint is signed in the other mode
+        };
+        asked += 1;
+        *b.pointer_mut(place).unwrap() =
+            Value::Array(order.iter().map(|k| o[*k].clone()).collect());
+        assert_eq!(g.verdict(&b), "schema_violation", "{place}");
+    }
+    assert!(asked >= 3, "the sample has these places");
+}
+
 #[test]
 fn a_trust_object_with_no_status_authorities_refuses_everything() {
     let g = Gate::new();

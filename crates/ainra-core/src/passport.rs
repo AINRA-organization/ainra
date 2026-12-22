@@ -228,8 +228,9 @@ impl Passport {
             return Err(Reason::SchemaViolation);
         }
         scan_forbidden(&raw)?;
-        // Second pass: strict typed decode (deny_unknown_fields catches stray top-level keys).
-        let p: Passport = serde_json::from_slice(bytes).map_err(|_| Reason::SchemaViolation)?;
+        // Second pass: strict typed decode (deny_unknown_fields catches stray top-level keys, `strict` a list where an
+        // object belongs: D-133).
+        let p: Passport = crate::strict::from_slice(bytes).map_err(|_| Reason::SchemaViolation)?;
         p.validate_structure()?;
         Ok(p)
     }
