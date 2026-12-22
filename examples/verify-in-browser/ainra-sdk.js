@@ -5989,6 +5989,11 @@ function b64stdDecode(s) {
 function contentDigest(body) {
   return `sha-256=:${b64std(sha2562(body))}:`;
 }
+function bodyNotAtHand(headers, body) {
+  if (body && body.length) return false;
+  const length = headerValue(headers, "content-length");
+  return length !== null && length !== "0" || !body && headerValue(headers, "transfer-encoding") !== null;
+}
 function coveredComponents(hasBody) {
   return hasBody ? ["@method", "@authority", "@path", "content-digest", PRESENTATION_HEADER] : ["@method", "@authority", "@path", PRESENTATION_HEADER];
 }
@@ -6063,6 +6068,7 @@ function verifyPresentation(args) {
   const required = coveredComponents(hasBody);
   if (components.length !== required.length || components.some((c, i) => c !== required[i]))
     return { ok: false, reason: "presentation_sig_invalid" };
+  if (bodyNotAtHand(args.req.headers, args.req.body)) return { ok: false, reason: "presentation_sig_invalid" };
   const created = Number(createdRaw);
   const age = args.now - created;
   if (age > (args.maxAgeSecs ?? MAX_AGE_SECS) || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
@@ -6126,7 +6132,7 @@ function trustDomainOf(name) {
 }
 function wimseIdentifier(name, iid) {
   const td = trustDomainOf(name);
-  return td && /^[A-Za-z0-9._~-]{1,64}$/.test(iid) ? `wimse://${td}/${iid}` : null;
+  return td && /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,64}$/.test(iid) ? `wimse://${td}/${iid}` : null;
 }
 function isWorkloadOf(td, id2) {
   const start = `wimse://${td}/`;
@@ -6189,8 +6195,10 @@ async function signWimseRequest(args) {
   if (/["\\]/.test(args.audience) || !args.audience) throw new Error("cannot sign: audience must be a non-empty string without quotes");
   const out = { [WIT_HEADER]: args.wit };
   const headers = { ...args.req.headers, [WIT_HEADER]: args.wit };
-  if (args.req.body && args.req.body.length) {
-    out["content-digest"] = contentDigest(args.req.body);
+  const body = bodyBytes(args.req.body);
+  if (body === false) throw new Error("cannot sign: the body must be the bytes that are sent, or their text");
+  if (body?.length) {
+    out["content-digest"] = contentDigest(body);
     headers["content-digest"] = out["content-digest"];
   }
   const components = ["@method", "@path", "@query", ...COVERED_IF_PRESENT.filter((h) => headerValue(headers, h) !== null)];
@@ -6212,17 +6220,22 @@ async function signWimseRequest(args) {
   return out;
 }
 function bodyBytes(body) {
-  if (body === void 0 || body === null) return new Uint8Array(0);
+  if (body === void 0 || body === null) return null;
   if (typeof body === "string") return enc3.encode(body);
-  return ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength) : null;
+  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  if (Object.prototype.toString.call(body) === "[object ArrayBuffer]") return new Uint8Array(body);
+  if (typeof body !== "object") return false;
+  const up = Object.getPrototypeOf(body);
+  return (up === null || Object.getPrototypeOf(up) === null) && !Object.keys(body).length ? null : false;
 }
 function bodyIsWhatWasSigned(req) {
   const body = bodyBytes(req.body), digest = headerValue(req.headers, "content-digest");
-  if (!body) return false;
-  if ((digest !== null || body.length > 0) && digest !== contentDigest(body)) return false;
-  if (req.body !== void 0 && req.body !== null) return true;
-  const length = headerValue(req.headers, "content-length");
-  return headerValue(req.headers, "transfer-encoding") === null && (length === null || length.trim() === "0");
+  if (body === false || bodyNotAtHand(req.headers, body)) return false;
+  return digest === null ? !body?.length : digest === contentDigest(body ?? new Uint8Array(0));
+}
+function isTagged(member) {
+  const bare = member.replace(/"(?:[^"\\]|\\.)*"/g, (q) => q === `"${WIMSE_TAG}"` ? q : '""');
+  return /;\x20*tag="[^"]+"\x20*(?:;|$)/.test(bare.slice(bare.indexOf(")") + 1));
 }
 function params(rest) {
   const out = /* @__PURE__ */ new Map();
@@ -6274,7 +6287,9 @@ function verifyWimseRequest(args) {
   if (inputField === null || sigField === null) return { ok: false, reason: "presentation_unsigned" };
   const inputs = members(inputField), sigs = members(sigField);
   if (!inputs || !sigs) return { ok: false, reason: "presentation_sig_invalid" };
-  const tagged = inputs.filter((m2) => /;tag="wimse-workload-to-workload"(;|$)/.test(m2));
+  if (new Set(inputs.map(memberKey)).size !== inputs.length || new Set(sigs.map(memberKey)).size !== sigs.length)
+    return { ok: false, reason: "presentation_sig_invalid" };
+  const tagged = inputs.filter(isTagged);
   if (tagged.length === 0) return { ok: false, reason: "presentation_unsigned" };
   if (tagged.length > 1) return { ok: false, reason: "presentation_sig_invalid" };
   const label = memberKey(tagged[0]);
@@ -7874,6 +7889,7 @@ export {
   WIT_MAX_SECS,
   WIT_TYP,
   applyGatePolicy,
+  bodyNotAtHand,
   canonicalize,
   conformance_exports as conformance,
   contentDigest,

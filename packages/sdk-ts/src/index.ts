@@ -8,7 +8,7 @@
 // than those runners — so a new export cannot silently stay internal.
 
 export {
-  applyGatePolicy, canonicalize, contentDigest, coveredComponents, createDecisionLog, createDirectoryHolder, DECISION_V, denyMatches,
+  applyGatePolicy, bodyNotAtHand, canonicalize, contentDigest, coveredComponents, createDecisionLog, createDirectoryHolder, DECISION_V, denyMatches,
   decisionRequestDigest, decisionSigningBytes, decodeInstance, HEAD_V, headHash, headSigningBytes,
   INSTANCE_CRED_DEFAULT_SECS, instanceCredDigest, instanceSigningBytes, isPresentationRef, joinPresentation,
   issuerLinkPopSigningBytes, jwkThumbprintEd25519, jwkThumbprintEs256, jwkThumbprintEs256k, jwkThumbprintRsa, linkFromIndex, linkPopSigningBytes, MAX_AGE_SECS, MAX_CAPABILITIES,

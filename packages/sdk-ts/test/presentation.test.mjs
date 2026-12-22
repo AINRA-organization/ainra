@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa";
 import { ed25519 } from "@noble/curves/ed25519";
 import {
-  signPresentation, verifyPresentation, contentDigest, signatureBase, coveredComponents,
+  signPresentation, verifyPresentation, bodyNotAtHand, contentDigest, signatureBase, coveredComponents,
   PRESENTATION_HEADER, SIG_ALG, MAX_AGE_SECS,
 } from "../dist/presentation.js";
 
@@ -114,6 +114,19 @@ test("a body is covered: swapping it after signing is refused", async () => {
   const r = verifyPresentation({ req: tampered, instance, now: NOW });
   assert.equal(r.ok, false);
   assert.equal(r.reason, "presentation_sig_invalid");
+});
+
+test("a request that says it has a body is not checked as if it had none (INC-2026-020)", async () => {
+  const bare = await signed();
+  const ask = (headers, body) => verifyPresentation({ req: { ...bare, headers: { ...bare.headers, ...headers }, ...(body && { body }) }, instance, now: NOW }).reason ?? "ok";
+  assert.equal(ask({}), "ok", "the control: it says nothing of a body, and none was passed");
+  assert.equal(ask({ "content-length": "0" }), "ok", "it says there is none");
+  for (const said of [{ "content-length": "14" }, { "Content-Length": ["14"] }, { "content-length": "00" }, { "content-length": ["0", "14"] }, { "transfer-encoding": "chunked" }]) {
+    assert.equal(ask(said), "presentation_sig_invalid", `${JSON.stringify(said)}, and the caller passed no body on`);
+    assert.equal(bodyNotAtHand(said), true);
+  }
+  assert.equal(ask({ "content-length": "14" }, new Uint8Array(0)), "presentation_sig_invalid", "fourteen bytes announced, none there");
+  assert.equal(ask({ "transfer-encoding": "chunked" }, new Uint8Array(0)), "ok", "read to its end, and empty");
 });
 
 test("the digest header must match the body it claims to cover", async () => {

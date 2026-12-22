@@ -58,10 +58,13 @@ which is the passport's key. An AINRA-aware service also verifies the passport:
 ```js
 import { Verifier, verifyWimseRequest } from "@ainra/sdk";
 const verifier = Verifier.fromDirectoryB64(directory, rootEd25519, rootSlh, "F1", false, AUDIENCE);
-// req.body is the raw body, exactly as it arrived: a request that has one and is checked without it is refused
+// req.body is the raw body as it arrived: bytes, an ArrayBuffer or text. Leave it out only when there is none.
 const r = verifyWimseRequest({ req, verifier, bundle, audience: AUDIENCE, now, seenNonce });
 // { ok: true, sub: "wimse://…/i-0f3a2b71", nonce, signResponse } or { ok: false, reason: "revoked" | "stale_status" | … }
 ```
+
+**Always pass the body on.** A request that says it has one is refused when you pass none. Over HTTP/2 a request need
+not say so, and then only you can know: one checked without its body is taken for one that has none (D-134).
 
 The checks run in this order:
 
@@ -86,7 +89,7 @@ The bundle reaches the service the usual way: sent once, then named by its diges
 | | Command | What it proves |
 |---|---|---|
 | Unit | `cd packages/sdk-ts && npm test` | The positive case, plus one refusal for each check. The passport step uses the real gate corpus: g02, a revoked passport, is refused `revoked` although its WIT and signature are perfect. |
-| Interop (CI) | `make wimse-check` | Both directions, against independent open-source JOSE and RFC 9421 libraries pinned in `kits/wimse/package-lock.json`. Their verifier accepts AINRA's tokens and signatures, and AINRA accepts theirs. `--negative` tampers with each one, and every tampered request must be refused. Then both are asked 276 requests with one thing wrong, signed with the right keys: what theirs refuses, AINRA refuses. |
+| Interop (CI) | `make wimse-check` | Both directions, against independent open-source JOSE and RFC 9421 libraries pinned in `kits/wimse/package-lock.json`. Their verifier accepts AINRA's tokens and signatures, and AINRA accepts theirs. `--negative` tampers with each one, and every tampered request must be refused. Then both are asked 281 requests with one thing changed, nearly all signed with the right keys: what theirs refuses, AINRA refuses. |
 | Live | `make wimse-e2e` (after `make live-up`; also part of `make live-drills`) | At the real clock, a WIMSE-only verifier and AINRA read the same requests. After revocation, AINRA refuses the copy's current passport at once and its old all-clear snapshot after 30 s. The WIMSE-only verifier keeps accepting until the WIT expires, up to an hour. |
 
 ## Said plainly

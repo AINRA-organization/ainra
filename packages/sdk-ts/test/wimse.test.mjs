@@ -71,11 +71,16 @@ function forge(token, edit, key = control) {
   return `${input}.${b64u(key.sign(enc.encode(input)))}`;
 }
 
-test("a passport's lineage is a WIMSE trust domain, and a running copy is a workload in it", () => {
+test("a passport's lineage is a WIMSE trust domain, and a running copy is a workload in it", async () => {
   assert.equal(trustDomainOf(NAME), "invoicing.acme.registrar-01.ainra.org");
   assert.equal(wimseIdentifier(NAME, "i-0f3a2b71"), "wimse://invoicing.acme.registrar-01.ainra.org/i-0f3a2b71");
   assert.equal(wimseIdentifier(NAME, "a/b"), null, "an instance id is one path segment");
   assert.equal(wimseIdentifier(NAME, ""), null);
+  for (const iid of [".", ".."]) {
+    assert.equal(wimseIdentifier(NAME, iid), null, "a segment that climbs names no copy, and no verifier would take it");
+    await assert.rejects(mintWit({ passportClaimsB64: BUNDLE.claims, iid, instanceEd25519Public: instance.pub, now: NOW, controlSignEd25519: control.sign }), /cannot mint a WIT/);
+  }
+  assert.equal(wimseIdentifier(NAME, "..."), "wimse://invoicing.acme.registrar-01.ainra.org/...", "three dots are only a name");
   assert.equal(trustDomainOf("did:web:example.com"), null, "only AINRA names map");
 });
 
@@ -166,12 +171,22 @@ test("the body at hand is the body that was signed, or the request is refused (I
   assert.deepEqual(verify({ ...good, body: new Uint8Array(0) }), refused, "taken away on the way: what was signed is not the digest of nothing");
   assert.deepEqual(verify(without), refused, "not passed on by the caller: unseen is not the same as right");
   assert.deepEqual(verify({ ...good, body: null }), refused, "null is no body");
+  const buffer = BODY.buffer.slice(BODY.byteOffset, BODY.byteOffset + BODY.byteLength);
+  assert.equal(verify({ ...good, body: buffer }).ok, true, "and an ArrayBuffer, which is what a fetch handler reads");
   assert.deepEqual(verify({ ...good, body: { invoice: "INV-7", amount: 120 } }), refused, "a parsed body is not the bytes that were signed");
+  assert.deepEqual(verify({ ...good, body: {} }), refused, "Express 4 without a body parser for it: the body was not passed on");
+  for (const b of [new TextDecoder().decode(BODY), buffer])
+    assert.equal(verify({ ...await signed({ req: { ...baseReq(), body: b } }), body: BODY }).ok, true, "the signer takes the same three");
+  await assert.rejects(signed({ req: { ...baseReq(), body: { invoice: "INV-7" } } }), /cannot sign: the body must be the bytes/);
 
   const bare = await signed({ req: { method: "POST", authority: "svcb.example", path: "/ledger/close", headers: {} } });
   assert.equal(verify(bare).ok, true, "the control: signed with no body, and none came");
   assert.equal(verify({ ...bare, headers: { ...bare.headers, "content-length": "0" } }).ok, true, "and the request says so");
   assert.deepEqual(verify({ ...bare, body: BODY }), refused, "a body attached on the way");
+  assert.equal(verify({ ...bare, body: {} }).ok, true, "what Express 4 puts there when a request has none");
+  assert.deepEqual(verify({ ...bare, body: {}, headers: { ...bare.headers, "content-length": "14" } }), refused, "and when its parser passed one by");
+  for (const b of [{ a: 1 }, [1], [], 0, true, new Map(), new Blob(["x"]), new SharedArrayBuffer(4), () => 1])
+    assert.deepEqual(verify({ ...bare, body: b }), refused, `something is there, and it is not the bytes: ${Object.prototype.toString.call(b)}`);
   for (const [k, v] of [["content-length", "31"], ["content-length", "x"], ["transfer-encoding", "chunked"]])
     assert.deepEqual(verify({ ...bare, headers: { ...bare.headers, [k]: v } }), refused, `attached, and the caller passed none on: ${k}: ${v}`);
   assert.equal(verify({ ...bare, body: new Uint8Array(0), headers: { ...bare.headers, "transfer-encoding": "chunked" } }).ok, true, "read to its end, and empty");
@@ -188,6 +203,7 @@ test("a token a JOSE library refuses is refused here too, though the passport's 
   for (const [what, edit] of [
     ["a critical parameter nobody here knows (RFC 7515 4.1.11)", (h) => { h.crit = ["x"]; }],
     ["an unencoded payload (RFC 7797)", (h) => { h.crit = ["b64"]; h.b64 = false; }],
+    ["the same, without saying that it is critical", (h) => { h.b64 = false; }],
     ["not before a time that has not come", (_, c) => { c.nbf = NOW + 600; }],
     ["not before a word", (_, c) => { c.nbf = "soon"; }],
     ["not before null", (_, c) => { c.nbf = null; }],
@@ -231,6 +247,16 @@ test("the profile's own rules: keyid/alg prohibited, one tagged signature, found
     "signature-input": `${good.headers["signature-input"]}, ${second}`,
     signature: `${good.headers.signature}, ${good.headers.signature.replace(/^wimse=/, "again=")}` } };
   assert.deepEqual(verify(twice), { ok: false, reason: "presentation_sig_invalid" }, "the draft: reject if more than one is tagged");
+  const beside = (input, sig) => ({ ...good, headers: { ...good.headers, "signature-input": `${good.headers["signature-input"]}, ${input}`, signature: `${good.headers.signature}, ${sig}` } });
+  for (const [what, input, sig] of [
+    ["the second one writes a space before its tag (RFC 9651 3.1.2)", second.replace(";tag=", "; tag="), "again=:AAAA:"],
+    ["the second one is tagged and signs nothing we know", 'again=("@authority");tag="wimse-workload-to-workload"', "again=:AAAA:"],
+    ["the second one goes by the same label", good.headers["signature-input"], "again=:AAAA:"],
+    ["two signatures by one label", 'again=("@authority");created=1', good.headers.signature],
+    ["one label twice, both another signer's", 'x=("@method"), x=("@path")', "x=:AAAA:, x=:AAAA:"],
+  ]) assert.deepEqual(verify(beside(input, sig)), { ok: false, reason: "presentation_sig_invalid" }, what);
+  for (const [what, input] of [["quotes the tag as text", 'x=("@method");keyid=";tag=\\"wimse-workload-to-workload\\""'], ["has the word in what it covers", 'x=("a;tag=\\"wimse-workload-to-workload\\"" "b)");created=1'], ["has a tag of its own", 'x=("@method");tag="wimse-workload-to-workload-2"']])
+    assert.equal(verify(beside(input, "x=:AAAA:")).ok, true, `another signer's signature that ${what} is not a second one`);
   // D-070 beside another signer: their member stays, ours is found by its tag.
   const other = { ...baseReq(), headers: { ...baseReq().headers, "signature-input": 'sig1=("@authority");created=1;keyid="x";tag="web-bot-auth"', signature: "sig1=:AAAA:" } };
   const both = await signed({ req: other });

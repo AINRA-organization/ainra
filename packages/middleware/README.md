@@ -43,6 +43,19 @@ app.post(PRIME_PATH, express.json({ limit: "256kb", verify: raw }), ainraPrime(v
 app.use("/agent", ainraGate(verifier, { store, requireSignature: true, seenNonce }));      // requests name the ref
 ```
 
+**A signed request brings its body into the signature,** so the gate must see the raw bytes: capture them as above on
+every route that takes a body. A signed request whose body the gate cannot see is refused (`schema_violation`). Over
+HTTP/2 a request need not announce its body, and body parsers that look for a length pass it by. On such a server, read
+it yourself before the gate:
+
+```js
+app.use((req, _res, next) => {
+  const parts = [];
+  req.on("data", (part) => parts.push(part));                      // put your own limit on the size here
+  req.on("end", () => { req.rawBody = Buffer.concat(parts); next(); });
+});
+```
+
 Each request then carries `x-ainra-passport: <ref>`, `x-ainra-pop` and the RFC 9421 signature — ~11 KB in total,
 no line over 8 KB. A gate that does not hold the named bundle answers **428** `presentation_unknown`: send it again.
 Only bundles that verify VALID are stored, and every request re-verifies what it names.

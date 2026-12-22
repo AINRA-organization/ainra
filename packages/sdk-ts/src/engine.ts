@@ -33,7 +33,7 @@ export { canonicalize } from "./canon.js";
 // integrator gets it with `@ainra/sdk` rather than a deep import: the point of this layer is that the request
 // itself is bound, and a binding nobody can find protects nobody.
 export {
-  signPresentation, verifyPresentation, signatureBase, contentDigest, coveredComponents,
+  signPresentation, verifyPresentation, signatureBase, bodyNotAtHand, contentDigest, coveredComponents,
   SIG_LABEL, SIG_ALG, PRESENTATION_HEADER, MAX_AGE_SECS, MAX_FUTURE_SECS,
   // M36 (D-065): send the bundle once, name it by digest after that
   PRIME_PATH, POP_HEADER, isPresentationRef, readPresented, splitPresentation, joinPresentation, presentationRef,

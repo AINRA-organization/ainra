@@ -393,7 +393,7 @@ jobs:
       - run: cd packages/middleware && npm install && npm run build
       - run: make link-parity
       # D-133: every wrong shape and every wrong spelling of a presentation, at the three gates and the site's own file.
-      # Without a Node that signs SLH-DSA itself (24.7 or later) it leaves out one subject of 23 and says so.
+      # Without a Node that signs SLH-DSA itself (24.7 or later) it leaves out one subject of 24 and says so.
       - run: make shapes
       # live-up (the wall-clock registrar and the directory that accredits it, D-107), then every drill
       # tools/live-drills.sh lists. One board; red if any drill is red.

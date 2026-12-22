@@ -39,6 +39,11 @@ The part of a bundle that holds for the credential's lifetime is sent **once**; 
    request. A gate that does not hold the named bundle (never sent, evicted, expired) answers **428**
    `presentation_unknown` with `link: </.well-known/ainra-presentation>; rel="ainra-prime"`: send it again, retry.
 
+The signature covers the digest of the request's body, or shows that there was none. So a gate must see the raw body,
+and refuses a signed request (`schema_violation`) when it cannot tell whether there is one. `ainraGate` in Node takes
+the bytes from `req.rawBody`; over HTTP/2, where a request need not announce a body, read it before the gate (D-134).
+The Python and edge gates read it themselves.
+
 Measured by `make identity-e2e`: **10.7 KiB of headers per request, the largest line 6.0 KiB**, on a server left at
 Node's default limits — which refuses the full-bundle header with **431**. The digest is over the bundle's canonical
 JSON without the proof of possession (`presentationRef` in `@ainra/sdk`), so it is the same from request to request.
