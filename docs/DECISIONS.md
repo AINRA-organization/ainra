@@ -4650,11 +4650,12 @@ second signature with the same tag. Only the passport's own key could have signe
   (`req.rawBody`). That also refuses an honest request that ends with an empty frame and gives no length: the gate
   decides when the headers arrive, and cannot know yet what follows. A request of which bytes are waiting already, or
   were read by somebody who did not hand them on, is refused at any version.
-- The gate holds a request it lets through to the body it was judged by: none, or the one in `req.rawBody`. The first
-  byte that comes after all ends the request, before the service can read it. An empty `req.rawBody` changes nothing
-  about that: whoever filled it may have trusted the same headers. So it does not matter by which trick an announcement
-  was lost, or which version the server says it speaks. The request ends without an error, because over HTTP/2 nobody
-  would catch one, and that would stop the server.
+- The gate holds a request it lets through to the body it was judged by: the bytes in `req.rawBody`, or none. The first
+  byte that is not the next one of that body ends the request, before the service can read it. An empty `req.rawBody`
+  changes nothing about that: whoever filled it may have trusted the same headers. An adapter that hands over the body
+  only when the service reads it is served as before, for those are the bytes that were signed. So it does not matter by
+  which trick an announcement was lost, or which version the server says it speaks. The request ends without an error,
+  because over HTTP/2 nobody would catch one, and that would stop the server.
 - The edge gate looks at the body whatever the method. Where a runtime dropped a body the headers announce, it refuses.
 - For WIMSE, whenever there is a body or a `Content-Digest`, the two are compared, and a missing body is no bytes. The
   body is bytes or their text. A parsed object is not what was sent; an empty one is no body, for Express 4 puts it

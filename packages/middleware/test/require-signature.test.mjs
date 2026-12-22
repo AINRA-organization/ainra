@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import http from "node:http";
 import http2 from "node:http2";
 import { connect } from "node:net";
+import { Readable } from "node:stream";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { Verifier, ainraGate, checkRequest, createPresentationStore, PRIME_PATH } from "../dist/index.js";
@@ -232,8 +233,11 @@ test("INC-2026-020: a request let through without a body is held to it, whatever
 test("INC-2026-020: an empty rawBody from a reader that trusted the headers opens no door", async () => {
   const hide = (req) => { delete req.headers["content-length"]; delete req.headers["transfer-encoding"]; }, trusting = (req) => { hide(req); req.rawBody = Buffer.alloc(0); };
   const one = await served({ before: trusting }), two = await served({ http2: true, before: trusting });
+  /** Somebody put bytes back for the service: they wait in the request. */
+  const put = (req, bytes) => { for (const [k, value] of [["readableLength", bytes.length], ["readableBuffer", [bytes]]]) Object.defineProperty(req, k, { value }); };
   const late = await served({ before: async (req) => { trusting(req); await new Promise((r) => req.once("readable", r)); } });
-  const back = await served({ before: async (req) => { req.rawBody = await read(req); Object.defineProperty(req, "readableLength", { value: req.rawBody.length }); } });
+  const back = await served({ before: async (req) => { req.rawBody = await read(req); put(req, req.rawBody); } });
+  const other = await served({ before: async (req) => { req.rawBody = await read(req); put(req, Buffer.from("EVIL")); } });
   try {
     assert.equal(await one.ask(null, null, { "content-length": "0" }), "read: ", "the control");
     assert.equal(await one.ask(null, "EVIL", { "content-length": "4" }), "cut", "HTTP/1.1, hidden and added");
@@ -241,8 +245,28 @@ test("INC-2026-020: an empty rawBody from a reader that trusted the headers open
     assert.equal(await two.ask(null, "EVIL"), "cut", "HTTP/2, added");
     assert.equal(await late.ask(null, "EVIL", { "content-length": "4" }), UNSEEN, "it waits already, beside the empty one");
     assert.equal(await back.ask("PAID", "PAID", { "content-length": "4" }), "read: PAID", "read, and put back for the service");
+    assert.equal(await other.ask("PAID", "PAID", { "content-length": "4" }), UNSEEN, "as many bytes, and not the ones that were signed");
     assert.deepEqual([one.reached, two.reached, late.reached], [[], [], []], "and nothing was read");
-  } finally { for (const d of [one, two, late, back]) d.close(); }
+  } finally { for (const d of [one, two, late, back, other]) d.close(); }
+});
+
+test("a signed body that arrives only when the service reads it passes, and nothing else does", async () => {
+  // As adapters for serverless platforms do it: `rawBody` from the event, and a stream that gives the same bytes when asked.
+  const gate = ainraGate(believes, { now: () => T, requireSignature: true, store: (() => { const s = createPresentationStore(); s.put(REF, stable, T + 60); return s; })() });
+  const headers = { host: "shop.example", ...await sign("shop.example", Buffer.from("PAID")) };
+  const read = (parts) => new Promise((done) => {
+    const left = [...parts], got = [], seen = [];
+    const req = Object.assign(new Readable({ read() { this.push(left.length ? left.shift() : null); } }), { method: "POST", url: "/orders", headers, rawBody: "PAID" });
+    req.on("error", (e) => seen.push(e.message)).on("close", () => done([Buffer.concat(got).toString(), req.readableEnded ? "whole" : "ended by the gate", ...seen].join(" ")));
+    gate(req, { status() { return this; }, json: (b) => done(b.reason), setHeader() {} }, () => req.on("data", (d) => got.push(d)));
+  });
+  const b = (t) => Buffer.from(t);
+  assert.equal(await read([b("PAID")]), "PAID whole");
+  assert.equal(await read([b("PA"), b("ID")]), "PAID whole", "in parts");
+  assert.equal(await read(["PAID"]), "PAID whole", "as text");
+  assert.equal(await read([b("EVIL")]), " ended by the gate", "another body");
+  assert.equal(await read([b("PAID"), b("EVIL")]), "PAID ended by the gate", "and one behind it");
+  assert.equal(await read([b("PAIDEVIL")]), " ended by the gate", "in one piece");
 });
 
 test("INC-2026-020: a body that came before the gate looked, or that somebody read and kept, is not taken for none", async () => {
