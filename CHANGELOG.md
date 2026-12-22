@@ -39,10 +39,24 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 ### Security — one request header could stop a Node server
 
 - A passport header that decodes to the JSON word `null` made `ainraGate` and `checkRequest` (`@ainra/middleware`, every
-  release up to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches answered
-  500, and a plain Node server that does not catch stopped. Anything that is no presentation is now `schema_violation`
-  (INC-2026-019). `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header or payload is `null`, and now
-  answers `instance_sig_invalid`.
+  release up to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches
+  answered 500, and a plain Node server that does not catch stopped. Anything that is no presentation is now
+  `schema_violation` (INC-2026-019). `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header or payload is
+  `null`, and now answers `instance_sig_invalid`.
+
+### Security — a signed WIMSE request needs the body it was signed with
+
+- `verifyWimseRequest` in `@ainra/sdk`, every release from 0.5.0 to 0.10.2, compared `Content-Digest` with the body only
+  when it was given a body that was not empty, so a request whose body was cut out on the way was accepted
+  (INC-2026-020, D-134). The body at hand must now be the one that was signed. **Pass the raw bytes as `req.body`:** a
+  request that says it has a body and is checked without it is refused.
+- It also refuses what a JOSE library refuses: a critical parameter it does not know, an unencoded payload, a token that
+  is not valid yet, bytes that are no UTF-8, a part of the request covered twice, and a workload name with a query, a
+  fragment or a `..` in it. Only the passport's own holder could have signed those.
+- An accepted request says whether the client asked for a signed answer (`signResponse`). Nothing here signs one; the
+  draft wants a service that does not to answer 501.
+- `make wimse-check` asks our verifier and an independent one 276 wrong requests, each signed with the right keys. What
+  theirs refuses, ours refuses.
 
 ### Security — the gates give one answer about a malformed record
 
@@ -57,20 +71,28 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - A gate no longer looks at `now`, `audience`, `freshness`, `revoked_delegates` or `mandate_revocations` in a
   presentation at all, so a presentation that leaves them out, or fills them with anything, is judged on the rest.
 - One unreadable status key in the directory made the edge gate refuse every registrar. It now costs only that one.
-- **How a presentation is written:** every gate now reads the header, the proof of possession and the body the same way: the
-  JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded. A client that sends padded base64 or the `+/`
-  alphabet worked with the Node and edge gates and never with the Python one; it is now refused by all three. What our own
-  packages send does not change. `readPresented` in `@ainra/sdk` is that one reader.
+- **How a presentation is written:** every gate now reads the header, the proof of possession and a bundle sent once the
+  same way: the JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded. The Node prime door reads the raw
+  bytes where it is given them (`req.rawBody`), not what a body parser made of them. A client that sends padded base64
+  or the `+/` alphabet worked with the Node and edge gates and never with the Python one; it is now refused by all
+  three. What our own packages send does not change. `readPresented` in `@ainra/sdk` is that one reader.
+- **Where it stands:** in the Node and Python gates a passport header that is there is the presentation, whatever it
+  says; the Python gate looked in the body after a header it could not read. Both read the body field `ainra_passport`
+  as they read the header, a digest included. A list of passports is no passport, and a proof of possession nobody can
+  read is refused even where none was needed. The Python gate takes off the spaces a server leaves after a value, as
+  uvicorn does on httptools.
+- `ainra_verify` in `@ainra/mcp` raised on a presentation that is `null`. It now answers `schema_violation`.
 - `make shapes` writes every part of a signed passport, link, directory, status list and decision log in every wrong
-  shape, and the presentation itself in every wrong spelling, and asks the three gates: about 11,200 questions, one
-  answer each. New gate vectors g59 to g74, and decision vector d33.
+  shape, and the presentation itself in every wrong spelling, and asks the three gates: about 11,300 questions, one
+  answer each but for the 39 it lists with their reasons. New gate vectors g59 to g74, and decision vector d33. CI and
+  the board now build the site's pages and the browser copy of the SDK again and check them.
 - `verify_chain` in Python raised on a decision log line that holds half a surrogate pair. It now answers `schema`.
 - `verifyInclusion` in TypeScript cut log positions to 32 bits while it walked a proof, so a true proof past leaf
   2,147,483,647 was refused. It walks any position JavaScript can count.
-- **The browser copy of the SDK** (`site/vendor`, `examples/verify-in-browser`) was built on 17 November and lacked the fix
-  for INC-2026-014. It is built again, unpacks status lists with a strict reader of our own in place of a library that
-  checked neither length nor checksum, and `make site-check` now compares it with the source and runs the vectors through it
-  without Node's `Buffer`, as a browser does.
+- **The browser copy of the SDK** (`site/vendor`, `examples/verify-in-browser`) was built on 17 November and lacked the
+  fix for INC-2026-014. It is built again, unpacks status lists with a strict reader of our own in place of a library
+  that checked neither length nor checksum, and `make site-check` now compares it with the source and runs the vectors
+  through it without Node's `Buffer`, as a browser does.
 
 ### Security — a stolen registrar can no longer bring a revoked agent back once the root has acted
 

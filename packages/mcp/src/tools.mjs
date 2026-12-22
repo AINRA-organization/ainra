@@ -125,7 +125,7 @@ export const TOOLS = [
       // entitled" from "the lineage is not trusted", because the two have different remedies — renew the copy, or
       // stop using the passport.
       const instanceReport = (presentation, v, audience) => {
-        const inst = presentation.instance ?? null;
+        const inst = presentation?.instance ?? null; // `null` is JSON, and no presentation
         if (!inst) return { presented: false };
         const atInstance = Boolean(v.reason && INSTANCE_REASONS.includes(v.reason));
         return {

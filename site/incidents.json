@@ -299,6 +299,20 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: one request header could stop a Node server"
       }
+    },
+    {
+      "id": "INC-2026-020",
+      "class": "HIGH",
+      "surface": "npm @ainra/sdk 0.5.0 to 0.10.2, for services that check requests with verifyWimseRequest. None of our gates calls it, and AINRA's own request signature is not affected",
+      "title": "D-134: a signed WIMSE request whose body was removed on the way was accepted",
+      "opened": "2026-12-22",
+      "disclosed": "2026-12-22",
+      "fixed": "2026-12-22",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a signed WIMSE request was accepted without its body"
+      }
     }
   ],
   "not_incidents": [

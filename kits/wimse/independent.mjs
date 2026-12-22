@@ -36,7 +36,9 @@ export async function wimseOnlyVerify(request, { trustDomain, issuerX, audience,
   if (tagged.length !== 1) throw new Error(`${tagged.length} signatures carry tag="${TAG}"`);
   const [label, [, params]] = tagged[0];
   if (params.has("keyid") || params.has("alg")) throw new Error("keyid and alg are prohibited in this profile");
-  if (body?.length && request.headers.get("content-digest") !== digestOf(body)) throw new Error("content-digest does not match the body");
+  // "the receiver MUST compute the Content-Digest value for the message content received and compare it": no body included
+  const said = request.headers.get("content-digest");
+  if ((said !== null || body?.length) && said !== digestOf(body ?? "")) throw new Error("content-digest does not match the body");
 
   const required = ["@method", "@path", "@query", ...COVERED_IF_PRESENT.filter((h) => request.headers.has(h))];
   await verifySignature(request, {

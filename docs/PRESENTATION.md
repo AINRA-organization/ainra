@@ -15,8 +15,9 @@ Present the passport bundle in a single request header:
 | **Size** | AINRA bundles are **tens of KB** (`make identity-e2e` measures ~62 KB for a running copy) — the post-quantum signatures and delegate certificates dominate. That is **over every common header limit** (Apache refuses one header line over 8190 bytes, nginx over 8 KB, Node 16 KB in total), and a signed request (D-062) covers the header, so the body fallback cannot carry a signed presentation. **Send the bundle once and name it by digest** — next section. The full-bundle header still works for local tests. |
 | **Streaming-safe** | the header is set once, before the body streams; verification never needs the body |
 
-The middleware reads exactly this (`ainraGate` / `checkRequest`), defaulting to `x-ainra-passport` and falling back to
-`req.body.ainra_passport`. Gate a path in ~5 lines:
+The middleware reads exactly this (`ainraGate` / `checkRequest`), in `x-ainra-passport`. A header that is there is the
+presentation, whatever it says; only without one do the Node and Python gates look in the body field `ainra_passport`.
+Gate a path in ~5 lines:
 
 ```ts
 import { ainraGate, Verifier } from "@ainra/middleware";

@@ -288,6 +288,10 @@ jobs:
           fi
           echo "negative control OK: a flipped signature bit is caught"
       - run: cd packages/sdk-ts && npm ci && npm run build
+      # Every page built from its sources, its links and records checked, and the browser copy of the SDK built again,
+      # compared and put to the vectors (D-133): until 22 December 2026 only `make ci` on a developer's machine did this.
+      - name: the site is what its sources make, and its checks pass
+        run: make site site-check
       - name: both page engines give one answer
         run: node tools/engine-parity.mjs
       - name: the control-room page shows each planted lie red, and an honest record green (PLAN-M52 step 3)
@@ -392,7 +396,7 @@ jobs:
       - run: cd packages/middleware && npm install && npm run build
       - run: make link-parity
       # D-133: every wrong shape and every wrong spelling of a presentation, at the three gates and the site's own file.
-      # Without a Node that signs SLH-DSA itself (24.7 or later) it leaves out one subject of 22 and says so.
+      # Without a Node that signs SLH-DSA itself (24.7 or later) it leaves out one subject of 23 and says so.
       - run: make shapes
       # live-up (the wall-clock registrar and the directory that accredits it, D-107), then every drill
       # tools/live-drills.sh lists. One board; red if any drill is red.

@@ -43,6 +43,18 @@ def parse_bundle(value) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def _fields(scope) -> dict[str, str]:
+    """A request's headers by name. A field sent on several lines is ONE field, its lines joined by ", " (RFC 9110 §5.3):
+    the rule the Node and edge gates get from their HTTP layers, without which a request with ``x-ainra-passport`` twice
+    was allowed here and refused there (D-072). The spaces and tabs around a value are not part of it, and not every
+    server takes them off: uvicorn on httptools leaves those after it."""
+    fields: dict[str, str] = {}
+    for k, v in scope.get("headers", []):
+        name, value = k.decode("latin1").lower(), v.decode("latin1").strip(" \t")
+        fields[name] = f"{fields[name]}, {value}" if name in fields else value
+    return fields
+
+
 class PresentationStore:
     """Bundles sent once to ``PRIME_PATH`` (D-065) — bounded, idlest-first eviction, nothing outlives its expiry.
     Only bundles that verified when they arrived are stored, and every request re-verifies what it names."""
@@ -142,13 +154,7 @@ class AinraGate:
             return
         refuse = _refusal(scope, send)
 
-        # A field sent on several lines is ONE field, its lines joined by ", " (RFC 9110 §5.3) — the rule the Node
-        # and edge gates get from their HTTP layers. A dict comprehension here kept only the LAST line, so a request
-        # with `x-ainra-passport` twice was allowed by this gate and refused by the other two (D-072).
-        headers: dict[str, str] = {}
-        for k, v in scope.get("headers", []):
-            name, value = k.decode("latin1").lower(), v.decode("latin1")
-            headers[name] = f"{headers[name]}, {value}" if name in headers else value
+        headers = _fields(scope)
         now = self._now()
         body = b""
 
@@ -179,28 +185,29 @@ class AinraGate:
             await _respond(send, 201, {"ref": ref, "expires": expires}, [])
             return
 
+        raw = headers.get(HEADER)
+        if raw is None and scope["type"] == "http":
+            # No header: the JSON body field, buffering and replaying the body. A header that is there is the presentation,
+            # whatever it says, as at the Node gate.
+            body, receive = await _buffer_body(receive)
+            sent = parse_bundle(body) if body else None
+            raw = sent.get(BODY_FIELD) if sent is not None else None
+
         bundle = None
-        raw_header = headers.get(HEADER)
-        if raw_header is not None and is_presentation_ref(raw_header):
-            stable = self.store.get(raw_header, now) if self.store is not None else None
+        if isinstance(raw, str) and is_presentation_ref(raw):
+            stable = self.store.get(raw, now) if self.store is not None else None
             if stable is None:
                 await _respond(refuse, 428, {"error": "send the presentation first", "reason": "presentation_unknown",
                                            "prime": self.prime_path},
                                [(b"x-ainra-reason", b"presentation_unknown"),
                                 (b"link", f'<{self.prime_path}>; rel="ainra-prime"'.encode("latin1"))])
                 return
-            pop = parse_bundle(headers[POP_HEADER]) if POP_HEADER in headers else None
-            bundle = join_presentation(stable, pop)
-        elif raw_header is not None:
-            bundle = parse_bundle(raw_header)
-
-        if bundle is None and scope["type"] == "http":
-            # Fall back to the JSON body field, buffering + replaying the body.
-            body, receive = await _buffer_body(receive)
-            if body:
-                parsed = parse_bundle(body)
-                if parsed is not None and BODY_FIELD in parsed:
-                    bundle = parse_bundle(parsed[BODY_FIELD])
+            try:
+                bundle = join_presentation(stable, read_presented(headers[POP_HEADER]) if POP_HEADER in headers else None)
+            except Exception:
+                pass  # a proof of possession nobody can read is no proof, whether the passport needs one or not
+        elif raw is not None:
+            bundle = parse_bundle(raw)
 
         if bundle is None:
             verdict = Verdict(False, "schema_violation")
@@ -398,10 +405,7 @@ class AinraLinkGate:
         refuse = _refusal(scope, send)
         from .link import link_from_index, presented_key_thumbprint
 
-        headers: dict[str, str] = {}
-        for k, v in scope.get("headers", []):
-            name, value = k.decode("latin1").lower(), v.decode("latin1")
-            headers[name] = f"{headers[name]}, {value}" if name in headers else value
+        headers = _fields(scope)
         now = self._now()
         # issuer None: the key signed the request. A string: it signed a token naming this issuer (D-110).
         key, issuer = None, None

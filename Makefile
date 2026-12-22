@@ -377,10 +377,11 @@ cert-link-e2e: sdk-build  ## an agent's own certificate (made by openssl): its k
 # D-076 — an AINRA running copy as an IETF WIMSE workload. `wimse-check` (offline, CI): AINRA's Workload Identity Token
 # and request signature read by independent open-source JOSE and RFC 9421 implementations (pinned in
 # kits/wimse/package-lock.json), and theirs read by AINRA's verifyWimseRequest; then the negative control tampers with
-# each in both directions and must see every one refused. `wimse-e2e` (needs `make live-up`): live, a WIMSE-only
+# each in both directions and must see every one refused, and `wrong.mjs` asks both verifiers every wrong token and
+# signature it can write: what theirs refuses, ours refuses (INC-2026-020). `wimse-e2e` (needs `make live-up`): live, a WIMSE-only
 # verifier beside AINRA's — after revocation AINRA refuses within F1 and the WIMSE-only verifier keeps accepting.
 wimse-check: sdk-build
-	cd kits/wimse && { [ -d node_modules ] || npm ci --no-audit --no-fund --silent; } && node check.mjs && node check.mjs --negative
+	cd kits/wimse && { [ -d node_modules ] || npm ci --no-audit --no-fund --silent; } && node check.mjs && node check.mjs --negative && node wrong.mjs
 wimse-e2e: sdk-build
 	cd kits/wimse && { [ -d node_modules ] || npm ci --no-audit --no-fund --silent; } && node e2e.mjs
 

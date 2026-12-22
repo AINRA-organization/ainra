@@ -170,7 +170,8 @@ function scanForbidden(v: unknown): void {
 type Shape = (x: unknown) => boolean;
 /** Half a surrogate pair is not text: see {@link readable}. */
 const text: Shape = (x) => typeof x === "string" && readable(x);
-const u64: Shape = (x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64 && !Object.is(x, -0);
+/** `-0` in JSON text is a zero to JavaScript and to Python; signed text is canonical, and a canonical zero has no sign. */
+const u64: Shape = (x) => typeof x === "number" && Number.isInteger(x) && x >= 0 && x < 2 ** 64;
 const list = (t: Shape): Shape => (x) => Array.isArray(x) && x.every(t);
 /** serde's `Option`: missing, null, or of its type. */
 const maybe = (t: Shape): Shape => (x) => x === undefined || x === null || t(x);

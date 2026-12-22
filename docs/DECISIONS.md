@@ -4530,20 +4530,20 @@ different answers, and sometimes one said `valid` where another refused:
 - both SDKs read claims nested deeper than the core's parser goes, 127 levels, and the TypeScript SDK took half a
   surrogate pair (`"\ud800"`) for text; a decision log line with one made the Python package raise;
 - each gate read a header its own way: Node took padded base64, the other alphabet and bytes that are no UTF-8, the edge
-  took padding and a byte order mark, Python took UTF-16 in a body. And a header that decoded to `null` made the Node gate
-  raise, which stopped a server that did not catch it (INC-2026-019);
-- the SDK file the site serves was built on 17 November and never again. It lacked D-118, and unpacked a status list with
-  a library that checks neither its length nor its checksum. Built again, it refused every passport: a browser has no
-  `Buffer`, the small one the file brings had no `equals`, and every test of the file had run in Node;
+  took padding and a byte order mark, Python took UTF-16 in a body. And a header that decoded to `null` made the Node
+  gate raise, which stopped a server that did not catch it (INC-2026-019);
+- the SDK file the site serves was built on 17 November and never again. It lacked D-118, and unpacked a status list
+  with a library that checks neither its length nor its checksum. Built again, it refused every passport: a browser has
+  no `Buffer`, the small one the file brings had no `equals`, and every test of its answers had run in Node;
 - the edge and TypeScript gates refused a presentation for the shape of members they are meant never to read (D-068);
 - one unreadable status key in the directory made the edge gate refuse every registrar, not that one.
 
 None of these lets anybody in who should not be. A passport needs the registrar's key and a running copy's credential
 the key of the passport it narrows, everything else about them was still checked, and the envelope around them holds
 nothing that is not checked against a signature or a proof. But a standard with two answers to one question has no
-answer. Put to the published 0.10.2 packages and the site's file, the tool below finds about 5,200 of its 11,200 questions
-answered in more than one way, and about 1,250 where one says `valid` and another refuses. Many of those are D-131 seen
-again.
+answer. Put to the published 0.10.2 packages and the site's file, the tool below finds about 5,200 of its 11,200
+questions answered in more than one way, and about 1,250 where one says `valid` and another refuses. Many of those are
+D-131 seen again. (Counted on 22 December 2026, before the last questions were added.)
 
 *Decision:*
 
@@ -4554,12 +4554,18 @@ again.
 - What the core's parser refuses, no reader reads: half a surrogate pair is not text, and a record nests 127 levels at
   most, its own object counted. Both SDKs ask that before they write a canonical form, so it holds for all that is
   signed. The name of a member is read before anybody can say that nobody named it, so it is text too.
-- A presentation is written one way: the JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded (D-029). One
-  function in each gate reads it, wherever it stands (`readPresented` in `@ainra/sdk`, `read_presented` in Python). What
-  comes out may be `null`, a number or a list, and is refused by name like everything else that is no presentation.
+- A presentation is written one way: the JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded (D-029).
+  One function in each gate reads it, wherever it stands (`readPresented` in `@ainra/sdk`, `read_presented` in Python).
+  What comes out may be `null`, a number or a list, and is refused by name like everything else that is no presentation.
+- The spaces and tabs around a header's value are no part of it, whether the server takes them off or leaves them, as
+  uvicorn on httptools does with those after it. A field on several lines is one field. A passport header that is there
+  is the presentation, whatever it says: no gate looks in the body behind one it could not read. The Node and Python
+  gates read the body field `ainra_passport` as they read the header, a digest included; the edge gate reads the header
+  only. A proof of possession nobody can read is refused, also beside a passport that needs none.
 - A passport that verifies beside something no canonical form can hold, a fraction in a member nobody named for one,
   passes the gate and cannot be sent once: it has no digest to be named by. All three answer `schema_violation` there.
-- A packed status list is one whole zlib stream with its own checksum, and at most eight bytes longer than its entries need.
+- A packed status list is one whole zlib stream with its own checksum, and at most eight bytes longer than its entries
+  need.
 - The reasons come in one order. Shape first, then the passport's own claims, then the status list, then the rest of the
   decoding, then the checks.
 - Members no reader knows are refused inside anything signed and ignored in the envelope around it, as before.
@@ -4567,22 +4573,34 @@ again.
   does not read them from a presenter, so their shape decides nothing. A conformance runner reads them, from a vector.
 - An unreadable status key costs that registrar its passports and nobody else's.
 - `make shapes` keeps it so. It makes a whole signed world, writes every part of it in every wrong shape, damages the
-  packed status list, signs the signed parts again, and asks the three gates; then it writes the presentation itself down
-  badly and sends that to their doors, as requests. About 11,200 questions, one answer each, or it fails. Sixteen gate
-  vectors (g59 to g74) and a decision vector (d33) carry the cases another implementation is most likely to get wrong.
+  packed status list, signs the signed parts again, and asks the three gates; then it writes the presentation itself
+  down badly and sends that to their doors, as requests. About 11,300 questions, one answer each, or it fails; the 39
+  that get two stand in a list, each with the answers expected and the reason. Sixteen gate vectors (g59 to g74) and a
+  decision vector (d33) carry the cases another implementation is most likely to get wrong.
 - The browser copy of the SDK is a committed file, with an `inflateSync` of our own in place of the library, held to
   Node's on whole and damaged streams. `make site-check` builds the file again, fails when the two differ, and puts the
-  vectors to it without Node's `Buffer`; `make shapes` asks it every question it asks the SDK.
+  vectors to it without Node's `Buffer`; `make shapes` asks it every question it asks the SDK. CI and the board run
+  both: until this day `make site-check` ran only where a developer thought of it, which is how the file went stale.
 
-*Known limits,* all in the unsigned envelope as text (D-054). The tool keeps the first two in a list with their reasons:
+*Known limits.* In the signed status list:
+
+- zlib takes a table of codes with a single code in it only when that code is one bit long. The core's unpacker takes
+  any length, so the edge gate reads a list packed that way where Node, Python and the browser copy answer
+  `stale_status`. No packer writes such a table and only the registrar can sign the list, so nobody gains by it. The
+  core gets an unpacker as strict as the browser copy's in a later release.
+
+In the unsigned envelope as text (D-054); the tool keeps the first two in its list with their reasons:
 
 - JavaScript cannot tell `16.0` from `16` once parsed, so Node and the edge take a whole number written so, and Python
   refuses it.
-- Python's JSON parser stops at a depth of its own, a thousand levels or tens of thousands by its version, in a member the
-  others read past.
-- Where the text does not come through a gate's door: the core, given the text itself, refuses a repeated member, and
-  `1e999` in a member nobody reads of the fresh head, which JavaScript and Python read as the last copy and as infinity.
-  Python's `json.loads` takes `NaN` and `-0`.
+- Every JSON parser stops at a depth of its own: Python's at a thousand levels or tens of thousands by its version, in a
+  member the others read past; and on Node 22 the edge gate cannot write back some 4,500 levels it has read.
+- Where the text does not come through a gate's door: the core, given the text itself, refuses a repeated member, `-0`,
+  and `1e999` in a member nobody reads of the fresh head, which JavaScript and Python read as the last copy, as zero and
+  as infinity. Python's `json.loads` takes `NaN`. For a status list nobody can read, the core's corpus runner answers
+  `schema_violation` and the other two `stale_status`.
+- The Node prime door reads the raw bytes when it is given them (`req.rawBody`). Where it gets only what a framework
+  made of them, as from `express.json()` alone, the framework decides what it takes for JSON: a byte order mark, say.
 
 Signed bytes must be canonical (D-029, D-118), so none of these reaches them. The refused fields `mandates_root` and
 `mandates_size` (D-013) stay refused; the core alone takes a null there as absent.
@@ -4591,3 +4609,41 @@ Signed bytes must be canonical (D-029, D-118), so none of these reaches them. Th
 only against the list; ask their doors, not only what is behind them; and run a copy where it will run.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018); on main, in no release yet.
+
+## D-134 — A WIMSE request is checked with its body, and against somebody else's reading
+
+*Problem:* `verifyWimseRequest` (D-076) compared `Content-Digest` with the body only when it was given a body that was
+not empty. A signed request whose body had been cut out on the way was accepted, and so was one whose caller had not
+passed the body on (INC-2026-020, every release from 0.5.0 to 0.10.2). The draft it follows says that the receiver
+computes the digest of what it received and compares. AINRA's own request signature has the rule: it demands exactly the
+parts that fit the body at hand, and `ainraGate` refuses a signed request whose body it cannot see (the review of 7
+November). The rule had not reached this function, which no gate of ours calls.
+
+Neither check of it could show this. The unit test changed the body and never took it away. The independent verifier in
+`kits/wimse` is built from other people's libraries, but the line that compares the digest is ours, and had the same
+gap.
+
+Asked every wrong token and signature we could write, each signed with the right keys, the two gave different answers in
+21 of 276 cases. Besides the body, ours took a critical header parameter it does not know (RFC 7515 says such a token is
+invalid), an unencoded payload, a token that is not valid yet, bytes that are no UTF-8, and a component covered twice
+(RFC 9421 allows each once). Only the passport's own key could have signed those tokens.
+
+*Decision:*
+
+- The body at hand is the body that was signed. Whenever there is a body or a `Content-Digest`, the two are compared; a
+  missing body is no bytes. A request that says it has a body (`Content-Length` that is not `0`, or `Transfer-Encoding`)
+  is refused when the caller passed none. The body is the raw bytes, or their text; a parsed object is not what was
+  sent.
+- A token with a critical parameter is refused, for this reader knows none. `nbf` is honoured, and a token ends after it
+  begins. Header and claims are UTF-8 or nothing.
+- `sub` is a workload identifier: the trust domain, a path of at least one segment, no query, fragment, port or control
+  character, and no segment that is `.` or `..`, escaped or not.
+- An accepted request says whether the client asked for a signed answer (`signResponse`). We sign none, and the draft
+  wants a 501 from a service that does not.
+- `kits/wimse/wrong.mjs`, part of `make wimse-check`, keeps the two verifiers against each other. The rule has one side:
+  what the independent one refuses, ours refuses. Ours may be stricter, and is, for example about a token's lifetime.
+
+*Not changed:* the algorithm name is still `EdDSA`, the versions followed are those of October, and a running copy's
+name is still its own and not its agent's. The drafts have moved on in all three, and that is work of its own.
+
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); on main, in no release yet.

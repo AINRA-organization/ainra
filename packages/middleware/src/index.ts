@@ -239,6 +239,10 @@ interface ResLike {
 }
 type Next = () => void;
 
+/** A field sent on several lines is one field, its lines joined by ", " (RFC 9110 5.3): Node joins them itself, and a
+ *  framework that hands over a list means the same. Two passports are no passport, whichever comes first. */
+const oneField = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v.join(", ") : v);
+
 /** Does the request carry a body the gate was not given the raw bytes of? */
 function bodyUnseen(req: ReqLike): boolean {
   if (req.rawBody !== undefined) return false;
@@ -273,10 +277,9 @@ function recordDecision(log: DecisionLog, raw: unknown, result: GateResult, req:
     const sub = result.event.name;
     if (typeof sub !== "string" || sub === "") return; // nothing parseable named: no subject to record
     let b: Partial<PresentationBundle> = {};
-    const v = Array.isArray(raw) ? raw[0] : raw;
-    if (typeof v === "string" && !isPresentationRef(v)) {
-      try { b = readPresented(v) as PresentationBundle; } catch { /* digests only */ }
-    } else if (v && typeof v === "object") b = v as PresentationBundle;
+    if (typeof raw === "string" && !isPresentationRef(raw)) {
+      try { b = readPresented(raw) as PresentationBundle; } catch { /* digests only */ }
+    } else if (raw && typeof raw === "object") b = raw as PresentationBundle;
     const binding = bindingFromReq(req);
     const cd = binding.headers["content-digest"];
     const valid = result.allow;
@@ -335,8 +338,8 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
   const popHeader = (opts.popHeader ?? POP_HEADER).toLowerCase();
   const source = opts.streams && shareSource(opts.streams.source);
   return (req: ReqLike, res: ResLike, next: Next): void => {
-    const raw = req.headers[header] ?? (req.body as { ainra_passport?: unknown } | undefined)?.ainra_passport;
-    const popRaw = req.headers[popHeader];
+    const raw = oneField(req.headers[header]) ?? (req.body as { ainra_passport?: unknown } | undefined)?.ainra_passport;
+    const popRaw = oneField(req.headers[popHeader]);
     // A signed request whose body the gate cannot see is refused, not checked as if it had none: a signature captured
     // on a bodyless request would otherwise pass with any body attached (2026-11-07 review).
     const blind = opts.requireSignature === true && bodyUnseen(req);
@@ -345,10 +348,10 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
     const result: GateResult =
       raw === undefined || blind
         ? { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) }
-        : judgeRequest(by, Array.isArray(raw) ? raw[0] : raw, {
+        : judgeRequest(by, raw, {
             ...opts,
             binding: opts.requireSignature ? bindingFromReq(req) : undefined,
-            pop: Array.isArray(popRaw) ? popRaw[0] : popRaw,
+            pop: popRaw,
           }, opts.streams ? (p, h) => { bundle = p; held = h; } : undefined);
     req.ainra = result;
     if (opts.decisions) recordDecision(opts.decisions, raw, result, req, opts);
@@ -400,10 +403,9 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
 export function ainraPrime(verifier: CurrentVerifier, opts: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
   return (req: ReqLike, res: ResLike): void => {
     const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
+    // The bytes as they were sent, where there are any: a body parser in front may take for JSON what no gate does.
     let body: unknown = req.body;
-    if ((body === undefined || typeof body !== "object") && req.rawBody) {
-      try { body = readPresented(req.rawBody); } catch { body = undefined; }
-    }
+    if (req.rawBody) { try { body = readPresented(req.rawBody); } catch { body = undefined; } }
     const deny = (reason: string) => {
       if (opts.onDeny) opts.onDeny(reason);
       res.setHeader("x-ainra-reason", reason);

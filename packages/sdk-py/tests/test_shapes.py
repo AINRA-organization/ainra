@@ -12,7 +12,7 @@ from ainra._b64 import encode as b64e
 from ainra._canon import CanonError, canonicalize
 from ainra.decision import verify_chain, verify_head_statement
 from ainra.middleware import parse_bundle
-from ainra.presentation import PRIME_PATH
+from ainra.presentation import PRIME_PATH, presentation_ref
 
 ART = Path(__file__).resolve().parents[3] / "kits/verifier/sample-artifacts"
 OWN = ("now", "audience", "freshness", "revoked_delegates", "mandate_revocations")
@@ -81,7 +81,7 @@ class Shapes(unittest.TestCase):
         self.assertEqual(verify_chain([line], bytes(32))["problem"], "schema")
         self.assertEqual(verify_head_statement(line, bytes(32))["reason"], "schema_violation")
 
-    def door(self, value=None, body=None, field=None):
+    def door(self, value=None, body=None, field=None, store=None, more=()):
         """One request at the ASGI gate: the passport in the header, or in a JSON body, or `body` sent once to the prime path."""
         async def app(scope, receive, send):
             await send({"type": "http.response.start", "status": 200, "headers": []})
@@ -94,10 +94,10 @@ class Shapes(unittest.TestCase):
         async def send(m):
             if "status" in m:
                 out.update(status=m["status"], reason=dict(m["headers"]).get(b"x-ainra-reason", b"").decode())
-        headers = [] if value is None else [(b"x-ainra-passport", value.encode("latin1"))]
+        headers = [*([] if value is None else [(b"x-ainra-passport", value.encode("latin1"))]), *more]
         scope = {"type": "http", "method": "GET" if body is None else "POST", "headers": headers, "query_string": b"",
                  "path": "/" if body is None else PRIME_PATH}
-        asyncio.run(AinraGate(app, self.gate, now=self.now, store=PresentationStore())(scope, receive, send))
+        asyncio.run(AinraGate(app, self.gate, now=self.now, store=store or PresentationStore())(scope, receive, send))
         return f"{out['status']} {out['reason']}".strip()
 
     def test_one_way_to_write_it_and_everything_else_refused_by_name(self):
@@ -115,6 +115,31 @@ class Shapes(unittest.TestCase):
             self.assertEqual(self.door(b64e(raw)), "403 schema_violation", what)
             self.assertEqual(self.door(body=raw), "403 schema_violation", what)
         self.assertEqual(self.door(good + "=="), "403 schema_violation", "padded")
+
+    def test_the_spaces_a_server_leaves_around_a_field_are_not_part_of_it(self):
+        # uvicorn on httptools, which it picks by itself where that is installed, hands over what stands after a value.
+        good, store = b64e(json.dumps(self.valid).encode()), PresentationStore()
+        self.assertEqual(self.door(body=json.dumps(self.valid).encode(), store=store), "201")
+        for before, after in (("", " "), (" ", ""), ("", " \t "), ("\t", "")):
+            self.assertEqual(self.door(before + good + after), "200", repr((before, after)))
+            self.assertEqual(self.door(before + presentation_ref(self.valid) + after, store=store), "200", repr((before, after)))
+        self.assertEqual(self.door(good + "\xa0"), "403 schema_violation", "a no-break space is a letter like another")
+
+    def test_the_header_is_the_presentation_when_there_is_one_and_the_body_field_is_read_the_same_way(self):
+        good, store, ref = b64e(json.dumps(self.valid).encode()), PresentationStore(), presentation_ref(self.valid)
+        self.assertEqual(self.door("not one", field={"ainra_passport": self.valid}), "403 schema_violation")
+        self.assertEqual(self.door("", field={"ainra_passport": self.valid}), "403 schema_violation")
+        self.assertEqual(self.door(field={"ainra_passport": good}), "200")
+        self.assertEqual(self.door(field={"ainra_passport": ref}, store=store), "428 presentation_unknown")
+        self.assertEqual(self.door(body=json.dumps(self.valid).encode(), store=store), "201")
+        self.assertEqual(self.door(field={"ainra_passport": ref}, store=store), "200")
+
+    def test_a_proof_nobody_can_read_is_refused_beside_a_passport_that_needs_none(self):
+        store, ref = PresentationStore(), presentation_ref(self.valid)
+        self.assertEqual(self.door(body=json.dumps(self.valid).encode(), store=store), "201")
+        for t, want in (("not json", "403 schema_violation"), ("null", "200"), ("7", "200"), ("{}", "200")):
+            self.assertEqual(self.door(ref, store=store, more=[(b"x-ainra-pop", b64e(t.encode()).encode())]), want, t)
+        self.assertEqual(self.door(ref, store=store, more=[(b"x-ainra-pop", b"7")]), "403 schema_violation")
 
     def test_a_body_field_that_is_no_text_is_refused_and_costs_nothing(self):
         for odd in (10 ** 12, 0, -1, 1.5, True, None, [1], ["x"], {}, "", "null"):

@@ -30,7 +30,8 @@ signs (`bit_len`, `issued_at`, `status_list`, `uri`): the registrar's last hones
    directory with it (the Rust core and the edge gate) or ignore it (the TypeScript and Python SDKs). No directory
    carries the member until this proposal is decided and every supported line reads it.
 
-The full decision record is [D-130](../DECISIONS.md); the drill is [REGISTRAR-KEY-THEFT](../drills/REGISTRAR-KEY-THEFT.md).
+The full decision record is [D-130](../DECISIONS.md); the drill is
+[REGISTRAR-KEY-THEFT](../drills/REGISTRAR-KEY-THEFT.md).
 
 ## Why
 

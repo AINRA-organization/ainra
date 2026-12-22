@@ -70,12 +70,12 @@ const ROWS = [
   { label: "exp in exponent notation", from: '"exp": 2600', to: '"exp": 2.6e3',
     want: { core: "valid", ts: "valid", py: "schema_violation" } },
   { label: "nbf written as -0", from: '"nbf": 1940', to: '"nbf": -0',
-    want: { core: "instance_sig_invalid", ts: "schema_violation", py: "instance_sig_invalid" } },
+    want: { core: "instance_sig_invalid", ts: "instance_sig_invalid", py: "instance_sig_invalid" } }, // one answer since D-133
 ];
 
 let bad = 0;
 console.log("number-syntax · D-054 · non-canonical integer spellings on the wire");
-console.log("  (this gate pins a KNOWN DIVERGENCE — rows are expected to differ between implementations)");
+console.log("  (this gate pins a KNOWN DIVERGENCE — the second row is expected to differ between implementations)");
 for (const r of ROWS) {
   let txt = base;
   if (r.from !== null) {

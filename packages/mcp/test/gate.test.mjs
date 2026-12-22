@@ -48,6 +48,14 @@ test("the honest bundles read as they are, and say whose policy decided", async 
   assert.equal(no.reason, "revoked");
 });
 
+test("what is no presentation is refused by name, never an exception", async () => {
+  for (const x of [null, 7, "x", [], {}, { instance: null }, { instance: 7 }]) {
+    const r = await gate(x);
+    assert.equal(`${r.decision} ${r.reason}`, "refuse schema_violation", JSON.stringify(x));
+    assert.equal(r.event.status, "invalid");
+  }
+});
+
 test("the bundle does not choose its status: a revoked passport with a list of its own is refused", async () => {
   // Exactly what the published tool accepted: the revoked bundle carrying the earlier, all-clear list.
   const forged = { ...revoked, status_list: valid.status_list, status_issued_at: T };

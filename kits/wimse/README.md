@@ -13,7 +13,7 @@ domain's issuer key, and it has no revocation.
 
 | | Command | What it proves |
 |---|---|---|
-| Offline (CI) | `make wimse-check` | AINRA signs and the independent verifier accepts. The independent libraries sign and AINRA's `verifyWimseRequest` accepts. Each is tried on a GET, a GET with a query and a POST with a body. `--negative` flips the request signature, flips the WIT signature or changes the method, and every one of the 18 must be refused. |
+| Offline (CI) | `make wimse-check` | AINRA signs and the independent verifier accepts. The independent libraries sign and AINRA's `verifyWimseRequest` accepts. Each is tried on a GET, a GET with a query and a POST with a body. `--negative` flips the request signature, flips the WIT signature, changes the method, and cuts the body out (or puts one in where there was none); every one of the 24 must be refused. `wrong.mjs` asks both verifiers 276 requests with one thing wrong each, signed with the right keys: whatever the independent one refuses, ours refuses. |
 | Live | `make wimse-e2e` (after `make live-up`) | A passport from the live registrar and a WIT signed by its key. The independent verifier and AINRA read every request. Both accept the copy's requests and both refuse a moved one. AINRA refuses a replayed nonce. After revocation, AINRA refuses the current passport at once and the old snapshot after F1 (30 s). The WIMSE-only verifier keeps accepting. |
 
 Read [`docs/WIMSE.md`](../../docs/WIMSE.md) for how to use it. This is a test root over http on 127.0.0.1. It proves
