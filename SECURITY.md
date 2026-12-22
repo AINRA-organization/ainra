@@ -269,6 +269,42 @@ longer waits for a stream that nobody ends. Each has a test that fails on 0.10.2
 **What you should do.** Upgrade when the release is out. Until then, leave Node's header limit as it is, or set it only
 as high as you need, and put a limit on the size of a body in front of a Python gate, in the proxy for example.
 
+## Post-mortem: the ainra command made passport keys that anybody could compute (INC-2026-022, fixed on main, not yet released)
+
+**What was wrong.** A passport names a key, and an agent shows that a request is its own by signing it with that key.
+The `ainra` command, which we offer on each release page, made those keys from a generator started with public facts:
+
+- **`ainra issue`** started it with the lineage's name. Every passport for a lineage called `assistant` got the same
+  key, at every registrar.
+- **`ainra renew`** started it with the passport's name and the time of the renewal, and both stand in the new passport.
+  It did so also for an agent that had brought a key of its own.
+
+Every version from 0.2.0 to 0.10.2 does this.
+
+**What it allowed.** Whoever had seen such a passport could compute its secret key and sign requests as that agent, also
+at a gate that asks for signed requests. We tried it with the published command on a registrar with keys of its own: the
+forged signature passed the check. A passport is no secret, because the agent shows it to every service. A gate that
+does not ask for signatures takes the passport alone, before and after this fix. The key does not move a passport to
+another registrar: that takes the operator's signature too.
+
+**Who is affected.** Whoever runs a registrar with keys of its own, made by `registrar-box`, and then issued or renewed
+with the command. We know of nobody. Passports from `registrar-box` itself are not affected, nor is a key an agent
+brought. A registrar made with `ainra init` is for trying things out: its own keys follow from its id, so nothing it
+signs was ever safe to rely on.
+
+**How it was found.** By us, on 22 December 2026, while we repaired renewals. In November we had taken the same kind of
+generator out of `registrar-box`, and did not look for it in the command.
+
+**The fix.** Both commands now take their randomness from the operating system, and stop if they cannot. Two tests try
+to compute the key again and fail on 0.10.2 (D-142). By our runbook the class is MEDIUM: a weakness on the secret side
+while no production key exists.
+
+**What you should do.** Take the command from the next release when it is out. Until then, issue with `registrar-box`
+and not with the command. If you issued or renewed passports with the command on a registrar with keys of its own,
+revoke them and issue new ones. For an agent that signs its requests, always issue for the key it made itself, through
+`registrar-box`: a key that the registrar makes, at issue or at a renewal, never reaches the agent. Keeping an agent's
+own key through a renewal comes in a later release.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key

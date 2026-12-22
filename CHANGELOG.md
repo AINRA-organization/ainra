@@ -82,6 +82,14 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   and with `require_signature`. Set `max_body` if your clients send more, and `max_prime` for bundles sent once (256
   KiB).
 
+### Security — the `ainra` command made passport keys that anybody could compute
+
+- `ainra issue` made a passport's key from the lineage's name, and `ainra renew` from the passport's name and its first
+  second, in every release from 0.2.0 to 0.10.2 (INC-2026-022, D-142). Whoever had seen the passport could sign as the
+  agent. Both now draw from the operating system and stop if they cannot. `registrar-box` always did on a real clock.
+- If you issued or renewed with the command on a registrar with keys of its own, revoke those passports and issue new ones.
+  The command still keeps no copy of a key it makes: for an agent that signs its requests, issue for the agent's own key.
+
 ### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
 
 - They name the host in `:authority` and send no `host`. `ainraGate` read only `host`. It now takes `:authority`, and

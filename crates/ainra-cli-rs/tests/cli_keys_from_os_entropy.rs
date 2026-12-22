@@ -2,16 +2,18 @@
 //! `ainra issue` and `ainra renew` must mint the passport holder keypair from OS entropy, never from public
 //! facts. Before the fix, `issue` seeded the keypair from the lineage name and `renew` from `subject ^ now`
 //! (and `now` becomes the renewed passport's `nbf`), so anyone could recompute the holder SECRET from the
-//! passport alone and sign requests a `requireSignature` gate would accept as the agent.
+//! passport alone and sign requests a `requireSignature` gate would accept as the agent (INC-2026-022, D-142).
 //!
 //! Each test drives the REAL `ainra` binary against a registrar directory, recomputes the keypair from the
-//! public facts the old code used, and asserts (a) the issued key is NOT that recomputed one, and (b) a request
-//! signed with the recomputed secret is REFUSED by `verify_presentation` (the check a gate runs on the request).
+//! public facts the old code used, and asserts (a) neither half of the issued key is the recomputed one, and
+//! (b) a request signed with the recomputed secret is REFUSED by `verify_presentation` (the check a gate runs).
 //! On an unpatched CLI both assertions fail: the recomputed key matches byte for byte and the request verifies.
 
 use ainra_core::b64;
 use ainra_core::crypto::{HybridKeypair, HybridPublic};
-use ainra_core::presentation::{sign_presentation, verify_presentation, SignableRequest, PRESENTATION_HEADER};
+use ainra_core::presentation::{
+    sign_presentation, verify_presentation, SignableRequest, PRESENTATION_HEADER,
+};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use std::process::Command;
@@ -95,8 +97,18 @@ fn issue_holder_key_is_not_computable_from_lineage_name() {
     let dir = tmp("issue");
     ainra(&["init", &dir, "demo-reg"]);
     ainra(&[
-        "issue", &dir, "--operator", "acme", "--lineage", "assistant", "--version", "1", "--tier",
-        "L1", "--auth", "A2",
+        "issue",
+        &dir,
+        "--operator",
+        "acme",
+        "--lineage",
+        "assistant",
+        "--version",
+        "1",
+        "--tier",
+        "L1",
+        "--auth",
+        "A2",
     ]);
     let embedded = holder_key(&dir, "ainra:demo-reg:acme:assistant@1");
 
@@ -104,7 +116,7 @@ fn issue_holder_key_is_not_computable_from_lineage_name() {
     let kp = HybridKeypair::generate(&mut ChaCha20Rng::seed_from_u64(default_seed("assistant")));
 
     assert!(
-        kp.public().ed25519 != embedded.ed25519 || kp.public().mldsa65 != embedded.mldsa65,
+        kp.public().ed25519 != embedded.ed25519 && kp.public().mldsa65 != embedded.mldsa65,
         "EXPOSED: the issued holder key is reproducible from the lineage name"
     );
     assert!(
@@ -119,8 +131,18 @@ fn renew_holder_key_is_not_computable_from_the_renewed_passport() {
     ainra(&["init", &dir, "demo-reg"]);
     let sub = "ainra:demo-reg:acme:assistant@1";
     ainra(&[
-        "issue", &dir, "--operator", "acme", "--lineage", "assistant", "--version", "1", "--tier",
-        "L1", "--auth", "A2",
+        "issue",
+        &dir,
+        "--operator",
+        "acme",
+        "--lineage",
+        "assistant",
+        "--version",
+        "1",
+        "--tier",
+        "L1",
+        "--auth",
+        "A2",
     ]);
     // `now` sits inside the genesis delegate window and becomes the renewed passport's nbf, so an attacker
     // reads it straight off the renewed passport.
@@ -132,7 +154,7 @@ fn renew_holder_key_is_not_computable_from_the_renewed_passport() {
     let kp = HybridKeypair::generate(&mut ChaCha20Rng::seed_from_u64(default_seed(sub) ^ now));
 
     assert!(
-        kp.public().ed25519 != embedded.ed25519 || kp.public().mldsa65 != embedded.mldsa65,
+        kp.public().ed25519 != embedded.ed25519 && kp.public().mldsa65 != embedded.mldsa65,
         "EXPOSED: the renewed holder key is reproducible from the renewed passport"
     );
     assert!(

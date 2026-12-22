@@ -148,6 +148,40 @@
       }
     },
     {
+      "id": "keys-anybody-could-compute",
+      "date": "2026-12-22",
+      "kind": "security",
+      "major": false,
+      "title": "The ainra command made passport keys that anybody could compute",
+      "body": [
+        "The ainra command, a download on our release pages, made the key of each passport from public facts: the name of the agent's lineage, or for a renewal the passport's name and its start. Whoever had seen such a passport could work out its secret key and sign requests as that agent. Every version from 0.2.0 to 0.10.2 does this. We know of nobody who was affected: it takes a registrar with keys of its own whose operator issues with the command. Our registrar service, registrar-box, makes its keys another way.",
+        "The fix is on main and in no release yet. If you issued or renewed passports with the command on such a registrar, revoke them and issue new ones through registrar-box, for keys the agents made themselves."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortem",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incident INC-2026-022",
+          "href": "incidents.json"
+        },
+        {
+          "label": "The tests",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/crates/ainra-cli-rs/tests/cli_keys_from_os_entropy.rs"
+        },
+        {
+          "label": "Decision D-142",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        }
+      ],
+      "covers": {
+        "incidents": [
+          "INC-2026-022"
+        ]
+      }
+    },
+    {
       "id": "the-root-decides-which-signatures-count",
       "date": "2026-12-18",
       "kind": "rules",
