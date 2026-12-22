@@ -313,6 +313,20 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: a signed request was accepted with a body nobody signed"
       }
+    },
+    {
+      "id": "INC-2026-021",
+      "class": "MEDIUM",
+      "surface": "npm @ainra/sdk 0.5.0 to 0.10.2 (the signature headers, in ainraGate with requireSignature and in verifyWimseRequest, on a server that accepts long headers), PyPI ainra 0.3.0 to 0.10.2 (AinraGate reads a body of any size), npm @ainra/edge 0.8.0 to 0.10.2 on Node (a body over the limit without its length gets no answer); availability only, nothing was accepted that should have been refused",
+      "title": "D-139: one request could keep a server busy, fill its memory or stay without an answer",
+      "opened": "2026-12-22",
+      "disclosed": "2026-12-22",
+      "fixed": "2026-12-22",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: one request could hold up a server"
+      }
     }
   ],
   "not_incidents": [

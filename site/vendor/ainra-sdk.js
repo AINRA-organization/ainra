@@ -5966,7 +5966,13 @@ function members(field) {
   out.push(trimOws(field.slice(start)));
   return out.every((m) => /^[a-z*][a-z0-9_.*-]*$/.test(memberKey(m))) ? out : null;
 }
-var trimOws = (s) => s.replace(/^[ \t]+|[ \t]+$/g, "");
+var trimOws = (s) => {
+  const blank = (i) => s[i] === " " || s[i] === "	";
+  let a = 0, b = s.length;
+  while (a < b && blank(a)) a++;
+  while (b > a && blank(b - 1)) b--;
+  return s.slice(a, b);
+};
 var memberKey = (m) => m.slice(0, m.search(/[=;]/) < 0 ? m.length : m.search(/[=;]/));
 function ownMember(ms) {
   const own = ms.filter((m) => memberKey(m) === SIG_LABEL);

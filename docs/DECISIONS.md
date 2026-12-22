@@ -4394,7 +4394,8 @@ freshness window" was true of new requests only.
   is cut as `stale_status` when that list leaves the gate's freshness class. A source that lies, breaks or goes silent
   therefore buys at most that long. An older genuine list never replaces a newer one.
 - **A cut is a broken connection, never a polite end.** A client must not take half an answer for a whole one. A
-  WebSocket is closed with 1008, because its messages are whole.
+  WebSocket is closed with 1008, because its messages are whole. In `workerd` the client is told of a normal end all
+  the same (D-139).
 - **The passport is judged, not the request.** The proof on the request is stale in seconds by design (D-062). The
   running copy's credential still ends the answer at its own `exp` (ADR-019).
 - **A refreshed directory reaches open answers where the gate can be given one.** In Python, replace `gate.verifier`. In
@@ -4685,3 +4686,31 @@ followed are those of October, and a running copy's name is still its own and no
 in all three, and that is work of its own.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); on main, in no release yet.
+
+## D-139 — What a gate does for a request nobody has checked yet has a limit
+
+*Problem:* three packages worked for a stranger, or for one passport, as long as the request was long (INC-2026-021).
+The SDK trimmed blanks with a pattern that is quadratic. The Python gate buffered a body of any size. The edge gate has
+had a limit since the review of 7 November, and on Node it waited there for a stream that never ends.
+
+*Decision:*
+
+- Time and memory grow at most with the size of a request, and the size has a limit the gate sets: `max_body` 1 MiB and
+  `max_prime` 256 KiB in Python, as `maxBodyBytes` and `maxPrimeBytes` at the edge. Too long is 413 with
+  `schema_violation`. The Node gate reads no body itself: the limit there is the body parser's, as the README shows.
+- A header is read in one pass, without a pattern that can start again at every character.
+- A source that blocks takes at most three threads of a Python process. When they have not come back it is not asked
+  again, and the answer ends when the last list is too old, as with any silent source.
+- When the directory is refreshed, a source gets one period to answer before open answers are judged by the new one. A
+  registrar the root distrusts kept its open answers by saying nothing, where a Node gate had a source without a time
+  limit.
+
+*Two faults beside it, neither an incident, for nothing was let through by them:*
+
+- Over HTTP/2 a client names the host in `:authority`. The Node gate looked only at `host`, so it refused every signed
+  request of an ordinary HTTP/2 client. It now reads `:authority`, and refuses a request in which the two differ.
+- D-128 says a cut is a broken connection. In `workerd` it is not: the reader inside gets the error, and the client is
+  told of a normal end. The words now say so. Whoever needs to know there that an answer is whole gives it a mark at its
+  end, or a known length through `FixedLengthStream`.
+
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); on main, in no release yet.

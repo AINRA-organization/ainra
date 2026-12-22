@@ -66,7 +66,9 @@ return g.allow ? g.hold(await fetch(request, { signal: g.signal })) : g.response
 ```
 
 - `g.hold(response)` gives back the same response, tied to a watch. When the passport is revoked the reader gets an
-  error, never a quiet end. `g.signal` aborts at the same moment, for the work behind the answer.
+  error, and `g.signal` aborts at the same moment, for the work behind the answer. Deno, Bun and Node then break the
+  connection. **`workerd` stops the answer too, but tells the client of a normal end.** Give an answer a mark at its
+  end there, or a known length through `FixedLengthStream`, so that half of one cannot pass for the whole.
 - It is cut within about `everyMs`, plus a second and the time your source takes. If the source is down, silent or
   lying, the answer goes on only until the last list the registrar really signed is too old for `freshness`.
 - **Each look here is a full check, about 7 ms of CPU.** A thousand open answers at the default ten seconds are most of

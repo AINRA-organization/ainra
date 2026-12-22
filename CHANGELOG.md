@@ -71,6 +71,22 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - `make shapes` puts bodies to the three gates, the tests ask Node's own servers and workerd, and `make wimse-check`
   puts 281 odd requests to our verifier and an independent one: what theirs refuses, ours refuses.
 
+### Security — one request could hold up a server
+
+- Three packages did work for a request without a limit (INC-2026-021, D-139). `@ainra/sdk` (0.5.0 to 0.10.2) took a
+  time that grows with the square of a run of blanks in a signature header: 22 seconds for 180,000, on a server that
+  accepts headers that long. The Python gate (`ainra` 0.3.0 to 0.10.2) read a body of any size into memory before it had
+  checked anybody. `@ainra/edge` (0.8.0 to 0.10.2) on Node never answered a body over its limit that did not say its
+  length.
+- **The Python gate now refuses a body over 1 MiB with 413 where it reads one:** when no passport stands in the header,
+  and with `require_signature`. Set `max_body` if your clients send more, and `max_prime` for bundles sent once (256
+  KiB).
+
+### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
+
+- They name the host in `:authority` and send no `host`. `ainraGate` read only `host`. It now takes `:authority`, and
+  refuses a request in which the two differ (D-139).
+
 ### Fixed — answers streamed behind the Python gate stopped after their first part
 
 - `AinraGate` (PyPI `ainra`, every release up to 0.10.2) told the app that the client had left as soon as the app had
@@ -132,6 +148,7 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - With `streams`, the Node, edge and Python gates look again every ten seconds while an answer is still being sent, and
   drop the connection when the passport is revoked or nothing the registrar signed is fresh any more (D-128). Without it
   the gates behave as before: new requests are refused, and an open answer runs to its end.
+  `workerd` stops the answer too, but tells the client of a normal end (D-139).
 - `@ainra/sdk`: `Verifier.hold(bundle, now)` does the full check once and returns a `HeldPassport`, whose
   `recheck(status, now)` takes about a microsecond.
 - `@ainra/middleware`: `ainraGate`, `ainraPrime` and `ainraLinkGate` also take a function that returns the current

@@ -168,7 +168,10 @@ export function watchPassport(
       if (current() !== by) { // the directory was refreshed: the whole passport again, by the new one
         // On the newest list first: in currency mode the head held since the door may be too old for a full check.
         let fresh: StatusFields | undefined;
-        try { fresh = fromSource(await opts.source(String(status_uri))); } catch { fresh = undefined; }
+        // It gets one period: a registrar the new directory distrusts must not stay by never answering.
+        let late: ReturnType<typeof setTimeout> | undefined;
+        const enough = new Promise<never>((_, no) => { late = setTimeout(() => no(new Error("no answer")), opts.everyMs ?? STREAM_EVERY_MS); });
+        try { fresh = fromSource(await Promise.race([(async () => opts.source(String(status_uri)))(), enough])); } catch { fresh = undefined; } finally { clearTimeout(late); }
         renewing ??= turn().then(() => {
           const v = current();
           if (fresh && fresh.status_issued_at >= held.status_issued_at) {

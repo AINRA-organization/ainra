@@ -9,8 +9,8 @@ import json
 import unittest
 from pathlib import Path
 
-from ainra import AinraGate, Verifier
-from ainra.middleware import HEADER
+from ainra import AinraGate, PresentationStore, Verifier
+from ainra.middleware import HEADER, PRIME_PATH
 
 ROOT = Path(__file__).resolve().parents[3]
 V1 = ROOT / "vectors" / "v1"
@@ -148,6 +148,36 @@ class TestAfterTheBody(unittest.IsolatedAsyncioTestCase):
         whole = json.dumps({"ainra_passport": _vec("valid-0000")["presentation"]}).encode()
         await self._through(app, {"type": "http.request", "body": whole, "more_body": True}, {"type": "http.disconnect"})
         self.assertEqual(heard, [{"type": "http.request", "body": whole, "more_body": True}, {"type": "http.disconnect"}])
+
+
+class TestLongBodies(unittest.TestCase):
+    """INC-2026-021: nobody was checked yet when the gate read a body of any size into memory."""
+
+    def _ask(self, parts, length=None, **options):
+        rv = _vec("valid-0000")
+        read, out, path = [], [], options.pop("path", "/agent")
+        left = list(parts)
+
+        async def receive():
+            read.append(len(left[0]))
+            return {"type": "http.request", "body": left.pop(0), "more_body": bool(left)}
+
+        async def send(m):
+            out.append(m)
+
+        scope = {"type": "http", "method": "POST", "path": path, "headers": [] if length is None else [(b"content-length", length)]}
+        gate = AinraGate(_ok_app, Verifier(rv["anchors"], unauthenticated_status=True), now=rv["presentation"]["now"], **options)
+        asyncio.run(gate(scope, receive, send))
+        return out[0]["status"], sum(read)
+
+    def test_it_is_refused_by_its_length_or_as_soon_as_it_is_too_long(self):
+        part = b"x" * 1000
+        self.assertEqual(self._ask([part] * 9, b"9000", max_body=2500), (413, 0))
+        self.assertEqual(self._ask([part] * 9, max_body=2500), (413, 3000))
+        self.assertEqual(self._ask([part] * 9, require_signature=True, max_body=2500), (413, 3000))
+        self.assertEqual(self._ask([part] * 2, max_body=2500), (403, 2000), "short enough, and no passport in it")
+        self.assertEqual(self._ask([part] * 9, store=PresentationStore(), path=PRIME_PATH, max_prime=2500), (413, 3000))
+        self.assertEqual(self._ask([b"x" * (1 << 20), b"x"])[0], 413, "one mebibyte unless you say otherwise")
 
 
 if __name__ == "__main__":

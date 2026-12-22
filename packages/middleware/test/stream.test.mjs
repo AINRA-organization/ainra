@@ -166,6 +166,14 @@ test("a gate given a function asks it at every request and every look; no verifi
   try { assert.equal((await thrown.read(header(valid))).status, 403); } finally { thrown.close(); }
 });
 
+test("a registrar the new directory distrusts does not keep its open answers by never answering", { timeout: 5_000 }, async () => {
+  let current = verifier;
+  const w = watchPassport(() => current, valid, { source: () => new Promise(() => {}), everyMs: 30, now: () => NOW });
+  current = { hold: () => ({ verdict: "invalid", reason: "registrar_distrusted" }) };
+  await new Promise((r) => { const t = setTimeout(r, 2_000); w.signal.addEventListener("abort", () => { clearTimeout(t); r(); }); });
+  assert.equal(w.reason, "registrar_distrusted");
+});
+
 test("the verifier that judged the request holds its answer, so a refresh right after it still reaches the answer", async () => {
   // A function that has the new directory by its second call: the gate must not mistake that one for the judge.
   const denying = Verifier.fromDirectoryB64(fx("directory.json"), roots.root_ed25519, roots.root_slh, "F2", false, "", { deny: ["registrar-07"] });

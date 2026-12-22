@@ -103,7 +103,8 @@ export function shareSource(source, forMs = 1000) {
   };
 }
 
-/** The response, tied to a watch. When it is cut the reader gets an error, never a quiet end: a client must not take
+/** The response, tied to a watch. When it is cut the reader gets an error (workerd tells its client of a normal end all the
+ *  same: see the README): a client must not take
  *  half an answer for a whole one. */
 export function holdResponse(response, watch) {
   if (response.status === 101) return response; // a WebSocket: the caller closes it when `signal` aborts

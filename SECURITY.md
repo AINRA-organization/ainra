@@ -243,6 +243,32 @@ and to an independent one. What theirs refuses, ours must refuse; 0.10.2 fails 2
 - If you call `verifyWimseRequest`, pass the raw body on as `req.body`. Compare it with `Content-Digest` yourself, also
   when there is no body, and refuse a request that has a body and no `Content-Digest`.
 
+## Post-mortem: one request could hold up a server (INC-2026-021, fixed on main, not yet released)
+
+**What was wrong.** Three of our packages did work for a request without a limit.
+
+- **`@ainra/sdk` 0.5.0 to 0.10.2** trimmed the parts of the two signature headers with a pattern whose time grows with
+  the square of a run of blanks. 180,000 blanks held a Node server for 22 seconds, and everybody else waited. The Node
+  gate with `requireSignature` and `verifyWimseRequest` use it. It takes a valid passport, or a request signed by
+  somebody who has one, and a server that accepts headers far longer than Node's default of 16 KB.
+- **The Python package `ainra`, 0.3.0 to 0.10.2,** read the whole body of a request into memory before it had checked
+  anybody: to look for a passport that was not in the header, for a signed request, and for a bundle sent once. 150 MB
+  from a stranger took about 300 MB.
+- **`@ainra/edge` 0.8.0 to 0.10.2 on Node:** a body over the limit that did not say its length got no answer at all,
+  where the gate promises 413. Deno, Bun and `workerd` answered.
+
+**What it allowed.** Nobody got in. A server could be kept busy, or filled, by one client.
+
+**How it was found.** By us, on 22 December 2026, in a review in which five readers had different tasks, and one of them
+was to stop or fill a server.
+
+**The fix.** The blanks are trimmed in one pass. The Python gate refuses a body longer than `max_body` (1 MiB) or, for a
+bundle sent once, `max_prime` (256 KiB) with 413, by its announced length or as soon as it is too long. The edge gate no
+longer waits for a stream that nobody ends. Each has a test that fails on 0.10.2 (D-139).
+
+**What you should do.** Upgrade when the release is out. Until then, leave Node's header limit as it is, or set it only
+as high as you need, and put a limit on the size of a body in front of a Python gate, in the proxy for example.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key

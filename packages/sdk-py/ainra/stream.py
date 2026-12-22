@@ -12,6 +12,7 @@ last genuine list ages out of the verifier's freshness class. It can never keep 
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import inspect
 import random
 import sys
@@ -140,10 +141,18 @@ def share_source(source, for_s: float = 1.0):
     """Ask one source at most once a second for each list, however many answers are open."""
     asked: dict = {}
 
+    out: list = []  # questions to a function that blocks, each in a thread nobody can stop
+
     async def fetch(uri):
         if inspect.iscoroutinefunction(source):
             return await source(uri)
-        r = await asyncio.to_thread(source, uri)
+        out[:] = [f for f in out if not f.done()]
+        if len(out) >= _WAITING_MAX:  # the threads belong to the whole process: this gate takes no more of them
+            raise TimeoutError("ainra: the source has not answered the last questions")
+        f = asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, source, uri)
+        f.add_done_callback(lambda x: x.cancelled() or x.exception())
+        out.append(f)
+        r = await asyncio.shield(f)  # who stops waiting does not make the thread look free
         return await r if inspect.isawaitable(r) else r
 
     async def ask(uri):

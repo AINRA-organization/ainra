@@ -86,7 +86,7 @@ async function readCapped(request, max) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.length;
-    if (total > max) { try { await reader.cancel(); } catch { /* already closed */ } return null; }
+    if (total > max) { reader.cancel().catch(() => {}); return null; } // not waited for: Node ends one half of a clone only with the other
     parts.push(value);
   }
   const out = new Uint8Array(total);

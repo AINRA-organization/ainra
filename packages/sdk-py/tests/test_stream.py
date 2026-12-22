@@ -7,6 +7,7 @@ Real signed lists: the two fixtures are one passport with the registrar's status
 from __future__ import annotations
 
 import asyncio
+import threading
 import base64
 import json
 import time
@@ -375,6 +376,31 @@ class TestLinkMode(unittest.IsolatedAsyncioTestCase):
         gate.verifier = Plain(deny=True)  # the directory was refreshed
         self.assertTrue(await _until(c.task.done))
         self.assertEqual(cuts, ["denied_by_policy"])
+
+
+class TestBlockingSource(unittest.TestCase):
+    def test_one_that_hangs_takes_only_a_few_threads(self):
+        """A thread cannot be stopped, and the pool belongs to the whole process: name lookups use it too."""
+        go, asked = threading.Event(), []
+
+        def hangs(uri):
+            asked.append(uri)
+            go.wait(5)
+            return CLEAR
+
+        async def run():
+            src = share_source(hangs, 0)
+            for _ in range(8):
+                try:
+                    await asyncio.wait_for(src("u"), 0.02)
+                except (asyncio.TimeoutError, TimeoutError):
+                    pass
+            taken = len(asked)
+            go.set()
+            await asyncio.sleep(0.05)
+            return taken, await asyncio.wait_for(src("u"), 1)
+
+        self.assertEqual(asyncio.run(run()), (3, CLEAR), "and it is asked again once they are back")
 
 
 if __name__ == "__main__":

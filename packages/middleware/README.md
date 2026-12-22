@@ -37,6 +37,8 @@ so a running copy posts it once and names it by digest after that:
 
 ```ts
 import { ainraGate, ainraPrime, createPresentationStore, PRIME_PATH, Verifier } from "@ainra/middleware";
+const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh, "F2", false,
+  "https://api.example");                                         // YOUR address: a copy proves it speaks to you
 const store = createPresentationStore();                         // bounded, in memory; share one behind a pool
 const raw = (req, _res, buf) => { req.rawBody = buf; };         // the bytes as sent: the gate reads these itself
 app.post(PRIME_PATH, express.json({ limit: "256kb", verify: raw }), ainraPrime(verifier, { store }));   // 201 {ref}

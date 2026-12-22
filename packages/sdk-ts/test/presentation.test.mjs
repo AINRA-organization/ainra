@@ -211,3 +211,10 @@ test("D-070: never a second ainra member, never half of someone else's signature
   const onlyAgent = { ...baseReq(), headers: { ...baseReq().headers, "signature-input": AGENT_INPUT, signature: AGENT_SIG } };
   assert.equal(verifyPresentation({ req: onlyAgent, instance, now: NOW }).reason, "presentation_unsigned");
 });
+
+test("a long run of blanks in a signature field takes no time (INC-2026-021)", async () => {
+  const { members } = await import("../dist/presentation.js");
+  const began = performance.now(), blanks = " \t".repeat(100_000);
+  assert.deepEqual(members(`a=1;y="b"${blanks};z=1, ${blanks}b=2${blanks}`), [`a=1;y="b"${blanks};z=1`, "b=2"]);
+  assert.ok(performance.now() - began < 1000, `${Math.round(performance.now() - began)} ms: it was minutes with a pattern`);
+});

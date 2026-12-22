@@ -239,6 +239,8 @@ app = AinraGate(app, verifier, require_signature=True, seen_nonce=cache.seen, st
   is refused as `presentation_unsigned`, `presentation_sig_invalid`, `presentation_stale` or
   `presentation_replayed`. What is signed is the method, the host, the path with its query, the passport header, the
   time and the body. Other headers are not, so do not decide by a cookie that came with the request.
+- `max_body=` (1 MiB): the longest body the gate reads, to look for a passport that is not in the header and for a
+  signed request. A longer one is refused with 413. `max_prime=` (256 KiB) is the same for a bundle sent once.
 - `store=`: a running copy `POST`s its bundle once to `/.well-known/ainra-presentation` (`201 {"ref"}`) and names it
   by digest after that. A digest the gate doesn't hold is `428 presentation_unknown`.
 - The request-signature profile is the one `ainra-core` generates `vectors/v1-presentation` from, and this package
