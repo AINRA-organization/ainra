@@ -129,6 +129,27 @@ test("a request that says it has a body is not checked as if it had none (INC-20
   assert.equal(ask({ "transfer-encoding": "chunked" }, new Uint8Array(0)), "ok", "read to its end, and empty");
 });
 
+test("a body is read in any form that is still its bytes, on both sides, and nothing else passes for one (INC-2026-020)", async () => {
+  // `await request.arrayBuffer()` is what a fetch handler holds. It has no `length`, so both sides took it for no body.
+  const BODY = new TextEncoder().encode('{"pay":10}'), OTHER = new TextEncoder().encode('{"pay":99}');
+  const forms = { bytes: (b) => b, "a Buffer": (b) => Buffer.from(b), "an ArrayBuffer": (b) => b.slice().buffer, "a DataView": (b) => new DataView(b.slice().buffer), text: (b) => new TextDecoder().decode(b) };
+  const sign = (body) => signPresentation({ req: { ...baseReq(), body }, keyid: instance.iid, nonce: "n-0003", created: NOW, instanceSign });
+  const check = (headers, body) => verifyPresentation({ req: { ...baseReq(), headers: { ...baseReq().headers, ...headers }, body }, instance, now: NOW }).reason ?? "ok";
+  const want = await sign(BODY), bare = await signed();
+  for (const [form, as] of Object.entries(forms)) {
+    assert.equal((await sign(as(BODY)))["content-digest"], want["content-digest"], `signed over ${form}`);
+    assert.equal(check(want, as(BODY)), "ok", `checked with ${form}`);
+    assert.equal(check(want, as(OTHER)), "presentation_sig_invalid", `changed, and passed on as ${form}`);
+    assert.equal(check(bare.headers, as(OTHER)), "presentation_sig_invalid", `added on the way, and passed on as ${form}`);
+  }
+  for (const b of [{ pay: 10 }, [1], 7, true, new Map(), new Blob(["x"]), new SharedArrayBuffer(4), () => 1]) {
+    assert.equal(check(bare.headers, b), "presentation_sig_invalid", `something is there, and it is not the bytes: ${Object.prototype.toString.call(b)}`);
+    assert.equal(bodyNotAtHand({}, b), true);
+    await assert.rejects(sign(b), /cannot sign: the body must be the bytes/);
+  }
+  for (const none of [undefined, null, {}]) assert.equal(check(bare.headers, none), "ok", "no body, or what Express 4 puts there when there is none");
+});
+
 test("the digest header must match the body it claims to cover", async () => {
   const body = new TextEncoder().encode("a");
   assert.equal(await contentDigest(body), "sha-256=:ypeBEsobvcr6wjGzmiPcTaeG7/gUfE5yuYB3ha/uSLs=:");

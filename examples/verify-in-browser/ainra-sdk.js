@@ -5989,10 +5989,21 @@ function b64stdDecode(s) {
 function contentDigest(body) {
   return `sha-256=:${b64std(sha2562(body))}:`;
 }
+function bodyBytes(body) {
+  if (body === void 0 || body === null) return null;
+  if (typeof body === "string") return enc2.encode(body);
+  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  if (Object.prototype.toString.call(body) === "[object ArrayBuffer]") return new Uint8Array(body);
+  if (typeof body !== "object") return false;
+  const up = Object.getPrototypeOf(body);
+  return (up === null || Object.getPrototypeOf(up) === null) && !Object.keys(body).length ? null : false;
+}
 function bodyNotAtHand(headers, body) {
-  if (body && body.length) return false;
+  const bytes = bodyBytes(body);
+  if (bytes === false) return true;
+  if (bytes?.length) return false;
   const length = headerValue(headers, "content-length");
-  return length !== null && length !== "0" || !body && headerValue(headers, "transfer-encoding") !== null;
+  return length !== null && length !== "0" || !bytes && headerValue(headers, "transfer-encoding") !== null;
 }
 function coveredComponents(hasBody) {
   return hasBody ? ["@method", "@authority", "@path", "content-digest", PRESENTATION_HEADER] : ["@method", "@authority", "@path", PRESENTATION_HEADER];
@@ -6026,11 +6037,13 @@ async function signPresentation(args) {
   }
   const out = {};
   const headers = { ...args.req.headers };
-  if (args.req.body && args.req.body.length) {
-    out["content-digest"] = contentDigest(args.req.body);
+  const body = bodyBytes(args.req.body);
+  if (body === false) throw new Error("cannot sign: the body must be the bytes that are sent, or their text");
+  if (body?.length) {
+    out["content-digest"] = contentDigest(body);
     headers["content-digest"] = out["content-digest"];
   }
-  const components = coveredComponents(Boolean(args.req.body && args.req.body.length));
+  const components = coveredComponents(Boolean(body?.length));
   const p = { created: args.created, keyid: args.keyid, nonce: args.nonce };
   const base = signatureBase({ ...args.req, headers }, components, p);
   if (base === null) throw new Error(`cannot sign: a covered component is missing (${components.join(", ")})`);
@@ -6064,7 +6077,7 @@ function verifyPresentation(args) {
   if (alg !== SIG_ALG) return { ok: false, reason: "presentation_sig_invalid" };
   if (keyid !== args.instance.iid) return { ok: false, reason: "presentation_sig_invalid" };
   const components = listRaw.length ? listRaw.split(" ").map((s) => s.replace(/^"|"$/g, "")) : [];
-  const hasBody = Boolean(args.req.body && args.req.body.length);
+  const body = bodyBytes(args.req.body), hasBody = body !== false && Boolean(body?.length);
   const required = coveredComponents(hasBody);
   if (components.length !== required.length || components.some((c, i) => c !== required[i]))
     return { ok: false, reason: "presentation_sig_invalid" };
@@ -6073,7 +6086,7 @@ function verifyPresentation(args) {
   const age = args.now - created;
   if (age > (args.maxAgeSecs ?? MAX_AGE_SECS) || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
   if (hasBody) {
-    const expected = contentDigest(args.req.body);
+    const expected = contentDigest(body);
     if (headerValue(args.req.headers, "content-digest") !== expected)
       return { ok: false, reason: "presentation_sig_invalid" };
   }
@@ -6218,15 +6231,6 @@ async function signWimseRequest(args) {
   out["signature-input"] = priorInput ? `${priorInput}, ${input}` : input;
   out["signature"] = priorSig ? `${priorSig}, ${signature}` : signature;
   return out;
-}
-function bodyBytes(body) {
-  if (body === void 0 || body === null) return null;
-  if (typeof body === "string") return enc3.encode(body);
-  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
-  if (Object.prototype.toString.call(body) === "[object ArrayBuffer]") return new Uint8Array(body);
-  if (typeof body !== "object") return false;
-  const up = Object.getPrototypeOf(body);
-  return (up === null || Object.getPrototypeOf(up) === null) && !Object.keys(body).length ? null : false;
 }
 function bodyIsWhatWasSigned(req) {
   const body = bodyBytes(req.body), digest = headerValue(req.headers, "content-digest");

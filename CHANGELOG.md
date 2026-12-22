@@ -27,6 +27,9 @@ Rust code all change:
 - **a signed request is checked with its body, at every door** (D-134, INC-2026-020), and
 - **the gates give one answer about a malformed record** (D-133, INC-2026-018), all three below.
 
+One fault that was no security fault is fixed too: answers streamed behind the Python gate stopped after their first
+part.
+
 All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
 
 ### Security — one request header could stop a Node server
@@ -40,18 +43,21 @@ All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fi
 ### Security — a signed request is checked with its body, at every door
 
 - Three packages could accept a signed request with a body its signature does not cover (INC-2026-020, D-134):
-  - `ainraGate` with `requireSignature` (`@ainra/middleware` 0.5.0 to 0.10.2) on a Node HTTP/2 server, where a request
-    need not announce its body. It now asks whether the request ended with its headers. **If your server speaks HTTP/2,
-    read the body before the gate and put the bytes in `req.rawBody`:** a signed request with a body, or with an end the
-    gate cannot see yet, is refused otherwise. `checkRequest` refuses a request that says it has a body when it was
-    given none.
-  - `@ainra/edge` 0.7.0 to 0.10.2 did not look at the body of a `GET` or `HEAD`, which `workerd` hands to the app. It
-    now looks at every body, and refuses a request that announces one the runtime dropped.
+  - `ainraGate` with `requireSignature` (`@ainra/middleware` 0.5.0 to 0.10.2) could miss a body the request did not
+    announce: over HTTP/2, where it need not; over HTTP/1.1 on a Node from before the fix of CVE-2026-58044, where many
+    empty header fields hide the announcement; and up to 0.7.0 over any version. The gate now refuses a signed request
+    when it can tell that there is a body it was not shown. Any other it holds to having none: the first byte of one
+    ends the request before your service reads it. **Put the bytes of the body in `req.rawBody` before the gate, on
+    every route that takes one. If your server speaks HTTP/2, read them from the request yourself:** a body parser that
+    looks for a length passes by a request without one, and the gate then refuses it.
+  - `@ainra/edge` 0.7.0 to 0.10.2 did not look at the body of a `GET` or `HEAD`, which `workerd` hands to the
+    app. It now looks at every body, and refuses a request that announces one the runtime dropped.
+  - `verifyPresentation` in `@ainra/sdk` 0.5.0 to 0.10.2, and `checkRequest` in the middleware that calls it, believed a
+    caller who passed no body. They now refuse a request that says it has one. They also took an `ArrayBuffer`, the form
+    `fetch` gives, for no body, and so did `signPresentation`. **A body is now bytes, an `ArrayBuffer` or text on both
+    sides; a parsed one is refused, and `signPresentation` raises on it.** `bodyNotAtHand` is the rule, exported.
   - `verifyWimseRequest` in `@ainra/sdk` 0.5.0 to 0.10.2 compared `Content-Digest` with the body only when it was given
-    one that was not empty, so a body could be cut out. **Pass the raw body on as `req.body`:** bytes, an `ArrayBuffer`
-    or text.
-- `verifyPresentation` refuses a request that says it has a body and was passed none. `bodyNotAtHand` is the rule,
-  exported.
+    one that was not empty, so a body could be cut out. **Pass the raw body on as `req.body`.**
 - `verifyWimseRequest` also refuses what a JOSE library refuses: a critical parameter it does not know, an unencoded
   payload, a token that is not valid yet, bytes that are no UTF-8, a part of the request covered twice, one label for
   two signatures, and a workload name with a query, a fragment or a `..` in it. Only the passport's own holder could
@@ -60,6 +66,13 @@ All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fi
   the draft wants a service that does not to answer 501.
 - `make shapes` puts bodies to the three gates, the tests ask Node's own servers and workerd, and `make wimse-check`
   puts 281 odd requests to our verifier and an independent one: what theirs refuses, ours refuses.
+
+### Fixed — answers streamed behind the Python gate stopped after their first part
+
+- `AinraGate` (PyPI `ainra`, every release up to 0.10.2) told the app that the client had left as soon as the app had
+  the body, when it had read that body itself: with `require_signature=True`, or with the passport in the body.
+  Starlette and FastAPI listen for that while they stream an answer, and stopped after its first part. The app now
+  hears the server itself. A request cut off in the middle is handed on as one that was cut off.
 
 ### Security — the gates give one answer about a malformed record
 
@@ -118,7 +131,9 @@ All five post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the fi
   gives no length: the gate decides before it can see that nothing comes. Read the body before the gate and put the
   bytes in `req.rawBody`, as the README shows, and it passes.
 - A service that calls `checkRequest`, `verifyPresentation` or `verifyWimseRequest` itself must pass the raw body on, an
-  empty one too when the request came in chunks.
+  empty one too when the request came in chunks. A parsed body was taken for none, and is now refused.
+- `signPresentation` raises when it is given a parsed body. It used to sign the request as one without a body. Give it
+  the bytes you send, or their text.
 - An honest `GET` or `HEAD` that brings a signed body was refused by the edge gate, and is no longer.
 
 ## [0.10.2] — 2026-12-14

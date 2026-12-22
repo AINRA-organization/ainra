@@ -4469,13 +4469,17 @@ only against the list; ask their doors, not only what is behind them; and run a 
 ## D-134 — A signed request is checked with its body, at every door, and WIMSE against somebody else's reading
 
 *Problem:* the signature over a request covers a digest of its body, or leaves the digest out when there is no body. So
-whoever checks it must know whether a body came. Three places guessed (INC-2026-020):
+whoever checks it must know whether a body came. Four places guessed (INC-2026-020):
 
 - `verifyWimseRequest` (D-076) compared `Content-Digest` with the body only when it was given a body that was not empty.
   A request whose body had been cut out on the way was accepted, and so was one whose caller had not passed the body on.
 - `ainraGate` refuses a signed request whose body it cannot see (the review of 7 November), but it looked for a body in
-  the headers, and over HTTP/2 a request need not announce one. A body added on the way reached the service as signed.
-  `checkRequest` did not look at the headers either.
+  the headers. Over HTTP/2 a request need not announce one. Over HTTP/1.1 it must, but the announcement can be hidden
+  from the gate: a Node from before the fix of CVE-2026-58044 drops every header field past the thousandth without a
+  word, and the `spdy` package, which serves HTTP/2 to Express 4, calls it 1.1. A body added on the way reached the
+  service as signed.
+- `verifyPresentation`, and so `checkRequest`, believed a caller who passed no body, whatever the headers said. A body
+  given as an `ArrayBuffer`, the form in which `fetch` hands one over, was no body to it, nor to `signPresentation`.
 - The edge gate left out the body of a `GET` or `HEAD`, and `workerd`, the runtime of many edge workers, hands an app
   that body.
 
@@ -4495,10 +4499,17 @@ second signature with the same tag. Only the passport's own key could have signe
 - Whoever checks a signature knows whether there is a body, or refuses. `bodyNotAtHand` in `@ainra/sdk` says when a
   request announces a body that is not there (`Content-Length` that is not `0`, or `Transfer-Encoding`).
   `verifyPresentation`, and with it `checkRequest`, and `verifyWimseRequest` refuse such a request.
+- One function reads a body, for whoever signs and whoever checks: bytes in any view, an `ArrayBuffer`, or text for its
+  UTF-8. Anything else is not what was sent. The checks refuse it, and `signPresentation` raises.
 - Over HTTP/2 the Node gate asks the stream. A request has no body when its stream ended with its headers, or when it
   says `content-length: 0`, to which Node holds it. Any other is refused unless the raw bytes were captured
   (`req.rawBody`). That also refuses an honest request that ends with an empty frame and gives no length: the gate
-  decides when the headers arrive, and cannot know yet what follows.
+  decides when the headers arrive, and cannot know yet what follows. A request of which bytes are waiting already, or
+  were read by somebody who did not hand them on, is refused at any version.
+- What the gate lets through as having no body it holds to that. The first byte that comes after all ends the request,
+  before the service can read it. So it does not matter by which trick an announcement was lost, or which version the
+  server says it speaks. The request ends without an error, because over HTTP/2 nobody would catch one, and that would
+  stop the server.
 - The edge gate looks at the body whatever the method. Where a runtime dropped a body the headers announce, it refuses.
 - For WIMSE, whenever there is a body or a `Content-Digest`, the two are compared, and a missing body is no bytes. The
   body is bytes or their text. A parsed object is not what was sent; an empty one is no body, for Express 4 puts it
@@ -4515,9 +4526,15 @@ second signature with the same tag. Only the passport's own key could have signe
   rule has one side: what the independent one refuses, ours refuses. Ours may be stricter, and is, about a token's
   lifetime for one.
 
-*Not changed:* the core's own function takes the request as its caller describes it, and its one caller, the edge gate,
-reads the body itself. Python's `verify_presentation` asks for the body by name. In WIMSE the algorithm name is still
-`EdDSA`, the versions followed are those of October, and a running copy's name is still its own and not its agent's. The
-drafts have moved on in all three, and that is work of its own.
+*Found beside it:* when the Python gate reads the body (with `require_signature`, or when the passport stands in it), it
+told the app afterwards that the client had left. An app that listens for that while it streams its answer, as Starlette
+does, stopped after the first part. The app now hears the server itself.
+
+*Not changed:* what is signed is the method, the host, the path with its query, the passport header, the time and the
+body. No other header is, so a service must not decide by a cookie that came with a signed request. The core's own
+function takes the request as its caller describes it, and its one caller, the edge gate, reads the body itself.
+Python's `verify_presentation` asks for the body by name. In WIMSE the algorithm name is still `EdDSA`, the versions
+followed are those of October, and a running copy's name is still its own and not its agent's. The drafts have moved on
+in all three, and that is work of its own.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); to be released in 0.11.0 and 0.10.3.

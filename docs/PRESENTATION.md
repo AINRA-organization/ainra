@@ -13,7 +13,7 @@ Present the passport bundle in a single request header:
 | **Header** | `x-ainra-passport` |
 | **Encoding** | the presentation bundle as **base64url of its JSON in UTF-8**, unpadded and canonical (D-029); the JSON itself is also read, for local testing. Any other spelling (padding, the `+/` alphabet, a byte order mark) is `schema_violation` at every gate (D-133) |
 | **Size** | AINRA bundles are **tens of KB** (`make identity-e2e` measures ~62 KB for a running copy) — the post-quantum signatures and delegate certificates dominate. That is **over every common header limit** (Apache refuses one header line over 8190 bytes, nginx over 8 KB, Node 16 KB in total), and a signed request (D-062) covers the header, so the body fallback cannot carry a signed presentation. **Send the bundle once and name it by digest** — next section. The full-bundle header still works for local tests. |
-| **Streaming-safe** | the header is set once, before the body streams; verification never needs the body |
+| **Streaming-safe** | the header is set once, before the body streams; checking a passport never needs the body, checking a signed request does (below) |
 
 The middleware reads exactly this (`ainraGate` / `checkRequest`), in `x-ainra-passport`. A header that is there is the
 presentation, whatever it says; only without one do the Node and Python gates look in the body field `ainra_passport`.
@@ -43,6 +43,10 @@ The signature covers the digest of the request's body, or shows that there was n
 and refuses a signed request (`schema_violation`) when it cannot tell whether there is one. `ainraGate` in Node takes
 the bytes from `req.rawBody`; over HTTP/2, where a request need not announce a body, read it before the gate (D-134).
 The Python and edge gates read it themselves.
+
+What is signed is the method, the host, the path with its query, the passport header, the time and the body. Nothing
+else is. Somebody on the way can change any other header, a cookie or a content type for example, and the request still
+passes. So decide by what is signed, and put what matters in the path or the body.
 
 Measured by `make identity-e2e`: **10.7 KiB of headers per request, the largest line 6.0 KiB**, on a server left at
 Node's default limits — which refuses the full-bundle header with **431**. The digest is over the bundle's canonical

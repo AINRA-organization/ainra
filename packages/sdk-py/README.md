@@ -237,7 +237,8 @@ app = AinraGate(app, verifier, require_signature=True, seen_nonce=cache.seen, st
 
 - `require_signature=True`: the request must be signed by the running copy's instance key (RFC 9421). Otherwise it
   is refused as `presentation_unsigned`, `presentation_sig_invalid`, `presentation_stale` or
-  `presentation_replayed`.
+  `presentation_replayed`. What is signed is the method, the host, the path with its query, the passport header, the
+  time and the body. Other headers are not, so do not decide by a cookie that came with the request.
 - `store=`: a running copy `POST`s its bundle once to `/.well-known/ainra-presentation` (`201 {"ref"}`) and names it
   by digest after that. A digest the gate doesn't hold is `428 presentation_unknown`.
 - The request-signature profile is the one `ainra-core` generates `vectors/v1-presentation` from, and this package
