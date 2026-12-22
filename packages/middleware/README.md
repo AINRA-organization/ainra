@@ -63,7 +63,9 @@ app.use([PRIME_PATH, "/agent"], (req, res, next) => {
 });
 ```
 
-Put no body parser behind it, for there is nothing left to read. Your handler can call `JSON.parse(req.rawBody)`.
+Put no body parser behind it, for there is nothing left to read: the route that takes the bundle is then
+`app.post(PRIME_PATH, ainraPrime(verifier, { store }))`, without `express.json`. Your handler can call
+`JSON.parse(req.rawBody)`.
 
 **What is signed** is the method, the host, the path with its query, the passport header, the time and the body. Other
 headers are not. Somebody on the way can change a cookie and the request still passes, so do not decide by one.
