@@ -274,12 +274,13 @@ export async function createAinraEdgeGate({ directory, roots, audience, freshnes
     } else {
       try { bundle = decodeBundle(raw); } catch { return deny(403, "schema_violation", null); }
     }
-    let body = null;
-    if (request.method !== "GET" && request.method !== "HEAD" && request.body) {
-      const bytes = await readCapped(request.clone(), maxBodyBytes);
-      if (!bytes) return deny(413, "schema_violation", null);
-      if (bytes.length) body = bytesToB64u(bytes);
-    }
+    // Whatever the method: workerd hands over the body of a GET too, and an app can read it (INC-2026-020). A runtime that
+    // drops such a body leaves the headers that announced it, and then nobody can say what was signed.
+    const bytes = request.body ? await readCapped(request.clone(), maxBodyBytes) : null;
+    if (request.body && !bytes) return deny(413, "schema_violation", null);
+    if (!bytes?.length && ((request.headers.get("content-length") ?? "0") !== "0" || (!bytes && request.headers.has("transfer-encoding"))))
+      return deny(403, "schema_violation", null);
+    const body = bytes?.length ? bytesToB64u(bytes) : null;
     const req = { method: request.method, authority: url.host, path: url.pathname + url.search, headers: [...request.headers], body_b64u: body };
     let bundleJson; // an older engine cannot write back every nesting it reads
     try { bundleJson = JSON.stringify(bundle); } catch { return deny(403, "schema_violation", null); }

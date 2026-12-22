@@ -24,7 +24,7 @@
 // The AINRA-native instance credential (ADR-019) remains the post-quantum path.
 
 import { b64uDecode, b64uEncode, ed25519Verify } from "./crypto.js";
-import { contentDigest, headerValue, members, memberKey } from "./presentation.js";
+import { bodyNotAtHand, contentDigest, headerValue, members, memberKey } from "./presentation.js";
 import type { PresentationBundle, Verdict } from "./engine.js";
 
 export const WIT_HEADER = "workload-identity-token";
@@ -57,7 +57,7 @@ export function trustDomainOf(name: string): string | null {
 /** The WIMSE identifier of one running copy of the passport `name`. */
 export function wimseIdentifier(name: string, iid: string): string | null {
   const td = trustDomainOf(name);
-  return td && /^[A-Za-z0-9._~-]{1,64}$/.test(iid) ? `wimse://${td}/${iid}` : null;
+  return td && /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,64}$/.test(iid) ? `wimse://${td}/${iid}` : null;
 }
 
 /** Is `id` the identifier of a workload in the trust domain `td`? A path of at least one segment, and nothing else: no
@@ -119,9 +119,10 @@ interface WimseRequest {
   /** path with its query, exactly as sent */
   path: string;
   headers: Record<string, string | string[] | undefined>;
-  /** the raw bytes, exactly as sent: a parsed body cannot be compared with `Content-Digest`. A request that has a body
-   *  and is checked without it is refused. */
-  body?: Uint8Array;
+  /** the raw bytes, exactly as sent: a parsed body cannot be compared with `Content-Digest`. Leave it out only when there is
+   *  none. A request that says it has a body is refused without it; over HTTP/2 a request need not say so, and one checked
+   *  without its body is then taken for one that has none. */
+  body?: Uint8Array | ArrayBuffer | string;
 }
 
 /** The headers draft-ietf-wimse-http-signature covers "when they exist", in its order. */
@@ -161,8 +162,10 @@ export async function signWimseRequest(args: {
   if (/["\\]/.test(args.audience) || !args.audience) throw new Error("cannot sign: audience must be a non-empty string without quotes");
   const out: Record<string, string> = { [WIT_HEADER]: args.wit };
   const headers: WimseRequest["headers"] = { ...args.req.headers, [WIT_HEADER]: args.wit };
-  if (args.req.body && args.req.body.length) {
-    out["content-digest"] = contentDigest(args.req.body);
+  const body = bodyBytes(args.req.body);
+  if (body === false) throw new Error("cannot sign: the body must be the bytes that are sent, or their text");
+  if (body?.length) {
+    out["content-digest"] = contentDigest(body);
     headers["content-digest"] = out["content-digest"];
   }
   const components = ["@method", "@path", "@query", ...COVERED_IF_PRESENT.filter((h) => headerValue(headers, h) !== null)];
@@ -184,22 +187,32 @@ export async function signWimseRequest(args: {
   return out;
 }
 
-/** The bytes a caller handed over as the body. None is no bytes; text is its UTF-8; a parsed body is not what was sent. */
-function bodyBytes(body: unknown): Uint8Array | null {
-  if (body === undefined || body === null) return new Uint8Array(0);
+/** The bytes a caller handed over as the body, text as its UTF-8. `null` is none: nothing, or the empty object Express 4 puts
+ *  there when a request had no body. `false` is anything else, a parsed body for one: not what was sent. */
+function bodyBytes(body: unknown): Uint8Array | null | false {
+  if (body === undefined || body === null) return null;
   if (typeof body === "string") return enc.encode(body);
-  return ArrayBuffer.isView(body) ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength) : null;
+  if (ArrayBuffer.isView(body)) return new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+  if (Object.prototype.toString.call(body) === "[object ArrayBuffer]") return new Uint8Array(body as ArrayBuffer);
+  if (typeof body !== "object") return false;
+  const up = Object.getPrototypeOf(body);
+  return (up === null || Object.getPrototypeOf(up) === null) && !Object.keys(body).length ? null : false;
 }
 /** Is the body at hand the one the signature speaks of? The signature covers `Content-Digest` when the request carries it,
- *  so a body that was changed or taken away on the way does not match, one that was attached has no digest at all, and one
+ *  so a body that was changed or taken away on the way does not match, and one that was attached has no digest at all. One
  *  the caller did not pass on is not taken for absent when the request says that it has one (INC-2026-020). */
 function bodyIsWhatWasSigned(req: WimseRequest): boolean {
   const body = bodyBytes(req.body), digest = headerValue(req.headers, "content-digest");
-  if (!body) return false;
-  if ((digest !== null || body.length > 0) && digest !== contentDigest(body)) return false;
-  if (req.body !== undefined && req.body !== null) return true;
-  const length = headerValue(req.headers, "content-length");
-  return headerValue(req.headers, "transfer-encoding") === null && (length === null || length.trim() === "0");
+  if (body === false || bodyNotAtHand(req.headers, body)) return false;
+  return digest === null ? !body?.length : digest === contentDigest(body ?? new Uint8Array(0));
+}
+
+/** Is a member of `Signature-Input` a workload's signature? The tag is a parameter after the list of what is covered, and
+ *  spaces may stand before a parameter's name (RFC 9651 3.1.2). Every other quoted text is emptied first, so that none is
+ *  taken for a parameter or for the end of the list. */
+function isTagged(member: string): boolean {
+  const bare = member.replace(/"(?:[^"\\]|\\.)*"/g, (q) => (q === `"${WIMSE_TAG}"` ? q : '""'));
+  return /;\x20*tag="[^"]+"\x20*(?:;|$)/.test(bare.slice(bare.indexOf(")") + 1));
 }
 
 /** Parse the parameters after an inner list: `;k=v` with v an integer, a quoted string or a boolean (absent is true). */
@@ -281,7 +294,9 @@ export function verifyWimseRequest(args: {
   if (inputField === null || sigField === null) return { ok: false, reason: "presentation_unsigned" };
   const inputs = members(inputField), sigs = members(sigField);
   if (!inputs || !sigs) return { ok: false, reason: "presentation_sig_invalid" };
-  const tagged = inputs.filter((m) => /;tag="wimse-workload-to-workload"(;|$)/.test(m));
+  if (new Set(inputs.map(memberKey)).size !== inputs.length || new Set(sigs.map(memberKey)).size !== sigs.length)
+    return { ok: false, reason: "presentation_sig_invalid" }; // one label, one signature
+  const tagged = inputs.filter(isTagged);
   if (tagged.length === 0) return { ok: false, reason: "presentation_unsigned" };
   if (tagged.length > 1) return { ok: false, reason: "presentation_sig_invalid" }; // the draft: MUST reject
   const label = memberKey(tagged[0]);

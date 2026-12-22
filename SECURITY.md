@@ -188,32 +188,52 @@ reason, but for the ones it lists.
 **What you should do.** Upgrade `@ainra/middleware` when the release is out. Until then, if your server is not built on
 a framework that catches exceptions, put a `try` around the gate and answer 403 when it raises.
 
-## Post-mortem: a signed WIMSE request was accepted without its body (INC-2026-020, fixed on main, not yet released)
+## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, fixed on main, not yet released)
 
-**What was wrong.** `verifyWimseRequest` in `@ainra/sdk` checks a request that a running copy of an agent signed in the
-form of the IETF's WIMSE drafts. The signature covers a digest of the body. The function compared that digest with the
-body only when it was given a body that was not empty. So it accepted a request whose body had been taken away on the
-way, and any request whose body the caller did not pass on. Every release from 0.5.0 to 0.10.2 does this.
+**What was wrong.** A running copy of an agent signs each request it sends. The signature covers a digest of the body,
+or no digest when there is no body. So whoever checks it has to know whether a body came. Three of our packages could be
+wrong about that:
+
+- **`@ainra/middleware` 0.5.0 to 0.10.2**, `ainraGate` with `requireSignature`, on a Node server that speaks HTTP/2
+  itself. The gate looked for the headers that announce a body. HTTP/2 does not demand them, and a request without them
+  was taken for one that has no body. `checkRequest` did not look at those headers at all, and believed a caller who
+  passed no body.
+- **`@ainra/edge` 0.7.0 to 0.10.2**, where the runtime hands an app the body of a `GET` or `HEAD`, as `workerd` does,
+  the runtime of many edge workers. The gate did not look at the body of those two methods. Deno and Bun drop such a
+  body before anybody can read it.
+- **`@ainra/sdk` 0.5.0 to 0.10.2**, `verifyWimseRequest`, for requests signed in the form of the IETF's WIMSE drafts. It
+  compared the digest with the body only when it was given a body that was not empty.
 
 **What it allowed.** Somebody who can change a request between the agent and the service, at a proxy for example, could
-cut its body out, and the function still said that the agent had signed what arrived. A body that was changed was
-refused. So was one that was added, if the caller passed it on. The passport, the token, the method, the path, the
-audience and the time were checked in full. None of our gates calls this function: they check AINRA's own request
-signature, which refuses all of this. A service that uses it calls it itself.
+add a body to a request the agent had signed without one, and the two gates passed it on as signed. With
+`verifyWimseRequest` they could cut a signed body out. They could change nothing else: the passport, the method, the
+path, the service it is meant for and the time are signed too, and a body that was changed was always refused. A service
+is harmed only if it reads a body where the agent sent none, or acts on a request whose body is missing.
 
-**How it was found.** By us, on 22 December 2026, reading the function beside the newest version of the draft it
-follows. Our test changed the body and never took it away. The independent verifier we compare with is built from other
-people's libraries, but the line that compares the digest in it is ours, and had the same gap.
+**What was not affected.** A Node server that speaks HTTP/1.1, also behind a proxy that takes HTTP/2 from the world:
+there a request always says that it has a body, and since 0.8.0 the gate has refused one it cannot see. The Python gate,
+which reads the body itself: we asked it on uvicorn, with both of its parsers, and on hypercorn over HTTP/2.
 
-**The fix.** The body at hand must be the one that was signed, a missing or empty one included. A request that says it
-has a body is refused when the caller passes none (D-134). The function also took some tokens that an ordinary JOSE
-library refuses: one with a critical parameter it does not know, one that is not valid yet, one that is no UTF-8. Only
-the passport's own key could have signed those. `make wimse-check` now asks our verifier and the independent one 276
-wrong requests, each signed with the right keys. What theirs refuses, ours must refuse; 0.10.2 fails 21 of them.
+**How it was found.** By us, on 22 December 2026: `verifyWimseRequest` by reading it beside the newest version of the
+draft it follows, and the gates when we then asked the same of real servers. Our tests had not shown it. They gave the
+gates requests made by hand, and such a request says what its author believes a server says. The test for the WIMSE
+function changed the body and never took it away.
 
-**What you should do.** If you call `verifyWimseRequest`, upgrade `@ainra/sdk` when the release is out, and pass the raw
-body as `req.body`. Until then, whenever a request carries `Content-Digest`, compare it with the body yourself, also
-when there is no body.
+**The fix.** Whoever checks a signature now knows whether there is a body, or refuses (D-134). Over HTTP/2 the Node gate
+asks whether the request ended with its headers. The edge gate looks at every body, whatever the method. The functions
+under them refuse a request that says it has a body when they were given none. `make shapes` asks the three gates about
+six methods with a body added, changed, cut short and taken away, and the tests ask Node's own servers and `workerd`.
+`verifyWimseRequest` also took some tokens that an ordinary JOSE library refuses: one with a critical parameter it does
+not know, one that is not valid yet, one that is no UTF-8. Only the passport's own key could have signed those. `make
+wimse-check` now puts 281 odd requests to our verifier and to an independent one. What theirs refuses, ours must refuse;
+0.10.2 fails 22 of them.
+
+**What you should do.** Upgrade when the release is out. Until then:
+
+- On a Node server that speaks HTTP/2, read the whole body before the gate and put its bytes in `req.rawBody`.
+- At an edge gate on `workerd`, refuse a `GET` or `HEAD` that has a body before the gate sees it, or never read one.
+- If you call `verifyWimseRequest`, pass the raw body on as `req.body`. Compare it with `Content-Digest` yourself, also
+  when there is no body, and refuse a request that has a body and no `Content-Digest`.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

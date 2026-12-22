@@ -29,8 +29,8 @@ app.post("/agent/order", (req, res) => {
 });
 ```
 
-The passport arrives in the `x-ainra-passport` header (raw JSON or base64url of it). Only when there is no such header does
-the gate look in `body.ainra_passport`.
+The passport arrives in the `x-ainra-passport` header (raw JSON or base64url of it). Only when there is no such header
+does the gate look in `body.ainra_passport`.
 
 **In production, send the bundle once** (M36, D-065). A full bundle is ~60 KB — over every common header limit —
 so a running copy posts it once and names it by digest after that:
@@ -41,6 +41,19 @@ const store = createPresentationStore();                         // bounded, in 
 const raw = (req, _res, buf) => { req.rawBody = buf; };         // the bytes as sent: the gate reads these itself
 app.post(PRIME_PATH, express.json({ limit: "256kb", verify: raw }), ainraPrime(verifier, { store }));   // 201 {ref}
 app.use("/agent", ainraGate(verifier, { store, requireSignature: true, seenNonce }));      // requests name the ref
+```
+
+**A signed request brings its body into the signature,** so the gate must see the raw bytes: capture them as above on
+every route that takes a body. A signed request whose body the gate cannot see is refused (`schema_violation`). Over
+HTTP/2 a request need not announce its body, and body parsers that look for a length pass it by. On such a server, read
+it yourself before the gate:
+
+```js
+app.use((req, _res, next) => {
+  const parts = [];
+  req.on("data", (part) => parts.push(part));                      // put your own limit on the size here
+  req.on("end", () => { req.rawBody = Buffer.concat(parts); next(); });
+});
 ```
 
 Each request then carries `x-ainra-passport: <ref>`, `x-ainra-pop` and the RFC 9421 signature — ~11 KB in total,

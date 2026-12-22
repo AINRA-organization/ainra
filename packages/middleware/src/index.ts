@@ -11,7 +11,7 @@
 import {
   Verifier, verdictEvent, serializeVerdictEvent, decodeInstance, verifyPresentation,
   isPresentationRef, readPresented, splitPresentation, joinPresentation, presentationRef, POP_HEADER, PRIME_PATH,
-  decisionRequestDigest, linkFromIndex, presentedKeyThumbprint,
+  bodyNotAtHand, decisionRequestDigest, linkFromIndex, presentedKeyThumbprint,
   type LinkIndex, type StatusPublication, type LinkVerdict,
   type PresentationBundle, type HeldPassport, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
 } from "@ainra/sdk";
@@ -117,6 +117,8 @@ export interface RequestBinding {
   /** path, including any query string, exactly as sent */
   path: string;
   headers: Record<string, string | string[] | undefined>;
+  /** The raw bytes, as they arrived. Leave it out only when there is no body: a request that says it has one is refused
+   *  without it. Over HTTP/2 a request need not say so, and is then checked as having none; `ainraGate` asks the stream. */
   body?: Uint8Array;
 }
 
@@ -228,6 +230,9 @@ interface ReqLike {
    *  signer covered `content-digest` and this is absent, the gate refuses rather than guessing — capture it with
    *  body-parser's `verify` hook (`(req, _res, buf) => { req.rawBody = buf; }`). */
   rawBody?: Uint8Array;
+  /** Node sets both. Over HTTP/2 a request need not say that it has a body, and only the stream knows. */
+  httpVersionMajor?: number;
+  stream?: unknown;
   ainra?: GateResult;
   /** The watch over this request's answer, when the gate has `streams` (D-128). */
   ainraWatch?: Watch;
@@ -243,11 +248,14 @@ type Next = () => void;
  *  framework that hands over a list means the same. Two passports are no passport, whichever comes first. */
 const oneField = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v.join(", ") : v);
 
-/** Does the request carry a body the gate was not given the raw bytes of? */
+/** Does the request carry a body the gate was not given the raw bytes of? HTTP/1.1 says so in its headers. HTTP/2 need not:
+ *  there a request has no body when its stream ended with the headers, or when it says `content-length: 0`, which Node holds
+ *  it to. Anything else may still bring one, and a body parser that looks for a length passes it by (INC-2026-020). */
 function bodyUnseen(req: ReqLike): boolean {
   if (req.rawBody !== undefined) return false;
-  const h = (k: string) => { const v = req.headers[k]; return Array.isArray(v) ? v[0] : v; };
-  if (Number(h("content-length") ?? 0) > 0 || h("transfer-encoding") !== undefined || h("content-digest") !== undefined) return true;
+  if (bodyNotAtHand(req.headers) || req.headers["content-digest"] !== undefined) return true;
+  const ended = (req.stream as { endAfterHeaders?: unknown } | undefined)?.endAfterHeaders === true;
+  if ((req.httpVersionMajor ?? 1) >= 2 && !ended && req.headers["content-length"] === undefined) return true;
   const b = req.body;
   if (typeof b === "string") return b.length > 0;
   if (b && typeof b === "object") {

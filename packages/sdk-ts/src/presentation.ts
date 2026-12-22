@@ -123,6 +123,8 @@ export interface SignableRequest {
   /** Path with its query, exactly as sent. */
   path: string;
   headers: Record<string, string | string[] | undefined>;
+  /** The raw bytes, as they arrived. Leave it out only when there is no body: a request that says it has one is refused
+   *  without it, and one that does not say so (HTTP/2) is checked as having none. */
   body?: Uint8Array;
 }
 
@@ -199,6 +201,16 @@ function b64stdDecode(s: string): Uint8Array | null {
  *  and `sha256` here is the same implementation the log proofs use. */
 export function contentDigest(body: Uint8Array): string {
   return `sha-256=:${b64std(sha256(body))}:`;
+}
+
+/** Does the request say that it has a body, when no bytes of one are at hand? Then nobody knows what the service will read,
+ *  and a signature that covers no body must not pass for one that says there is none (INC-2026-020). HTTP/1.1 always says
+ *  it, in `Content-Length` or `Transfer-Encoding`. HTTP/2 need not: there only the stream knows, so whoever leaves the body
+ *  out has to look whether the stream ended with its headers, as `ainraGate` in `@ainra/middleware` does. */
+export function bodyNotAtHand(headers: SignableRequest["headers"], body?: Uint8Array | null): boolean {
+  if (body && body.length) return false;
+  const length = headerValue(headers, "content-length");
+  return (length !== null && length !== "0") || (!body && headerValue(headers, "transfer-encoding") !== null);
 }
 
 /** The components AINRA covers, in order. `content-digest` is included only when there is a body — a signature
@@ -321,6 +333,7 @@ export function verifyPresentation(args: {
   // is a signature over a different message.
   if (components.length !== required.length || components.some((c, i) => c !== required[i]))
     return { ok: false, reason: "presentation_sig_invalid" };
+  if (bodyNotAtHand(args.req.headers, args.req.body)) return { ok: false, reason: "presentation_sig_invalid" };
 
   const created = Number(createdRaw);
   const age = args.now - created;

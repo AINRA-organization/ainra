@@ -65,7 +65,7 @@ for (const p of pages) {
   }
 }
 // M17 — the agent surface: llms.txt markdown links resolve, and the skills index points at files that exist.
-// (These reference DERIVED files — mirrors/openapi — so run after `make site`; CI does `make site site-check`.)
+// (These reference DERIVED files — mirrors/openapi — so run after `make site`; CI does `make site-fresh`.)
 const llms = join(SITE, "llms.txt");
 if (existsSync(llms)) {
   for (const m of readFileSync(llms, "utf8").matchAll(/\]\(([^)]+)\)/g)) {

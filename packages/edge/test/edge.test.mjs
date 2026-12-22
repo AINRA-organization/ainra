@@ -175,6 +175,25 @@ test("D-133: how a presentation is written: one way, and whatever else is refuse
   }
 });
 
+test("INC-2026-020: a body is looked at whatever the method, and one the runtime dropped is not taken for none", async () => {
+  // workerd hands over the body of a GET, and Node's `Request` cannot be made with one: these are made by hand. The
+  // signed path is asked by `make shapes` (bodies), and workerd itself by `make edge-runtimes`.
+  const gate = await make({ maxBodyBytes: 8 }), headers = { "x-ainra-passport": b64u(JSON.stringify(valid)) };
+  const arrives = (method, more, text) => {
+    const r = () => ({ method, url: `${AUD}/orders`, headers: new Headers({ ...headers, ...more }), body: text === null ? null : new Response(text).body, clone: r });
+    return gate(r());
+  };
+  for (const m of ["GET", "HEAD", "DELETE", "POST"]) {
+    assert.equal((await arrives(m, {}, null)).reason, "presentation_unsigned", `${m} without a body: on to its signature`);
+    assert.equal((await arrives(m, { "content-length": "0" }, null)).reason, "presentation_unsigned", `${m} that says so`);
+    assert.equal((await arrives(m, {}, "123456789")).response.status, 413, `${m}: its body is read, and here it is too long`);
+    for (const said of [{ "content-length": "4" }, { "transfer-encoding": "chunked" }]) {
+      const r = await arrives(m, said, null);
+      assert.deepEqual([r.allow, r.response.status, r.reason], [false, 403, "schema_violation"], `${m}: announced, and not there`);
+    }
+  }
+});
+
 test("no presentation is refused; a gate without an audience or with an unknown class refuses to exist", async () => {
   assert.equal((await (await make())(req("/orders"))).response.status, 403);
   await assert.rejects(createAinraEdgeGate({ directory, roots }), /audience/);

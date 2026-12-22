@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //
 // make wimse-check, third part: AINRA's `verifyWimseRequest` and the independent WIMSE verifier (independent.mjs) are
-// asked the same wrong tokens and signatures. Each has one thing wrong and is signed with the RIGHT keys, so a refusal
-// is about the thing and not about a broken signature.
+// asked the same odd tokens and requests. Each has one thing changed. All are signed with the RIGHT keys, but for three
+// about the signature's own key and bytes, so a refusal is about the thing and not about a broken signature.
 //
 // The rule is one-sided on purpose: whatever the independent verifier refuses, ours refuses, and ours never raises. Ours
 // may be stricter. INC-2026-020 is why this exists: the positive and tampered requests in check.mjs agreed all along,
@@ -55,7 +55,7 @@ for (const [how, v] of Object.entries(WRONG)) {
   for (const m of [["iss"], ["sub"], ["iat"], ["exp"], ["nbf"], ["jti"], ["cnf"], ["cnf", "jwk"], ["cnf", "jwk", "kty"], ["cnf", "jwk", "crv"], ["cnf", "jwk", "x"], ["cnf", "jwk", "alg"]])
     questions.push([`token, ${m.join(".")} ${how}`, request({ wit: token(HEADER, put({ nbf: NOW, ...CLAIMS }, m, v)) })]);
 }
-for (const [what, more] of Object.entries({ "a critical parameter": { crit: ["x"] }, "a critical parameter, spelled wrong": { crit: "x" }, "an unencoded payload": { crit: ["b64"], b64: false }, "no algorithm": { alg: "none" }, "another algorithm": { alg: "HS256" }, "a key id": { kid: "1" } }))
+for (const [what, more] of Object.entries({ "a critical parameter": { crit: ["x"] }, "a critical parameter, spelled wrong": { crit: "x" }, "an unencoded payload": { crit: ["b64"], b64: false }, "an unencoded payload, and it does not say so": { b64: false }, "no algorithm": { alg: "none" }, "another algorithm": { alg: "HS256" }, "a key id": { kid: "1" } }))
   questions.push([`token header, ${what}`, request({ wit: token({ ...HEADER, ...more }, CLAIMS) })]);
 for (const [what, more] of Object.entries({ "not yet": { nbf: NOW + 600 }, "over since long": { iat: NOW - 3000, exp: NOW - 100 }, "from the future": { iat: NOW + 600, exp: NOW + 900 }, "ends before it began": { iat: NOW + 20, exp: NOW + 10 }, "another domain": { sub: "wimse://payroll.acme.registrar-07.ainra.org/i-1" },
   "a longer domain": { sub: `${ID}.elsewhere.example/i-1` }, "another scheme": { sub: `https://${TD}/i-1` }, "a user in the name": { sub: `wimse://x@${TD}/i-1` }, "a port in the name": { sub: `wimse://${TD}:443/i-1` } }))
@@ -71,11 +71,14 @@ for (const [what, params] of Object.entries({ "names a key": [...PARAMS, ["keyid
 for (const c of PARTS) questions.push([`signature, leaves out ${c}`, request({ parts: PARTS.filter((x) => x !== c) })], [`signature, covers ${c} twice`, request({ parts: [...PARTS, c] })]);
 questions.push(["signature, by another key", request({ key: stranger })], ["signature, a header it does not cover", request({ edit: (h) => ({ ...h, authorization: "Bearer x" }) })],
   ["signature, two with the tag", request({ edit: (h) => ({ ...h, "signature-input": `${h["signature-input"]}, again${h["signature-input"].slice(5)}`, signature: `${h.signature}, again${h.signature.slice(5)}` }) })],
+  ["signature, a second one with a space before its tag", request({ edit: (h) => ({ ...h, "signature-input": `${h["signature-input"]}, again${h["signature-input"].slice(5).replace(";tag=", "; tag=")}`, signature: `${h.signature}, again${h.signature.slice(5)}` }) })],
+  ["signature, two by one label", request({ edit: (h) => ({ ...h, "signature-input": `${h["signature-input"]}, ${h["signature-input"]}`, signature: `${h.signature}, ${h.signature}` }) })],
   ["signature, of no bytes", request({ edit: (h) => ({ ...h, signature: "wimse=::" }) })], ["signature, one byte short", request({ edit: (h) => ({ ...h, signature: `wimse=:${Buffer.alloc(63).toString("base64")}:` }) })]);
 const BODY = enc.encode('{"amount":120}'), post = (o) => request({ method: "POST", ...o });
-questions.push(["body, taken away", post({ signed: BODY, body: new Uint8Array(0) })], ["body, not passed on", post({ signed: BODY })], ["body, changed", post({ signed: BODY, body: enc.encode('{"amount":999}') })], ["body, attached", post({ body: BODY })], ["body, attached to a digest of nothing", post({ signed: "", body: BODY })]);
+questions.push(["body, taken away", post({ signed: BODY, body: new Uint8Array(0) })], ["body, not passed on", post({ signed: BODY })], ["body, changed", post({ signed: BODY, body: enc.encode('{"amount":999}') })], ["body, attached", post({ body: BODY })], ["body, attached to a digest of nothing", post({ signed: "", body: BODY })],
+  ["body, announced and not passed on", post({ extra: { "content-length": "14" } })], ["body, announced and empty", post({ extra: { "content-length": "14" }, body: new Uint8Array(0) })]);
 
-let bad = 0, both = 0, stricter = 0;
+let bad = 0, both = 0, stricter = 0, taken = 0;
 for (const [what, good] of [["a good request", request()], ["a good request with a body", post({ signed: BODY, body: BODY })], ["a good request with a digest of no body", post({ signed: "", body: new Uint8Array(0) })]]) {
   const [ours, theirs] = await ask(good);
   if (ours !== "accepts" || theirs !== "accepts") { bad++; console.log(`  FAIL ${what}: ours ${ours}; independent ${theirs}`); }
@@ -83,9 +86,9 @@ for (const [what, good] of [["a good request", request()], ["a good request with
 for (const [what, r] of questions) {
   const [ours, theirs] = await ask(r);
   if (ours.startsWith("RAISES") || (ours === "accepts" && theirs !== "accepts")) { bad++; console.log(`  FAIL ${what}: ours ${ours}; independent ${theirs}`); }
-  else if (ours !== "accepts") theirs === "accepts" ? stricter++ : both++;
+  else ours === "accepts" ? taken++ : theirs === "accepts" ? stricter++ : both++;
 }
 console.log(bad
   ? `\nWIMSE WRONG SHAPES FAILED: ${bad} of ${questions.length} questions.`
-  : `\nWIMSE WRONG SHAPES OK: ${questions.length} wrong requests; nothing the independent verifier refuses is accepted (${both} refused by both, ${stricter} by ours alone, the rest about claims neither reads).`);
+  : `\nWIMSE WRONG SHAPES OK: ${questions.length} odd requests; nothing the independent verifier refuses is accepted (${both} refused by both, ${stricter} by ours alone, ${taken} taken by both: a claim neither reads, or a value that is odd and allowed).`);
 process.exit(bad ? 1 : 0);

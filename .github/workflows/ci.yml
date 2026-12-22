@@ -290,8 +290,8 @@ jobs:
       - run: cd packages/sdk-ts && npm ci && npm run build
       # Every page built from its sources, its links and records checked, and the browser copy of the SDK built again,
       # compared and put to the vectors (D-133): until 22 December 2026 only `make ci` on a developer's machine did this.
-      - name: the site is what its sources make, and its checks pass
-        run: make site site-check
+      - name: the site as committed is what its sources make, and its checks pass
+        run: make site-fresh
       - name: both page engines give one answer
         run: node tools/engine-parity.mjs
       - name: the control-room page shows each planted lie red, and an honest record green (PLAN-M52 step 3)

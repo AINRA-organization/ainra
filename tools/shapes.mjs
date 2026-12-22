@@ -11,8 +11,9 @@
 //   node tools/shapes.mjs --rows=80 …     print more of what differs
 //
 // Asked: the Rust core as the edge gate carries it, @ainra/sdk, and the Python package; and the site's own copy of the
-// SDK, run without Node's `Buffer` as a browser runs it, which must say what @ainra/sdk says. The last three subjects are
-// the doors: the same passport written down badly, sent to the gates as requests. Exit 1 on any difference that is
+// SDK, run without Node's `Buffer` as a browser runs it, which must say what @ainra/sdk says. The last four subjects are
+// the doors: the same passport written down badly, sent to the gates as requests, and a signed request whose body was
+// added, changed or taken away on the way. Exit 1 on any difference that is
 // not in REVIEWED below, and on any subject whose own unchanged record is not accepted (a sweep of refusals proves
 // nothing).
 import { readFileSync } from "node:fs";
@@ -37,7 +38,7 @@ const REVIEWED = [
 
 const SUBJECTS = ["passport", "hop", "hop-resigned", "party", "bundle", "status-resigned", "checkpoint-resigned", "copy",
   "copy-resigned", "directory", "directory-resigned", "link", "link-resigned", "currency", "currency-resigned", "head",
-  "head-resigned", "decision-resigned", "misnamed", "packed", "sent-once", "asked", "unsigned"];
+  "head-resigned", "decision-resigned", "misnamed", "packed", "sent-once", "asked", "unsigned", "bodies"];
 
 // ── The world: a root, a registrar, its status key, its log and a delegate, all made here ─────────────────────────
 const req = createRequire(`${ROOT}packages/sdk-ts/package.json`);
@@ -418,6 +419,21 @@ const CASES = {
       ask(`a proof nobody asked for: ${t || "nothing"}${how}`, send(whole), get({ [PRESENTATION_HEADER]: ref, [POP_HEADER]: v }));
     return out;
   },
+  // A signature speaks of one body, or of none (INC-2026-020). A GET can bring one too, and workerd hands it to the app.
+  bodies: async () => {
+    const passport = { [PRESENTATION_HEADER]: u(Buffer.from(JSON.stringify(COPY))) }, out = [];
+    const digest = (t) => ["content-digest", `sha-256=:${sha(Buffer.from(t)).toString("base64")}:`];
+    for (const method of ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]) {
+      const bare = await signed(passport, { method }), paid = await signed(passport, { method, body: '{"pay":1}' });
+      const ask = (n, r, t) => out.push([`${method}, ${n}`, door(t === undefined ? r : { ...r, body: Buffer.from(t).toString("base64") })]);
+      const undigested = (r) => ({ ...r, headers: r.headers.filter(([k]) => k !== "content-digest") });
+      ask("no body, and none came", bare); ask("no body, and an empty one came", bare, "");
+      ask("no body, and one was added", bare, "EVIL"); ask("no body, and one was added with its digest", { ...bare, headers: [...bare.headers, digest("EVIL")] }, "EVIL");
+      ask("a body, and it came", paid); ask("a body, and it was changed", paid, '{"pay":9}'); ask("a body, and it was cut short", paid, '{"pay":'); ask("a body, and it was taken away", paid, "");
+      ask("a body, and its digest was taken away", undigested(paid)); ask("a body, and another came with its own digest", { ...undigested(paid), headers: [...undigested(paid).headers, digest("EVIL")] }, "EVIL");
+    }
+    return out;
+  },
 };
 
 /** One presentation as text, in the ways text can be wrong. */
@@ -452,12 +468,12 @@ const door = (...steps) => ({ kind: "door", directory: DIRECTORY, steps });
 const send = (t) => ({ method: "POST", path: PRIME_PATH, headers: [["content-type", "application/json"]], body: Buffer.from(t).toString("base64") });
 /** The spaces and tabs around a field are no part of it (RFC 9110 5.5), and it is signed without them (RFC 9421 2.1). */
 const trimmed = (v) => v.replace(/^[ \t]+|[ \t]+$/g, "");
-/** A request as the running copy signs it: whatever stands in the header is what it signed. */
-async function signed(headers) {
+/** A request as the running copy signs it: whatever stands in the header is what it signed, and the body with it. */
+async function signed(headers, { method = "GET", body } = {}) {
   const raw = (s) => ({ ed25519: Buffer.from(s.ed25519, "base64url"), mldsa65: Buffer.from(s.mldsa65, "base64url") });
   const sent = { host: "shop.example", ...headers }, all = Object.fromEntries(Object.entries(sent).map(([k, v]) => [k, trimmed(v)]));
-  const add = await signPresentation({ req: { method: "GET", authority: all.host, path: "/orders", headers: all }, keyid: copyBody.iid, nonce: "n-1", created: NOW, instanceSign: (m) => raw(copyKey.sign(m)) });
-  return { method: "GET", path: "/orders", headers: Object.entries({ ...sent, ...add }) };
+  const add = await signPresentation({ req: { method, authority: all.host, path: "/orders", headers: all, ...(body && { body: Buffer.from(body) }) }, keyid: copyBody.iid, nonce: "n-1", created: NOW, instanceSign: (m) => raw(copyKey.sign(m)) });
+  return { method, path: "/orders", headers: Object.entries({ ...sent, ...add }), ...(body && { body: Buffer.from(body).toString("base64") }) };
 }
 
 // ── The three gates ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -502,10 +518,17 @@ async function doorOfNode({ steps, unsigned }) {
   }
   return out.join(", then ");
 }
+/** A request as an edge runtime hands it over. workerd gives a GET its body, and no `Request` can be made with that one. */
+const arrived = ({ method, path, headers, body }) => {
+  const url = `${AUDIENCE}${path}`, bytes = body === undefined ? undefined : Buffer.from(body, "base64");
+  if (!bytes || !["GET", "HEAD"].includes(method)) return new Request(url, { method, headers, ...(bytes && { body: bytes }) });
+  const clone = () => ({ method, url, headers: new Headers(headers), body: new Response(bytes).body, clone });
+  return clone();
+};
 async function doorOfEdge({ steps }) {
   const g = await createAinraEdgeGate({ directory: DIRECTORY, roots, audience: AUDIENCE, now: () => NOW, maxPrimeBytes: 1 << 24 }), out = [];
   for (const s of steps) {
-    const r = await g(new Request(`${AUDIENCE}${s.path}`, { method: s.method, headers: s.headers, ...(s.body === undefined ? {} : { body: Buffer.from(s.body, "base64") }) }));
+    const r = await g(arrived(s));
     out.push(r.allow ? "200" : answer(r.response.status, r.response.headers.get("x-ainra-reason"), (await r.response.json()).ref));
   }
   return out.join(", then ");
@@ -573,7 +596,7 @@ for (const [i, [n, c]] of cases.entries())
 const said = (a) => [...("edge" in a ? [a.edge] : []), a.sdk, a.python, ...("site" in a ? [a.site] : [])];
 const good = (x) => x === "valid" || /(^|then )20[01]( sha-256=:\S+)?$/.test(x);
 const differ = answers.filter((a) => new Set(said(a)).size > 1);
-const isReviewed = (a) => REVIEWED.some(([names, [edge, sdk, python]]) => names.test(a.name) && edge.test(a.edge) && sdk.test(a.sdk) && python.test(a.python));
+const isReviewed = (a) => REVIEWED.some(([names, [edge, sdk, python]]) => names.test(a.name) && edge.test(a.edge) && sdk.test(a.sdk) && python.test(a.python) && (!("site" in a) || sdk.test(a.site)));
 const fresh = differ.filter((a) => !isReviewed(a));
 const sharp = fresh.filter((a) => said(a).some(good));
 const gone = REVIEWED.filter(([names]) => answers.some((a) => names.test(a.name)) && !differ.some((a) => names.test(a.name)));

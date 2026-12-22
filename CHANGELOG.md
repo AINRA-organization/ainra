@@ -44,19 +44,29 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   `schema_violation` (INC-2026-019). `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header or payload is
   `null`, and now answers `instance_sig_invalid`.
 
-### Security — a signed WIMSE request needs the body it was signed with
+### Security — a signed request is checked with its body, at every door
 
-- `verifyWimseRequest` in `@ainra/sdk`, every release from 0.5.0 to 0.10.2, compared `Content-Digest` with the body only
-  when it was given a body that was not empty, so a request whose body was cut out on the way was accepted
-  (INC-2026-020, D-134). The body at hand must now be the one that was signed. **Pass the raw bytes as `req.body`:** a
-  request that says it has a body and is checked without it is refused.
-- It also refuses what a JOSE library refuses: a critical parameter it does not know, an unencoded payload, a token that
-  is not valid yet, bytes that are no UTF-8, a part of the request covered twice, and a workload name with a query, a
-  fragment or a `..` in it. Only the passport's own holder could have signed those.
-- An accepted request says whether the client asked for a signed answer (`signResponse`). Nothing here signs one; the
-  draft wants a service that does not to answer 501.
-- `make wimse-check` asks our verifier and an independent one 276 wrong requests, each signed with the right keys. What
-  theirs refuses, ours refuses.
+- Three packages could accept a signed request with a body its signature does not cover (INC-2026-020, D-134):
+  - `ainraGate` with `requireSignature` (`@ainra/middleware` 0.5.0 to 0.10.2) on a Node HTTP/2 server, where a request
+    need not announce its body. It now asks whether the request ended with its headers. **If your server speaks HTTP/2,
+    read the body before the gate and put the bytes in `req.rawBody`:** a signed request with a body, or with an end the
+    gate cannot see yet, is refused otherwise. `checkRequest` refuses a request that says it has a body when it was
+    given none.
+  - `@ainra/edge` 0.7.0 to 0.10.2 did not look at the body of a `GET` or `HEAD`, which `workerd` hands to the
+    app. It now looks at every body, and refuses a request that announces one the runtime dropped.
+  - `verifyWimseRequest` in `@ainra/sdk` 0.5.0 to 0.10.2 compared `Content-Digest` with the body only when it was given
+    one that was not empty, so a body could be cut out. **Pass the raw body on as `req.body`:** bytes, an `ArrayBuffer`
+    or text.
+- `verifyPresentation` refuses a request that says it has a body and was passed none. `bodyNotAtHand` is the rule,
+  exported.
+- `verifyWimseRequest` also refuses what a JOSE library refuses: a critical parameter it does not know, an unencoded
+  payload, a token that is not valid yet, bytes that are no UTF-8, a part of the request covered twice, one label for
+  two signatures, and a workload name with a query, a fragment or a `..` in it. Only the passport's own holder could
+  have signed those. A running copy can no longer be named `.` or `..`.
+- An accepted WIMSE request says whether the client asked for a signed answer (`signResponse`). Nothing here signs one;
+  the draft wants a service that does not to answer 501.
+- `make shapes` puts bodies to the three gates, the tests ask Node's own servers and workerd, and `make wimse-check`
+  puts 281 odd requests to our verifier and an independent one: what theirs refuses, ours refuses.
 
 ### Security — the gates give one answer about a malformed record
 
