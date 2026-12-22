@@ -51,7 +51,7 @@ for (const s of [...asked, ...(one ? [one] : [])]) if (!SUBJECTS.includes(s)) { 
 
 if (!one) {
   const queue = [...(asked.length ? asked : SUBJECTS)];
-  let failed = 0, total = 0, valid = 0;
+  let failed = 0, total = 0, valid = 0, known = 0;
   const worker = async () => {
     for (let s; (s = queue.shift()); ) {
       const { code, out } = await new Promise((done) => execFile(process.execPath, [fileURLToPath(import.meta.url), `--one=${s}`, `--rows=${rows}`],
@@ -59,11 +59,12 @@ if (!one) {
       process.stdout.write(out);
       const n = /(\d+) asked, (\d+) valid/.exec(out);
       if (n) { total += +n[1]; valid += +n[2]; }
+      known += +(/ and (\d+) as known/.exec(out)?.[1] ?? 0);
       failed += code;
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  console.log(failed ? `\nSHAPES: ${failed} subject(s) disagree or did not run` : `\nSHAPES OK — ${total} records in every shape, ${valid} accepted, three gates, one answer each`);
+  console.log(failed ? `\nSHAPES: ${failed} subject(s) disagree or did not run` : `\nSHAPES OK — ${total} records in every shape, ${valid} accepted, three gates, one answer each${known ? `, but for ${known} kept in a list with their reasons` : ""}`);
   process.exit(failed ? 1 : 0);
 }
 
