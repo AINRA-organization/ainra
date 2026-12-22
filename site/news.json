@@ -13,11 +13,13 @@
       "date": "2026-12-23",
       "kind": "security",
       "major": true,
-      "title": "0.10.3: the two fixes for the Python gates, for the 0.10 line",
+      "title": "0.10.3: five security fixes, for the 0.10 line",
       "body": [
-        "If you run our Python package, ainra, on the 0.10 line and don't want to move to 0.11 yet, this release has the two security fixes and nothing else.",
-        "The gates now check WebSocket connections: up to 0.10.2 they passed them to the app without asking for a passport, so anybody could open one. And where a registrar requires every party in a chain of handed-over authority to show its own passport, a gate built from the signed directory now asks for them; releases 0.10.0 to 0.10.2 did not.",
-        "The gates for Node and for the edge had neither fault, and their code has not changed. After the upgrade, a WebSocket client that sends no passport is refused."
+        "If you run our packages on the 0.10 line and don't want to move to 0.11 yet, this release has the same five security fixes and no new features. None of the five faults lets anyone forge a passport.",
+        "Two were in our Python package. Up to 0.10.2 its gates passed WebSocket connections to the app without asking for a passport, so anybody could open one. And where a registrar requires every party in a chain of handed-over authority to show its own passport, a gate built from the signed directory now asks for them; releases 0.10.0 to 0.10.2 did not.",
+        "Two were in our TypeScript packages. A request whose passport header decodes to just the word null made the Node gate raise an error instead of refusing: nobody got in, but a plain Node server that does not catch errors stopped. And verifyWimseRequest, a function for requests signed the way the IETF's WIMSE drafts describe, accepted a signed request whose body had been cut out on the way. None of our gates calls it.",
+        "The fifth was in all of our gates: they gave different answers when part of a passport was written in the wrong form. They now read it through one table of what each part must be, and a new check asks all three of them and the browser's copy about 11,300 questions. They give one answer to each, but for 39 that we list with their reasons.",
+        "After the upgrade, a WebSocket client that sends no passport is refused, and so is a passport sent in padded base64, which the Node and edge gates used to take. If you call verifyWimseRequest, pass it the raw body. The changelog lists the rest of what you may notice."
       ],
       "proof": [
         {
@@ -25,12 +27,16 @@
           "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
         },
         {
-          "label": "Incidents INC-2026-016 and INC-2026-017",
+          "label": "Incidents INC-2026-016 to INC-2026-020",
           "href": "incidents.json"
         },
         {
-          "label": "Decisions D-129 and D-131",
+          "label": "Decisions D-129, D-131, D-133 and D-134",
           "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        },
+        {
+          "label": "Everything in it",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/CHANGELOG.md"
         }
       ],
       "covers": {
@@ -39,7 +45,10 @@
         ],
         "incidents": [
           "INC-2026-016",
-          "INC-2026-017"
+          "INC-2026-017",
+          "INC-2026-018",
+          "INC-2026-019",
+          "INC-2026-020"
         ]
       }
     },
