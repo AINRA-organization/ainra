@@ -299,7 +299,8 @@ does not move a passport to another registrar: that takes the operator's signatu
 - **Whoever ran a registrar made by `ainra init` as a real one.** That command is for trying things out: the registrar's
   own keys follow from its id, or from the number given with `--seed`. Since 0.8.0 `registrar-box` was meant to refuse
   such keys on a real clock. It knew one form of the seed and `ainra init` writes another, so about every second id
-  passed, `registrar-07` among them. Everything such a registrar signed can be forged. We know of nobody who did this.
+  passed, `registrar-07` among them, and so did every number given with `--seed`. Everything such a registrar signed can
+  be forged. We know of nobody who did this.
 - **Not affected:** on a registrar with keys of its own, passports from `registrar-box` 0.5.0 or later on a real clock,
   and every key an agent brought, until the command, or `registrar-box` on a pinned clock, renewed its passport.
 
@@ -317,10 +318,10 @@ class is MEDIUM: a weakness on the secret side while no production key exists.
 
 **What you should do.** Take the command from the next release when it is out. Until then, issue with `registrar-box` on
 a real clock and not with the command. If passports of yours are affected, revoke them and issue new ones. If you ran a
-registrar made by `ainra init` as a real one, start a new one in a new data directory and have it accredited again. For
-an agent that signs its requests, always issue for the key it made itself, through `registrar-box`: a key that the
-registrar makes, at issue or at a renewal, never reaches the agent. Keeping an agent's own key through a renewal comes
-in a later release.
+registrar made by `ainra init` as a real one, make a new one: let `registrar-box` make it in a new data directory.
+`ainra init` would give it the same keys again. Then have it accredited anew. For an agent that signs its requests,
+always issue for the key it made itself, through `registrar-box`: a key that the registrar makes, at issue or at a
+renewal, never reaches the agent. Keeping an agent's own key through a renewal comes in a later release.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

@@ -4724,7 +4724,7 @@ of the registrar's id (INC-2026-022). Anybody could compute the secret half. The
 the same output each time. D-064 took the seed away on a real clock, and D-107 gave the TEST network keys of its own on
 a pinned one, and neither looked at the passport keys there. D-104 has `registrar-box` refuse registrar keys that come
 from the id on a real clock. It compared the seed with the id's hash, and `ainra init` sets that hash's lowest bit, so
-about every second id passed.
+about every second id passed, and every number given with `--seed`.
 
 *Decision:*
 

@@ -8,7 +8,7 @@ local, zero telemetry. (`make issue-first` wraps the first three; this is the fu
 cargo build --release -p ainra-cli-rs           # once; binary at ./target/release/ainra
 ainra=./target/release/ainra
 
-$ainra init my-registrar registrar-07            # a persistent registrar (keys + log + status live in the dir)
+$ainra init my-registrar registrar-07            # a registrar to try things out (keys + log + status live in the dir)
 $ainra issue my-registrar --operator acme --lineage assistant --version 1.0.0 --tier L2 --cap read:data
 $ainra verify my-registrar ainra:registrar-07:acme:assistant@1.0.0
 $ainra revoke my-registrar ainra:registrar-07:acme:assistant@1.0.0
@@ -24,6 +24,9 @@ VALID
 revoked ainra:registrar-07:acme:assistant@1.0.0 — signed delta seq 0 → 1
 INVALID (revoked)
 ```
+
+**For trying things out only.** `ainra init` makes the registrar's keys from its id, so anybody can compute them (D-142). A
+registrar for real passports is made by `registrar-box`: see the [registrar kit](../../kits/registrar/README.md).
 
 More: `ainra renew <dir> <sub> --version 1.0.1` (ADR-017, add `--dry-run` to preview), `ainra list <dir>`,
 `ainra events <registry.json>` (the [verdict event](../PRESENTATION.md) per record), `ainra demo` (one-process end

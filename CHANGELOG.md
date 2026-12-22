@@ -93,8 +93,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   those passports and issue new ones. Neither the command nor `registrar-box` keeps a copy of a key it makes: for an
   agent that signs its requests, issue for the agent's own key.
 - `registrar-box` on a real clock no longer starts a registrar made by `ainra init`, whose own keys anybody can compute.
-  It was meant to refuse them since 0.8.0 and let about every second id through. Start a new registrar in a new data
-  directory.
+  It was meant to refuse them since 0.8.0 and let about every second id through, and every `--seed`. For a new
+  registrar, let `registrar-box` make it in a new data directory. `ainra init` would give it the same keys again.
 
 ### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
 

@@ -451,8 +451,8 @@ fn main() {
     // before the 2026-11-07 fix, from a drill or from `ainra init`, and must be made anew (a new data directory,
     // re-accredited). This used to compare the seed with the id's hash alone. `ainra init` sets that hash's lowest bit,
     // so about every second id passed, registrar-07 among them; and a number from `--seed` can be tried out (D-142).
-    // `AINRA_TEST_DERIVED_KEYS=1` is the one exception: the TEST-ROOT wall-clock drill (`make live-up`) runs
-    // registrar-07 on purpose with the key the published TEST directory accredits. Never on a production network.
+    // `AINRA_TEST_DERIVED_KEYS=1` is the one exception: a drill that needs the same keys each time says so by name. Never
+    // on a production network. (`make live-up` has had keys of its own since D-107.)
     let test_derived = std::env::var("AINRA_TEST_DERIVED_KEYS").ok().as_deref() == Some("1")
         && std::env::var("AINRA_NETWORK").ok().as_deref() != Some("production");
     if test_derived && !clock_pinned() && rb.seed_u64().is_some() {
