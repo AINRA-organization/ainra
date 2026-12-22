@@ -238,10 +238,41 @@
       "opened": "2026-12-09",
       "disclosed": "2026-12-10",
       "fixed": "2026-12-10",
-      "released": null,
+      "released": {
+        "version": "0.10.2",
+        "date": "2026-12-15"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a crafted passport could crash the Rust engine"
+      }
+    },
+    {
+      "id": "INC-2026-016",
+      "class": "HIGH",
+      "surface": "PyPI ainra: AinraGate and AinraLinkGate in every release up to 0.10.2, for apps that serve WebSockets behind them. The Node and edge gates are not affected",
+      "title": "D-129: the Python gates passed WebSocket connections to the app without checking them",
+      "opened": "2026-12-21",
+      "disclosed": "2026-12-23",
+      "fixed": "2026-12-23",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: the Python gates did not check WebSockets"
+      }
+    },
+    {
+      "id": "INC-2026-017",
+      "class": "HIGH",
+      "surface": "PyPI ainra 0.10.0 to 0.10.2: a gate built from a signed directory in which a registrar binds its chains. The core, @ainra/sdk and @ainra/edge are not affected",
+      "title": "D-131: a Python gate did not ask a delegation chain for its delegators' passports",
+      "opened": "2026-12-21",
+      "disclosed": "2026-12-23",
+      "fixed": "2026-12-23",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a Python gate accepted a delegation chain without its passports"
       }
     }
   ],

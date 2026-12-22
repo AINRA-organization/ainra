@@ -14,7 +14,7 @@ AINRA is security-critical infrastructure: it is a **root of trust**. We treat i
 
 ## Supported versions
 
-The two newest minor lines receive security fixes, as patch releases of each: today **0.10.x** and **0.9.x**. Older
+The two newest minor lines receive security fixes, as patch releases of each: today **0.11.x** and **0.10.x**. Older
 lines get none, and a fix that cannot be made without a rule change ships in the newest line only. A security fix is
 released together with its post-mortem below and its entry in the [incident log](site/incidents.json), never ahead of
 a fixed release. Every release, and how a change becomes one, is described in
@@ -86,6 +86,49 @@ Every fixed security bug in this project has received the same treatment, and yo
 The historical examples in "Our posture" above are exactly that record: each one is a vector in the corpus and a
 decision in the log. That is the standard your report will be held to — and the reason a good report here is
 permanent, not just patched.
+
+## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, D-129, fixed in 0.10.3 and 0.11.0)
+
+**What was wrong.** `AinraGate` and `AinraLinkGate` in the PyPI package `ainra` looked only at HTTP requests. A server
+hands an app its WebSocket connections separately, and the gates passed those on without looking for a passport. Every
+release up to 0.10.2 does this.
+
+**What it allowed.** Where an app serves WebSockets behind one of these gates, anybody could open one: no passport, a
+revoked one or a forged one. HTTP routes in the same app were always checked. The Node middleware never sees WebSocket
+upgrades; check those in your `upgrade` handler. The edge gate always checked them.
+
+**How it was found.** By us, on 21 December 2026, while teaching the gates to cut an answer that is still open when its
+agent is switched off. The gate checked `scope["type"] != "http"` and passed the rest on, which is right for a server's
+start and stop messages and wrong for a connection. Nothing in our tests opened a WebSocket.
+
+**The fix.** A WebSocket handshake is checked as a request is, and refused before the app sees it (D-129). A kind of
+connection the gate does not know raises an error instead of passing. Seven tests hold it on this line, and each failed before.
+
+**What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line. Until you have,
+check a passport yourself on every WebSocket route, or do not serve WebSockets behind these gates. After you upgrade, a
+WebSocket client that sends no passport will be refused.
+
+## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, D-131, fixed in 0.10.3 and 0.11.0)
+
+**What was wrong.** When one agent acts for another, a registrar can bind its chains: the directory then says that each
+delegator must show its own passport (D-113). The Python package `ainra`, from 0.10.0 to 0.10.2, dropped that field
+while reading the signed directory, so a gate built from one never applied the rule.
+
+**What it allowed.** Such a gate accepted a chain that arrived without its delegators' passports, so it could not see
+that a delegator had expired or did not match. It also refused honest chains that did carry them. Nobody could forge a
+passport this way: the passport shown was still checked in full. The one published directory with the field is our test
+network's, where `registrar-07` binds its chains from leaf 7 on. The Rust core, `@ainra/sdk` and `@ainra/edge` read the
+field correctly.
+
+**How it was found.** By us, on 21 December 2026, reading the same function for another change. The rule had test
+vectors and Python passed them, but those vectors write the trust list out by hand. None reached the rule through a
+signed directory, which is how a gate gets it.
+
+**The fix.** The field is carried, and three new vectors put the question through a signed directory (D-131). On
+this line they stand beside the Python tests, and the published corpus is unchanged.
+
+**What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line. Until you have,
+know that a Python gate does not ask a delegation chain for its delegators' passports; the Node and edge gates do.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

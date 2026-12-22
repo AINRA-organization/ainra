@@ -243,6 +243,10 @@ app = AinraGate(app, verifier, require_signature=True, seen_nonce=cache.seen, st
 - The request-signature profile is the one `ainra-core` generates `vectors/v1-presentation` from, and this package
   agrees with it on every vector (`make diff`).
 
+**A WebSocket handshake is a request** (D-129). Both gates check it like any other and refuse it before your app sees
+it. Releases up to 0.10.2 passed WebSockets on without a check. Send the bundle ahead (send-once, above) and name it in
+the handshake: a whole passport in the header is large for some servers.
+
 ## Be the agent (D-071)
 
 An agent written in Python can make the whole journey with this package. Keys stay with you: every function that

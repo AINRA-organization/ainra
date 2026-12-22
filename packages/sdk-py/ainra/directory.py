@@ -68,6 +68,11 @@ def _verify_directory(v: dict) -> dict:
             cut = e.get("distrust_from_leaf")
             if b64f(e.get("distrust_root"), 32) is None or not isinstance(cut, int) or isinstance(cut, bool):
                 return _reject()
+        # A cutoff is a log position or it is absent; the core refuses the whole directory over anything else (D-131).
+        for field in ("distrust_from_leaf", "chains_bound_from_leaf"):
+            cut = e.get(field)
+            if cut is not None and (type(cut) is not int or not 0 <= cut < 2**64):
+                return _reject()
         reg = e["registrar"]
         if prev is not None and not (prev < reg):
             return _reject()  # unsorted or duplicate

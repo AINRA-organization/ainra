@@ -10,6 +10,23 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.10.3] — 2026-12-23
+
+The release commit; its board is `docs/releases/v0.10.3-board.md`. A security release for the Python package on the 0.10
+line (incidents INC-2026-016 and INC-2026-017, both HIGH), beside 0.11.0, published to npm (under the tag `line-0.10`, so
+`latest` stays on 0.11) and PyPI from the tag on the operator's instruction. Two changes:
+- **the Python gates check WebSockets** (D-129): `AinraGate` and `AinraLinkGate` passed WebSocket connections to the app
+  unchecked, in every release up to 0.10.2. A handshake is now checked like any request and refused before the app sees
+  it. A WebSocket client that sends no passport will stop working.
+- **a Python gate asks a delegation chain for its delegators' passports** (D-131): from 0.10.0 to 0.10.2 a gate built
+  from a signed directory dropped `chains_bound_from_leaf`. A directory entry whose cutoff is not a log position is now
+  refused, as the core always did.
+
+The Node and edge gates were not affected by either fault, and their code is the same as in 0.10.2; they move to 0.10.3
+only to keep the five versions together. Both post-mortems are in `SECURITY.md`.
+
+Versions 0.10.2 → 0.10.3 in the five packages.
+
 ## [0.10.2] — 2026-12-14
 
 The release commit; its board is `docs/releases/v0.10.2-board.md`. A security release (incident INC-2026-015,

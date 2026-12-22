@@ -4316,3 +4316,49 @@ check still pass; `git grep` finds the old owner only in the stated exceptions.
 
 *Status:* ACCEPTED 2026-11-25, on the maintainer's request of that day and the maintainer's choice of name. The
 maintainer transferred the repositories on 25 November 2026; this change is pushed after that.
+
+> D-127, D-128 and D-130 belong to the newer line (0.11). The two decisions below are security fixes and stand on both.
+
+## D-129 — The Python gates check WebSockets
+
+*Problem:* `AinraGate` and `AinraLinkGate` handed every ASGI scope that was not `http` to the app unchecked. That is
+right for `lifespan` and wrong for `websocket`: an app that served both was open to anybody on its WebSocket routes, and
+nothing said so. In every release up to 0.10.2. Found by us on 21 December 2026 while building D-128.
+
+*Decision:* a WebSocket handshake is a request. It is checked as one, signature and send-once included, and refused
+before the app sees it: with the usual 403, reason and verdict where the server can answer a handshake
+(`websocket.http.response`), otherwise by closing it unaccepted with 1008, which servers turn into a 403. Only
+`lifespan` passes unchecked. A scope type the gate does not know raises.
+
+*What changes for an integrator:* a WebSocket client that sent no passport worked before and is refused now. The Node
+middleware never sees upgrades (Connect does not pass them on), so check those in your `upgrade` handler; the edge gate
+always checked them, because there an upgrade is an ordinary `Request`.
+
+*Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its seven tests on this line failed on the code before.
+
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 and 0.10.3 on the owner's word of
+that day.
+
+## D-131 — A Python gate reads the chain rule out of the directory
+
+*Problem:* `Verifier.from_directory` copies each directory entry field by field, and `chains_bound_from_leaf` (D-113)
+was not among them. The rule itself was in `ainra.verify` and passed its vectors, whose anchors are written out by hand.
+A gate built from a signed directory never applied it: a delegation chain without its parties' passports was accepted,
+and an honest one that carried them was refused. From 0.10.0 to 0.10.2. Found by us on 21 December 2026, reading the
+same function for D-130. The core, the TypeScript SDK and the edge gate were right.
+
+*Decision:* the field is carried, and three gate vectors ask the question through a signed directory: g54 (parties
+shown), g55 (left out), g56 (each at the other's hop). The Python gate failed all three before. On the
+0.10 line the vectors stand in `packages/sdk-py/tests/data`, and the published corpus is unchanged.
+
+*The lesson:* this function had dropped fields before (the status key, its address and the distrust cutoff). A rule is
+not shipped until a vector reaches it the way a gate does, so a new directory field needs a `v1-gate` vector, not only a
+`v1` one.
+
+*Also fixed with it:* an entry whose `distrust_from_leaf` was not a log position (`-1`, `"0"`) was read by the
+TypeScript SDK as no cutoff at all, and turned into a number by the Python one. The core always refused the directory.
+On this line the Python package now does too (g57; g58 for `chains_bound_from_leaf`); the TypeScript SDK does from
+0.11.0. Only the root could have signed one, and it never has.
+
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 and 0.10.3 on the owner's word of
+that day.

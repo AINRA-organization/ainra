@@ -246,6 +246,9 @@ class Verifier:
                 "distrust_from_leaf": e.get("distrust_from_leaf"),
                 # D-111: the log head pinned beside the cutoff (shape checked when the directory was accepted).
                 "distrust_root": e.get("distrust_root"),
+                # D-113: from which log position a chain's parties are bound to their own passports. Dropped here until
+                # 0.10.2, so a gate built from a directory never asked for them (D-131, vectors g54 to g56).
+                "chains_bound_from_leaf": e.get("chains_bound_from_leaf"),
                 "status_ed25519": e.get("status_ed25519"),
                 "status_mldsa65": e.get("status_mldsa65"),
                 "status_uri": e.get("status_uri"),
