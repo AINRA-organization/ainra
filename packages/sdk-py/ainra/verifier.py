@@ -24,10 +24,11 @@ from . import reasons as R
 from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
 from ._b64 import encode as b64e
-from ._canon import CanonError, canon_bytes
+from ._canon import CanonError, canon_bytes, readable
 from ._crypto import ed25519_verify, mldsa65_verify
 from .directory import verify_directory
 from .verdict import Verdict, invalid
+from .verify import claims_error, shape_error, unpack_status
 from .verify import verify as _verify
 
 
@@ -59,11 +60,15 @@ def _authenticate_status(anchors: dict, pres: dict, mandatory: bool = True) -> s
         # authenticated → fail closed, exactly as the TS SDK does. From the raw constructor the caller supplied
         # anchors without one on purpose (the trusted-input mode) — see the note on `_anchors_authenticated`.
         return R.STALE_STATUS if mandatory else None
+    entry = claims.get("status")
+    entry = entry.get("status_list") if isinstance(entry, dict) else None
+    if not isinstance(entry, dict) or not isinstance(entry.get("uri"), str):
+        return None  # a passport with no readable status member is malformed: the main path's business, never a raise
+    claimed = entry.get("uri")
     uri = pres.get("status_uri")
     sig_ed, sig_ml = pres.get("status_sig_ed25519"), pres.get("status_sig_mldsa65")
     if not isinstance(uri, str) or not isinstance(sig_ed, str) or not isinstance(sig_ml, str):
         return R.STALE_STATUS
-    claimed = ((claims.get("status") or {}).get("status_list") or {}).get("uri")
     if uri != info.get("status_uri") or claimed != info.get("status_uri"):
         return R.STALE_STATUS
     ed, ml = b64f(sig_ed, 64), b64d(sig_ml)
@@ -110,6 +115,8 @@ def _authenticate_currency(anchors: dict, pres: dict, now: int, seq_seen: dict, 
     fh, wc = pres.get("fresh_head"), pres.get("status_delegate_cert")
     if not isinstance(fh, dict) or not isinstance(wc, dict):
         return R.STALE_STATUS  # required in currency mode: an absent head cannot downgrade it
+    if not readable(fh) or not readable(wc):
+        return R.STALE_STATUS  # the core reads each as a record of its own
     seq, ts = fh.get("seq"), fh.get("ts")
     if type(seq) is not int or seq < 0 or type(ts) is not int or not isinstance(fh.get("uri"), str):
         return R.STALE_STATUS
@@ -294,7 +301,15 @@ class Verifier:
         # have a REVOKED passport verify VALID. Demonstrated in the M30 review against the shipped middleware.
         # The frozen 9-step verify still receives status bits as a trusted input (exactly like `now`) — the
         # authentication belongs here in the GA layer, which is where TS puts it too.
+        # The core reads the presentation as typed fields and the passport's own shape before it looks at any status.
+        first = shape_error(pres) or claims_error(pres)
+        if first is not None:
+            return first
         bad = _authenticate_status(self._anchors, pres, self._status_mandatory)
+        # As the core's `readable`: a list that cannot be read as it declares itself is no status at all. That is said
+        # before the time window or anything else is asked.
+        if bad is None and unpack_status(pres.get("status_len"), pres.get("status_list")) is None:
+            bad = R.STALE_STATUS
         if bad is None and self._currency:
             bad = _authenticate_currency(self._anchors, pres, now, self._seq_seen, self._revoked)
         if bad is not None:

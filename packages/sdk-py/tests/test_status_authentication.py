@@ -19,6 +19,7 @@ import pathlib
 import unittest
 import zlib
 
+from ainra._canon import canon_bytes
 from ainra import Verifier
 from ainra.verify import verify as verify_primitive
 
@@ -154,6 +155,123 @@ class TestDirectoryPolicyIsCarried(unittest.TestCase):
             self.assertIn("status_ed25519", info, f"{reg}: status key dropped — revocations cannot be authenticated")
             self.assertIn("status_uri", info, f"{reg}: status URI dropped — the triple binding cannot be checked")
             self.assertIn("distrust_from_leaf", info, f"{reg}: D-044 graduated-distrust cutoff dropped")
+
+    def test_no_field_of_a_directory_entry_is_dropped(self):
+        # A field the root signs and this package never copies is a rule nobody applies (D-131). The names on the right
+        # are where each one goes.
+        kept = {"registrar": None, "issuer_ed25519": "issuer_key", "issuer_mldsa65": "issuer_key",
+                "log_root_slh": "log_root_key"}
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        info = next(iter(v._anchors.values()))
+        rust = (ROOT / "crates/ainra-core/src/directory.rs").read_text()
+        body = rust.split("pub struct DirectoryEntry {", 1)[1].split("\n}", 1)[0]
+        fields = [ln.split("pub ", 1)[1].split(":", 1)[0] for ln in body.splitlines() if ln.strip().startswith("pub ")]
+        self.assertGreaterEqual(len(fields), 10)
+        for f in fields:
+            where = kept.get(f, f)
+            if where is not None:
+                self.assertIn(where, info, f"{f}: the core's directory entry has it and from_directory drops it")
+
+    def test_a_malformed_log_position_refuses_the_directory(self):
+        # The roots here are the test's own, so that a directory with a malformed entry is truly signed.
+        from unittest import mock
+        import ainra.directory as d
+        for field in ("distrust_from_leaf", "chains_bound_from_leaf"):
+            # null is the core's `None`: read as left out, which is also the form the roots must have signed (D-133).
+            for value, good in ((None, True), ("0", False), (-1, False), (True, False), (1.5, False), (2 ** 64, False),
+                                (0, True), (7, True)):
+                doc = json.loads(json.dumps(self.directory))
+                doc["entries"][0][field] = value
+                with mock.patch.object(d, "canon_bytes", lambda _: b"m"), \
+                        mock.patch.object(d, "ed25519_verify", lambda *_: True), \
+                        mock.patch.object(d, "slh_dsa_sha2_128s_verify", lambda *_: True):
+                    v = Verifier.from_directory(doc, self.roots["root_ed25519"], self.roots["root_slh"])
+                self.assertEqual(v is not None, good, f"{field}: {value!r}")
+
+    def test_a_status_member_of_the_wrong_shape_is_an_answer_and_not_an_exception(self):
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))
+        ref = c["status"]["status_list"]
+        for status in ("x", ["a"], 5, {"status_list": "x"}, {}, *({"status_list": {**ref, **odd}} for odd in (
+                {"idx": -1}, {"idx": True}, {"idx": "0"}, {"uri": 5}))):
+            # Canonical, or the bytes alone would be refused and the member never looked at.
+            claims = base64.urlsafe_b64encode(canon_bytes({**c, "status": status})).rstrip(b"=").decode()
+            for forged in ({}, {"status_sig_ed25519": bundle["status_sig_mldsa65"][:86]}):
+                for cur in (False, True):
+                    w = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"],
+                                                currency=cur)
+                    got = w.verify({**bundle, **forged, "claims": claims}, now).reason
+                    # The passport's own shape first, as the core and TypeScript read it: never stale_status.
+                    self.assertEqual(got, "schema_violation", (status, forged, cur))
+
+    def test_a_field_nobody_defined_is_refused(self):
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))
+        for where in ("top", "authority", "status", "status_list", "log", "keys"):
+            d = json.loads(json.dumps(c))
+            {"top": d, "authority": d["authority"], "status": d["status"], "status_list": d["status"]["status_list"],
+             "log": d["log"], "keys": d["keys"][0]}[where]["zz_extra"] = 1
+            claims = base64.urlsafe_b64encode(canon_bytes(d)).rstrip(b"=").decode()
+            self.assertEqual(v.verify({**bundle, "claims": claims}, now).reason, "schema_violation", where)
+
+    def test_a_member_of_the_wrong_type_is_refused_as_the_core_refuses_it(self):
+        """Every member typed as passport.rs's serde structs type it, before the status list or any signature is read:
+        with an honest list and with a forged one, the answer is the core's schema_violation."""
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        forged = {**bundle, "status_sig_ed25519": "A" * 86}
+        c = json.loads(base64.urlsafe_b64decode(bundle["claims"] + "=="))
+        hop = {"from": c["sub"], "to": c["sub"], "granted": [], "exp": c["exp"], "sig_ed25519": "AA",
+               "sig_mldsa65": "AA", "sig_child_ed25519": "AA", "sig_child_mldsa65": "AA", "log_leaf": "AA"}
+        cases = {
+            "keys []": {"keys": []},
+            "a key without mldsa65": {"keys": [{"ed25519": c["keys"][0]["ed25519"]}]},
+            "capabilities [5]": {"capabilities": [5]},
+            "log.leaf 5": {"log": {**c["log"], "leaf": 5}},
+            "authority without principal_proof": {"authority": {"class": c["authority"]["class"]}},
+            "mandates null": {"mandates": None},
+            "mandates {}": {"mandates": {}},
+            "transfer_history null": {"transfer_history": None},
+            "act_chain null": {"act_chain": None},
+            "scope_ceiling missing": {"scope_ceiling": "__drop__"},
+            "cnf missing": {"cnf": "__drop__"},
+            "iss 5": {"iss": 5},
+            "tier 5": {"tier": 5},
+            "status_list.idx text": {"status": {"status_list": {**c["status"]["status_list"], "idx": "0"}}},
+            "a hop's exp text": {"act_chain": [{**hop, "exp": "1"}]},
+            "a hop's grant [5]": {"act_chain": [{**hop, "granted": [5]}]},
+            "a hop without log_leaf": {"act_chain": [{k: x for k, x in hop.items() if k != "log_leaf"}]},
+            "a mandate's id 5": {"mandates": [{"id": 5}]},
+            "a mandate's parent 5": {"mandates": [{"id": "a", "parent": 5}]},
+            "prev_leaf 5": {"prev_leaf": 5},
+            "exp at nbf": {"exp": c["nbf"]},
+            "a bad subject and capabilities [5]": {"sub": "x", "capabilities": [5]},
+        }
+        for name, change in cases.items():
+            d = {**c, **change}
+            d = {k: x for k, x in d.items() if x != "__drop__"}
+            claims = base64.urlsafe_b64encode(canon_bytes(d)).rstrip(b"=").decode()
+            for b in (bundle, forged):
+                self.assertEqual(v.verify({**b, "claims": claims}, now).reason, "schema_violation", name)
+        # validate_structure comes after the typed decode and checks the names first, as the core does
+        for name, change in {"a bad subject and keys []": {"sub": "x", "keys": []},
+                             "a bad subject and exp before nbf": {"sub": "x", "exp": c["nbf"] - 1},
+                             "a well-typed hop with a bad name": {"act_chain": [{**hop, "from": "x"}]}}.items():
+            claims = base64.urlsafe_b64encode(canon_bytes({**c, **change})).rstrip(b"=").decode()
+            self.assertEqual(v.verify({**bundle, "claims": claims}, now).reason, "name_malformed", name)
+
+    def test_a_status_field_of_the_wrong_type_is_malformed_before_anything_else(self):
+        v = Verifier.from_directory(self.directory, self.roots["root_ed25519"], self.roots["root_slh"])
+        now = json.loads((ART / "meta.json").read_text())["now"]
+        bundle = json.loads((ART / "bundle-valid.json").read_text())
+        for field, value in (("status_len", "8"), ("status_issued_at", -1), ("status_issued_at", 1.5),
+                             ("status_list", None), ("status_uri", 5), ("status_sig_ed25519", "\ud800"),
+                             ("status_len", True)):
+            self.assertEqual(v.verify({**bundle, field: value}, now).reason, "schema_violation", (field, value))
 
     def test_the_shipped_verifier_kit_bundle_verifies(self):
         """The artifacts an external verifier is handed must actually verify in this SDK."""

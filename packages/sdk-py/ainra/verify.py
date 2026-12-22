@@ -34,6 +34,10 @@ from ._crypto import (
     slh_dsa_sha2_128s_verify,
 )
 from ._merkle import leaf_hash, root_from_inclusion
+from ._wire import bundle_decodes, bundle_ok, checkpoint_body
+from ._wire import text as _s
+from ._wire import texts as _strs
+from ._wire import u64 as _u64
 from ._name import parse_issuer, parse_issuer_parts, parse_subject
 from .verdict import Verdict, invalid, valid
 
@@ -101,9 +105,42 @@ def pinned_head_holds(anchor: dict, checkpoint: dict):
     return R.REGISTRAR_DISTRUSTED
 
 
+def unpack_status(status_len, status_list):
+    """The core's ``readable`` (``StatusList::decode``): the packed bits of a list read as it declares itself, or None.
+
+    BOUND THE INFLATE BY WHAT THE LIST DECLARES, both ways. ``ainra-core`` caps the output at ``need + 8``
+    (status.rs:117) and the TS SDK at ``maxOutputLength: need + 8`` (index.ts:300). This SDK once capped at a flat
+    2 MiB regardless of ``bit_len``, AND ``decompressobj.decompress(data, max_length)`` TRUNCATES rather than raising —
+    so the oversize never surfaced. A 64 KB header inflating to 64 MB of zeros therefore delivered a huge all-clear
+    bitmap: the revoked bit read 0 and a REVOKED passport verified VALID, on top of the memory amplification. The M30
+    review found this one layer below the short-list guard added earlier in the same milestone — a fix that bounded
+    only from below. FAIL CLOSED past the delivered bytes too: declaring a long ``bit_len`` and delivering a short
+    list must not buy a free all-clear for every index past the bytes actually sent."""
+    if not _u64(status_len) or status_len > MAX_STATUS_BITS:
+        return None
+    packed = b64d(status_list)
+    if packed is None:
+        return None
+    declared_bytes = (status_len + 7) // 8
+    try:
+        d = zlib.decompressobj()
+        bits = d.decompress(packed, declared_bytes + 8)
+        # Anything still buffered means the stream wanted MORE than the declared list can hold. Truncation is
+        # silent here, so the leftover is the only signal that it happened.
+        if d.unconsumed_tail or not d.eof:
+            return None
+    except Exception:
+        return None
+    if len(bits) < declared_bytes:
+        return None
+    return bits
+
+
 def verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     """Verify a passport presentation, returning a :class:`Verdict`."""
     try:
+        if not bundle_ok(presentation) or not bundle_decodes(presentation):
+            return invalid(R.SCHEMA_VIOLATION)
         return _verify(anchors, presentation, now)
     except Exception:
         # A verifier must never throw: any unforeseen structural break is an
@@ -111,7 +148,107 @@ def verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         return invalid(R.SCHEMA_VIOLATION)
 
 
-def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
+# The fields each claims object may carry: anything else is refused, as the core's serde structs refuse it.
+_ALLOWED_TOP = frozenset(("vct", "iss", "sub", "nbf", "exp", "authority", "tier", "capabilities", "scope_ceiling",
+                          "keys", "cnf", "status", "log", "act_chain", "mandates", "mandates_root", "mandates_size",
+                          "transfer_history", "prev_leaf"))
+_ALLOWED = {"authority": frozenset(("class", "principal_proof")), "key": frozenset(("ed25519", "mldsa65")),
+            "status": frozenset(("status_list",)), "ref": frozenset(("idx", "uri")),
+            "log": frozenset(("leaf", "root", "checkpoint")),
+            "hop": frozenset(("from", "to", "granted", "exp", "sig_ed25519", "sig_mldsa65", "sig_child_ed25519",
+                              "sig_child_mldsa65", "log_leaf")),
+            "mandate": frozenset(("id", "parent")), "top": _ALLOWED_TOP}
+
+
+def _only(o, kind: str) -> bool:
+    return isinstance(o, dict) and all(k in _ALLOWED[kind] for k in o)
+
+
+def _fits(o, kind: str, need=(), may=()) -> bool:
+    """``o`` decodes as the core's serde struct ``kind``: an object naming nothing else (``deny_unknown_fields``), each
+    member in ``need`` present and of its type, each one in ``may`` (``#[serde(default)]`` or ``Option``) missing or of
+    its type. A ``Vec`` with a default may be missing but not null; an ``Option`` may be null."""
+    return (_only(o, kind) and all(f in o and t(o[f]) for f, t in need)
+            and all(f not in o or t(o[f]) for f, t in may))
+
+
+# The passport's members as passport.rs types them (mandate.rs for `MandateNode`).
+_KEY_T = (("ed25519", _s), ("mldsa65", _s))
+_HOP_T = (("from", _s), ("to", _s), ("granted", _strs), ("exp", _u64), ("sig_ed25519", _s), ("sig_mldsa65", _s),
+          ("sig_child_ed25519", _s), ("sig_child_mldsa65", _s), ("log_leaf", _s))
+_TOP_NEED = (
+    ("vct", _s), ("iss", _s), ("sub", _s), ("nbf", _u64), ("exp", _u64),
+    ("authority", lambda a: _fits(a, "authority", (("class", lambda c: _s(c) and c in CLASSES),
+                                                   ("principal_proof", _s)))),
+    ("tier", lambda t: _s(t) and t in TIERS), ("capabilities", _strs), ("scope_ceiling", _strs),
+    ("keys", lambda ks: isinstance(ks, list) and all(_fits(k, "key", _KEY_T) for k in ks)),
+    ("cnf", lambda _: True),  # serde_json::Value: any JSON, null included, but present
+    ("status", lambda st: _fits(st, "status", (("status_list", lambda r: _fits(r, "ref", (("idx", _u64),
+                                                                                         ("uri", _s)))),))),
+    ("log", lambda lg: _fits(lg, "log", (("leaf", _s), ("root", _s), ("checkpoint", _s)))),
+)
+_TOP_MAY = (
+    ("act_chain", lambda c: isinstance(c, list) and all(_fits(h, "hop", _HOP_T) for h in c)),
+    ("mandates", lambda m: isinstance(m, list) and all(_fits(n, "mandate", (("id", _s),),
+                                                             (("parent", lambda x: x is None or _s(x)),)) for n in m)),
+    ("mandates_root", lambda x: x is None or _s(x)), ("mandates_size", lambda x: x is None or _u64(x)),
+    ("transfer_history", lambda t: isinstance(t, list)), ("prev_leaf", lambda x: x is None or _s(x)),
+)
+
+
+def _typed_error(claims):
+    """The core's typed decode of the claims (``serde_json::from_slice::<Passport>``): ``schema_violation`` or None."""
+    return None if _fits(claims, "top", _TOP_NEED, _TOP_MAY) else R.SCHEMA_VIOLATION
+
+
+def _structure_error(c: dict):
+    """``Passport::validate_structure`` over claims that already decode, in its order: a reason or None."""
+    if c["vct"] != VCT:
+        return R.SCHEMA_VIOLATION
+    sub = parse_subject(c["sub"])
+    if sub is None or parse_issuer(c["iss"]) is None:
+        return R.NAME_MALFORMED
+    # The subject names the registrar, operator and lineage that signed it (D-104): trust comes from the issuer alone.
+    if (sub.registrar, sub.operator, sub.lineage) != parse_issuer_parts(c["iss"]):
+        return R.NAME_MALFORMED
+    if not c["keys"] or any(not k["ed25519"] or not k["mldsa65"] for k in c["keys"]):
+        return R.SCHEMA_VIOLATION
+    if c["exp"] <= c["nbf"]:
+        return R.SCHEMA_VIOLATION
+    chain = c.get("act_chain", [])
+    for hop in chain:
+        if not all(hop[k] for k in ("sig_ed25519", "sig_mldsa65", "sig_child_ed25519", "sig_child_mldsa65",
+                                    "log_leaf")):
+            return R.SCHEMA_VIOLATION
+        if parse_subject(hop["from"]) is None or parse_subject(hop["to"]) is None:
+            return R.NAME_MALFORMED
+    # The chain is linked: each hop starts where the last ended, and the last hop's delegate is this subject.
+    if any(h1["from"] != h0["to"] for h0, h1 in zip(chain, chain[1:])) or (chain and chain[-1]["to"] != c["sub"]):
+        return R.SCHEMA_VIOLATION
+    # ADR-017: prev_leaf, when not null, is a strict 32-byte leaf hash.
+    if c.get("prev_leaf") is not None and b64f(c["prev_leaf"], 32) is None:
+        return R.SCHEMA_VIOLATION
+    # D-013: the reserved dynamic-mandate members are refused when present. The core lets a null through as `None`;
+    # TypeScript refuses any presence, and so does this SDK, so that a null is never read as an absent field here.
+    if any(k in c for k in _RESERVED_KEYS):
+        return R.SCHEMA_VIOLATION
+    return None
+
+
+def shape_error(pres):
+    """Every member of a presentation there and of its type (``_wire``), or the bundle is malformed, first."""
+    return None if bundle_ok(pres) else invalid(R.SCHEMA_VIOLATION)
+
+
+def claims_error(presentation: dict):
+    """Steps 1 and 2 alone (decode, schema, names): what TypeScript and the core refuse before they look at status."""
+    try:
+        return _verify(None, presentation, 0, only_claims=True)
+    except Exception:
+        return invalid(R.SCHEMA_VIOLATION)
+
+
+def _verify(anchors: dict, presentation: dict, now: int, only_claims: bool = False) -> Verdict:
     if not isinstance(presentation, dict):
         return invalid(R.SCHEMA_VIOLATION)
 
@@ -138,58 +275,19 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         return invalid(R.SCHEMA_VIOLATION)
     if _forbidden_present(claims):
         return invalid(R.SCHEMA_VIOLATION)
-    if any(k in claims for k in _RESERVED_KEYS):
-        return invalid(R.SCHEMA_VIOLATION)
-    if claims.get("vct") != VCT:
-        return invalid(R.SCHEMA_VIOLATION)
+    # Steps 1 and 2 as the core's `Passport::parse_checked` takes them: first the typed decode (every member present
+    # and of the type its serde struct gives it, nothing it does not name), then `validate_structure` in its order.
+    shape = _typed_error(claims)
+    if shape is not None:
+        return invalid(shape)
 
-    # `act_chain` is NOT required. ainra-core declares it `#[serde(default)]` (passport.rs:141) — a root-issued
-    # passport with no delegation may omit it entirely, and Rust and the TS SDK both accept that. This SDK
-    # required it, so it rejected, with `schema_violation`, the very bundle shipped in the external verifier kit
-    # (kits/verifier/sample-artifacts/bundle-valid.json, which has no act_chain). The passport corpus cannot
-    # catch it: the generator always emits the field, even when empty, so the omitted case is never on the wire.
-    # Found by the M30 policy-parity harness — see docs/POLICY-PARITY.md.
-    required = (
-        "iss", "sub", "nbf", "exp", "authority", "tier", "capabilities",
-        "scope_ceiling", "keys", "status", "log", "cnf",
-    )
-    for f in required:
-        if f not in claims:
-            return invalid(R.SCHEMA_VIOLATION)
     nbf, exp = claims["nbf"], claims["exp"]
-    # u64 in Rust: a bool, a negative number or a float does not decode there (D-104).
-    if any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in (nbf, exp)):
-        return invalid(R.SCHEMA_VIOLATION)
-    authority = claims["authority"]
     caps = claims["capabilities"]
     ceiling = claims["scope_ceiling"]
     act_chain = claims.get("act_chain", [])
-    if not (
-        isinstance(authority, dict)
-        and isinstance(caps, list)
-        and isinstance(ceiling, list)
-        and isinstance(act_chain, list)
-        and isinstance(claims.get("status"), dict)
-        and isinstance(claims.get("log"), dict)
-    ):
-        return invalid(R.SCHEMA_VIOLATION)
     tier = claims["tier"]
-    if tier not in TIERS or authority.get("class") not in CLASSES:
-        return invalid(R.SCHEMA_VIOLATION)
-
-    # prev_leaf (ADR-017): null == absent; present ⇒ strict 32 bytes.
-    if "prev_leaf" in claims and claims["prev_leaf"] is not None:
-        if b64f(claims["prev_leaf"], 32) is None:
-            return invalid(R.SCHEMA_VIOLATION)
-
-    # act_chain party-key count (D-011 schema gate).
-    chain_keys = presentation.get("chain_keys") or []
+    chain_keys = presentation.get("chain_keys", [])
     n_hops = len(act_chain)
-    if n_hops == 0:
-        if len(chain_keys) != 0:
-            return invalid(R.SCHEMA_VIOLATION)
-    elif len(chain_keys) != n_hops + 1:
-        return invalid(R.SCHEMA_VIOLATION)
 
     # Identity for the verdict event (best-effort, populated as we learn it).
     sub_name = parse_subject(claims.get("sub"))
@@ -204,26 +302,13 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     def ident():
         return dict(name=name, number=number, tier=tier_out, freshness_age_s=freshness_age)
 
-    # ── Step 2: name grammar ──────────────────────────────────────────────
+    structure = _structure_error(claims)
+    if structure is not None:
+        return invalid(structure, **ident())
     reg = parse_issuer(claims.get("iss"))
-    if sub_name is None or reg is None:
-        return invalid(R.NAME_MALFORMED, **ident())
-    # The subject names the registrar, operator and lineage that signed it (D-104): trust comes from the issuer alone.
-    if (sub_name.registrar, sub_name.operator, sub_name.lineage) != parse_issuer_parts(claims.get("iss")):
-        return invalid(R.NAME_MALFORMED, **ident())
-    # Delegation hop endpoints must also be grammatical subject names.
-    for hop in act_chain:
-        if not isinstance(hop, dict):
-            return invalid(R.SCHEMA_VIOLATION, **ident())
-        if parse_subject(hop.get("from")) is None or parse_subject(hop.get("to")) is None:
-            return invalid(R.NAME_MALFORMED, **ident())
-    # The chain is linked: each hop starts where the last ended, and the last hop's delegate is this subject
-    # (passport.rs validate_structure; found missing here by the 2026-11-07 review).
-    for h0, h1 in zip(act_chain, act_chain[1:]):
-        if h1.get("from") != h0.get("to"):
-            return invalid(R.SCHEMA_VIOLATION, **ident())
-    if act_chain and act_chain[-1].get("to") != claims.get("sub"):
-        return invalid(R.SCHEMA_VIOLATION, **ident())
+
+    if only_claims:
+        return None
 
     # ── Step 3: registrar known ───────────────────────────────────────────
     anchor = anchors.get(reg) if isinstance(anchors, dict) else None
@@ -250,14 +335,24 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     ):
         return invalid(R.SIG_INVALID, **ident())
 
+    # ── Step 8: scope ceiling (before the chain, as verify.rs step 5) ──────
+    ceiling_set = set(ceiling)
+    if not set(caps).issubset(ceiling_set):
+        return invalid(R.CEILING_EXCEEDED, **ident())
+
+    # act_chain party-key count (D-011): one key per chain party, checked where verify.rs checks it, after the
+    # issuer's signature and the ceiling, so a passport refused earlier there is refused for the same reason here.
+    # One log proof per hop belongs to the same question.
+    hop_proofs = presentation["hop_proofs"]
+    if len(chain_keys) != (n_hops + 1 if n_hops else 0) or len(hop_proofs) != n_hops:
+        return invalid(R.SCHEMA_VIOLATION, **ident())
+
     hop_bodies = [canon_bytes(_hop_body(h)) for h in act_chain]
     for i, hop in enumerate(act_chain):
         p_ed = b64f(hop.get("sig_ed25519"), ED25519_SIG_LEN)
         p_ml = b64f(hop.get("sig_mldsa65"), MLDSA65_SIG_LEN)
         c_ed = b64f(hop.get("sig_child_ed25519"), ED25519_SIG_LEN)
         c_ml = b64f(hop.get("sig_child_mldsa65"), MLDSA65_SIG_LEN)
-        if None in (p_ed, p_ml, c_ed, c_ml):
-            return invalid(R.ALG_DOWNGRADE, **ident())
         parent = chain_keys[i]
         child = chain_keys[i + 1]
         p_ed_k = b64d(parent.get("ed25519")) or b""
@@ -265,52 +360,28 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
         c_ed_k = b64d(child.get("ed25519")) or b""
         c_ml_k = b64d(child.get("mldsa65")) or b""
         body = hop_bodies[i]
-        if not (
-            ed25519_verify(p_ed_k, p_ed, body)
-            and mldsa65_verify(p_ml_k, p_ml, body)
-            and ed25519_verify(c_ed_k, c_ed, body)
-            and mldsa65_verify(c_ml_k, c_ml, body)
-        ):
-            return invalid(R.SIG_INVALID, **ident())
+        # The delegator's pair whole, then the delegatee's: a missing half before a wrong one, in that order.
+        for ed_k, ed, ml_k, ml in ((p_ed_k, p_ed, p_ml_k, p_ml), (c_ed_k, c_ed, c_ml_k, c_ml)):
+            if ed is None or ml is None:
+                return invalid(R.ALG_DOWNGRADE, **ident())
+            if not (ed25519_verify(ed_k, ed, body) and mldsa65_verify(ml_k, ml, body)):
+                return invalid(R.SIG_INVALID, **ident())
 
-    # ── Step 8: scope ceiling ─────────────────────────────────────────────
-    ceiling_set = set(ceiling)
-    if not set(caps).issubset(ceiling_set):
-        return invalid(R.CEILING_EXCEEDED, **ident())
-
-    # ── Step 9: delegation narrowing (authority may only shrink) ──────────
-    allowed = ceiling_set
+    # ── Steps 9 and 10: authority and expiry may only shrink, hop by hop (``chain::narrow``) ──
+    # Within a hop widening is asked before expiry, so the reason is the same everywhere. The first grant narrows within
+    # the scope ceiling (D-104); the first hop's expiry starts the chain's, and the PASSPORT may not outlive the chain
+    # (D-052: this rule once ran the other way round here).
+    allowed, eff_exp = ceiling_set, None
     for hop in act_chain:
-        granted = set(hop.get("granted") or [])
-        if not granted.issubset(allowed):
+        granted = set(hop["granted"])
+        if not granted <= allowed:
             return invalid(R.CHAIN_WIDENING, **ident())
-        allowed = granted
-    if act_chain and not set(caps).issubset(allowed):
-        return invalid(R.CHAIN_WIDENING, **ident())
-
-    # ── Step 10: delegation expiry (each hop ≤ its delegator; the PASSPORT within the chain) ──
-    #
-    # D-052. This rule used to run in the opposite direction from ``ainra_core::chain::narrow`` and the TS SDK:
-    # it seeded ``prev_exp`` with the PASSPORT's ``exp`` and required each hop to expire before it, where the other
-    # two seed with the FIRST HOP's ``exp`` and require the passport to expire before the chain. Those are inverted
-    # rules, and a passport outliving the delegation that authorises it is the direction that matters — it is a
-    # credential claiming authority past the grant's end. Python accepted that; Rust and TS refuse it.
-    #
-    # No vector could see the split, and it is worth naming why: the generator sets every hop's ``exp`` equal to
-    # the passport's, and at equality both rules agree. A four-way differential over the whole passport corpus proved agreement
-    # on every byte it was given and had nothing to say about the case nobody generated.
-    if act_chain:
-        eff_exp = act_chain[0].get("exp")
-        if not isinstance(eff_exp, int) or isinstance(eff_exp, bool):
+        if eff_exp is not None and hop["exp"] > eff_exp:
             return invalid(R.CHAIN_EXPIRED, **ident())
-        for hop in act_chain[1:]:
-            h_exp = hop.get("exp")
-            if not isinstance(h_exp, int) or isinstance(h_exp, bool) or h_exp > eff_exp:
-                return invalid(R.CHAIN_EXPIRED, **ident())
-            eff_exp = h_exp
-        # The passport may not outlive its chain. With `now < exp` already enforced at step 3, this also makes an
-        # already-expired hop unreachable — so the explicit `now >= h_exp` test the old rule needed is not a check
-        # that was dropped, it is a check this rule makes impossible to fail.
+        allowed, eff_exp = granted, hop["exp"]
+    if act_chain:
+        if not set(caps) <= allowed:
+            return invalid(R.CHAIN_WIDENING, **ident())
         if exp > eff_exp:
             return invalid(R.CHAIN_EXPIRED, **ident())
 
@@ -326,49 +397,26 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     # ── Step 12: revocation bit ───────────────────────────────────────────
     status_len = presentation.get("status_len")
     idx = ((claims.get("status") or {}).get("status_list") or {}).get("idx")
-    if not isinstance(status_len, int) or not isinstance(idx, int):
+    if not isinstance(status_len, int) or not isinstance(idx, int) or idx < 0:
         return invalid(R.STALE_STATUS, **ident())
-    if status_len > MAX_STATUS_BITS or idx < 0 or idx >= status_len:
+    bits = unpack_status(status_len, presentation.get("status_list"))
+    if bits is None:
         return invalid(R.STALE_STATUS, **ident())
-    packed = b64d(presentation.get("status_list"))
-    if packed is None:
-        return invalid(R.STALE_STATUS, **ident())
-    # BOUND THE INFLATE BY WHAT THE LIST DECLARES, both ways.
-    #
-    # `ainra-core` caps the output at `need + 8` (status.rs:117) and the TS SDK at `maxOutputLength: need + 8`
-    # (index.ts:300). This capped at a flat 2 MiB regardless of `bit_len`, AND `decompressobj.decompress(data,
-    # max_length)` TRUNCATES rather than raising — so the oversize never surfaced. A 64 KB header inflating to
-    # 64 MB of zeros therefore delivered a huge all-clear bitmap: the revoked bit read 0 and a REVOKED passport
-    # verified VALID, on top of the memory amplification. The M30 review found this one layer below the
-    # short-list guard that was added earlier in the same milestone — a fix that bounded only from below.
-    declared_bytes = (int(status_len) + 7) // 8
-    budget = declared_bytes + 8
-    try:
-        d = zlib.decompressobj()
-        bits = d.decompress(packed, budget)
-        # Anything still buffered means the stream wanted MORE than the declared list can hold. Truncation is
-        # silent here, so the leftover is the only signal that it happened.
-        if d.unconsumed_tail or not d.eof:
-            return invalid(R.STALE_STATUS, **ident())
-    except Exception:
-        return invalid(R.STALE_STATUS, **ident())
-    # FAIL CLOSED past the delivered bytes: `ainra-core` maps every out-of-range index to Revoked
-    # (status.rs:136-141). This read `else 0` — NOT revoked — so declaring a long `bit_len` and delivering a
-    # short list bought a free all-clear for every index past the bytes actually sent.
-    if len(bits) < declared_bytes:
-        return invalid(R.STALE_STATUS, **ident())
+    # Past the list's declared length is revoked too, as in the core (status.rs): never a free all-clear.
     byte_idx = idx // 8
-    bit = (bits[byte_idx] >> (idx % 8)) & 1 if byte_idx < len(bits) else 1
+    bit = (bits[byte_idx] >> (idx % 8)) & 1 if byte_idx < len(bits) and idx < status_len else 1
     if bit:
         return invalid(R.REVOKED, **ident())
 
     # ── Step 13: mandate subtree revocation ───────────────────────────────
-    mandates = claims.get("mandates")
-    if isinstance(mandates, list) and mandates:
-        revoked = set(presentation.get("mandate_revocations") or [])
-        for m in mandates:
-            if isinstance(m, dict) and m.get("id") in revoked:
-                return invalid(R.MANDATE_REVOKED, **ident())
+    # The signed path itself first (``mandate::check_path``): it starts at a root and each mandate names the one before
+    # it. This SDK read the ids and never the path until D-133.
+    mandates = claims.get("mandates", [])
+    if [m.get("parent") for m in mandates] != ([None] + [m["id"] for m in mandates])[:len(mandates)]:
+        return invalid(R.SCHEMA_VIOLATION, **ident())
+    revoked = presentation.get("mandate_revocations") or []
+    if any(m["id"] in revoked for m in mandates):
+        return invalid(R.MANDATE_REVOKED, **ident())
 
     # ── Step 14: checkpoint signature (root or delegate) ──────────────────
     # The signed checkpoint is authenticated FIRST — it establishes the trusted
@@ -383,7 +431,10 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     if isinstance(pinned, str):
         return invalid(pinned, **ident())
     if not pinned:
-        cp_msg = canon_bytes(checkpoint)
+        try:
+            cp_msg = canon_bytes(checkpoint_body(checkpoint))
+        except CanonError:
+            return invalid(R.CHECKPOINT_INVALID, **ident())  # a size nobody can have signed
         log_root_slh = b64d(anchor.get("log_root_key")) or b""
         cs = presentation.get("checkpoint_sig") or {}
         mode = cs.get("mode")
@@ -422,9 +473,6 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     if cutoff is not None and int(presentation.get("leaf_index") or 0) >= int(cutoff):
         return invalid(R.REGISTRAR_DISTRUSTED, **ident())
     # Each delegation hop must also prove inclusion under the same checkpoint.
-    hop_proofs = presentation.get("hop_proofs") or []
-    if len(hop_proofs) != n_hops:
-        return invalid(R.NOT_LOGGED, **ident())
     for i, hop in enumerate(act_chain):
         h_leaf = b64f(hop.get("log_leaf"), 32)
         if h_leaf is None or h_leaf != leaf_hash(hop_bodies[i]):
@@ -451,6 +499,9 @@ def _verify(anchors: dict, presentation: dict, now: int) -> Verdict:
     #     with ``revoked`` from step 7, rather than an instance-layer reason pointing at the container.
     inst = presentation.get("instance")
     if inst is not None:
+        key = claims["keys"][0]
+        if b64f(key["ed25519"], 32) is None or b64d(key["mldsa65"]) is None:
+            return invalid(R.SCHEMA_VIOLATION, **ident())
         bad_inst = _verify_instance(inst, claims, leaf, now, presentation.get("audience") or "")
         if bad_inst is not None:
             return invalid(bad_inst, **ident())
@@ -536,16 +587,8 @@ def _party_claims(raw):
             return None
     except Exception:
         return None
-    if not isinstance(c, dict) or c.get("vct") != VCT or _forbidden_present(c):
-        return None
-    if any(k in c for k in _RESERVED_KEYS):
-        return None
-    for f in ("iss", "sub", "nbf", "exp", "authority", "tier", "capabilities", "scope_ceiling", "keys", "status", "log", "cnf"):
-        if f not in c:
-            return None
-    if any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in (c["nbf"], c["exp"])):
-        return None
-    if not isinstance(c["keys"], list) or not c["keys"] or not all(isinstance(k, dict) for k in c["keys"]):
+    # The core's `Passport::parse_checked`, as for the presented passport: any failure leaves the party unbound.
+    if not isinstance(c, dict) or _forbidden_present(c) or _typed_error(c) or _structure_error(c):
         return None
     return c
 
@@ -632,17 +675,18 @@ def _verify_instance(inst, claims: dict, passport_leaf: bytes, now: int, expecte
     leaf = b64f(inst.get("passport_leaf"), 32)
     ik_ed = b64f(ikey.get("ed25519"), 32)
     ik_ml = b64d(ikey.get("mldsa65"))
-    ic_sig_ed = b64f(sig_in.get("ed25519"), 64) if isinstance(sig_in, dict) else None
+    # Any length decodes; a signature that is not 64 bytes is one that does not verify, as in the core.
+    ic_sig_ed = b64d(sig_in.get("ed25519")) if isinstance(sig_in, dict) else None
     ic_sig_ml = b64d(sig_in.get("mldsa65")) if isinstance(sig_in, dict) else None
     pop_sig = pop_in.get("sig") or {}
-    pop_ed = b64f(pop_sig.get("ed25519"), 64) if isinstance(pop_sig, dict) else None
+    pop_ed = b64d(pop_sig.get("ed25519")) if isinstance(pop_sig, dict) else None
     pop_ml = b64d(pop_sig.get("mldsa65")) if isinstance(pop_sig, dict) else None
     if any(x is None for x in (leaf, ik_ed, ik_ml, ic_sig_ed, ic_sig_ml, pop_ed, pop_ml)):
         return R.SCHEMA_VIOLATION
     # (0b) SHAPE BOUNDS (D-053) — before anything reads, loops over, or logs these attacker-chosen fields.
     iid = inst.get("iid")
     inst_caps = inst.get("capabilities")
-    if not isinstance(iid, str) or len(iid) > MAX_IID_LEN:
+    if not isinstance(iid, str) or len(iid.encode("utf-8")) > MAX_IID_LEN:  # in bytes, as the core counts
         return R.SCHEMA_VIOLATION
     if not isinstance(inst_caps, list) or len(inst_caps) > MAX_CAPABILITIES:
         return R.SCHEMA_VIOLATION

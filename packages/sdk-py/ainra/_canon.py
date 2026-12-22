@@ -18,10 +18,33 @@ harness is what proves the three agree.
 from __future__ import annotations
 
 _MAX_SAFE_INT = (2**53) - 1
+#: The deepest a record may nest, its own outer object counted: the limit of the core's parser (serde_json).
+_DEEPEST = 127
 
 
 class CanonError(ValueError):
     """Raised when a value cannot be canonicalized deterministically."""
+
+
+def is_text(s: str) -> bool:
+    """Half a surrogate pair is not text: it has no UTF-8, and the core's parser refuses it."""
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def readable(v: object, room: int = _DEEPEST) -> bool:
+    """Can the core's parser read this at all (D-133)? Every string is text, and lists and objects nest to ``_DEEPEST``
+    at most. ``json.loads`` accepts both, so without this question a record the core refuses is valid here."""
+    if isinstance(v, str):
+        return is_text(v)
+    if isinstance(v, (list, tuple)):
+        return room > 0 and all(readable(x, room - 1) for x in v)
+    if isinstance(v, dict):
+        return room > 0 and all((not isinstance(k, str) or is_text(k)) and readable(x, room - 1) for k, x in v.items())
+    return True
 
 
 def _string(s: str) -> str:
@@ -60,6 +83,8 @@ def _is_ascii(s: str) -> bool:
 
 def canonicalize(value: object) -> str:
     """Return the canonical JSON string for ``value`` (raises on divergent input)."""
+    if not readable(value):
+        raise CanonError("half a surrogate pair, or nested too deep")
 
     def enc(v: object) -> str:
         if v is None:

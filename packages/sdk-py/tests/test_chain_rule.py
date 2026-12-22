@@ -14,7 +14,7 @@ DATA = Path(__file__).resolve().parent / "data"
 
 class TestChainRule(unittest.TestCase):
     def test_every_question_gets_the_answer_of_the_main_line(self):
-        files = sorted(DATA.glob("g5*.json"))
+        files = sorted(DATA.glob("g5[4-8]-*.json"))
         self.assertEqual(len(files), 5)
         for path in files:
             v = json.loads(path.read_text())

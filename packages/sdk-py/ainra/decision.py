@@ -201,7 +201,7 @@ def _parse_head(line: object) -> dict | None:
         return None
     try:
         h = json.loads(line)
-    except ValueError:
+    except Exception:  # ValueError, and RecursionError for a line nested deeper than json.loads goes
         return None
     if not _exact(h, _HEAD_FIELDS):
         return None
@@ -256,24 +256,21 @@ def sign_head_statement(last_line: str, gate_public: bytes, sign) -> str:
 def verify_head_receipt(anchors: dict, revoked_delegates: list, receipt: dict, gate_key: bytes, now: int) -> dict:
     """A registrar's receipt for a head: the statement, then that it is logged under a checkpoint the registrar's
     log key signed — the same steps, in the same order, as a link's logged-before-valid check."""
+    from ._wire import checkpoint_body, proven_decodes, receipt_ok
     from .verify import _decode_proof, _verify_delegate_checkpoint
     try:
-        if not isinstance(receipt, dict):
+        if not receipt_ok(receipt) or not proven_decodes(receipt):
             raise _HeadReject(R.SCHEMA_VIOLATION)
         h = _verify_head(receipt.get("statement"), gate_key)
         info = anchors.get(receipt.get("registrar")) if isinstance(receipt.get("registrar"), str) else None
         if info is None:
             raise _HeadReject(R.UNKNOWN_REGISTRAR)
-        cp, cs = receipt.get("checkpoint"), receipt.get("checkpoint_sig")
-        proof = _decode_proof(receipt.get("inclusion_proof"))
-        if not isinstance(cp, dict) or not isinstance(cs, dict) or proof is None:
-            raise _HeadReject(R.SCHEMA_VIOLATION)
-        cp_root = b64d(cp.get("root"))
-        if (cp_root is None or len(cp_root) != 32 or cs.get("mode") not in ("root", "delegate")
-                or not _u64(receipt.get("leaf_index")) or not _u64(cp.get("size"))
-                or not isinstance(cp.get("origin"), str)):
-            raise _HeadReject(R.SCHEMA_VIOLATION)
-        cp_msg = canon_bytes({"origin": cp["origin"], "root": cp["root"], "size": cp["size"]})
+        cp, cs = receipt["checkpoint"], receipt["checkpoint_sig"]
+        cp_root, proof = b64d(cp["root"]), _decode_proof(receipt["inclusion_proof"])
+        try:
+            cp_msg = canon_bytes(checkpoint_body(cp))
+        except CanonError:
+            raise _HeadReject(R.CHECKPOINT_INVALID) from None
         log_root = b64d(info.get("log_root_key")) or b""
         if cs["mode"] == "root":
             from ._crypto import SLH_DSA_SHA2_128S_SIG_LEN, slh_dsa_sha2_128s_verify

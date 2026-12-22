@@ -1,0 +1,14 @@
+{
+  "anchor": null,
+  "description": "one record, really signed, whose audience ends in the escape \\ud800 alone: half a character is not text",
+  "expect": {
+    "index": 0,
+    "ok": false,
+    "problem": "schema"
+  },
+  "gate_key": "WO01eRSCJUK8vnwXz9WzweoLkQMyl3jXWLk1yziACbI",
+  "lines": [
+    "{\"at\":1000,\"checkpoint\":{\"origin\":\"ainra-log/registrar-07\",\"root\":\"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s\",\"size\":40},\"gate\":\"8ADGfVfrshi2ONiE-MCJUVIorNUJ2gk4tDXcH7ls0V0\",\"kind\":\"passport\",\"policy\":{\"audience\":\"https://shop.example\\ud800\",\"freshness\":\"F1\"},\"prev\":\"\",\"reason\":\"expired\",\"request\":\"PnB3_S9m1ongzuanz1s3vy3KfJea81bQoxy8XIVgXH0\",\"seq\":0,\"sig\":\"EYrwSTc7JT5pukC8arR5ON9fMUu_7Luf__2UDcDYZYvSw325zl52R-eAZXgLTbeOwMcRHOO_7p2ScfznSI-9DQ\",\"status\":{\"issued_at\":997,\"list\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"uri\":\"status://registrar-07/1\"},\"subject\":\"ainra:registrar-07:acme:invoicing@1.0.0\",\"v\":\"ainra-decision-1\",\"verdict\":\"invalid\"}"
+  ],
+  "name": "d33-half-a-surrogate-pair"
+}
