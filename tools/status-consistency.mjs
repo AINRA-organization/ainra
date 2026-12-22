@@ -160,5 +160,14 @@ try {
   }
 }
 
+// ── The README shows a slice of the board and says how many rows it has ─────────────────────────────────────
+{
+  const said = /AINRA preflight[^\n]*\((\d+) rows;/.exec(readFileSync(ROOT + "README.md", "utf8"))?.[1];
+  const rows = (readFileSync(ROOT + "tools/preflight.sh", "utf8").match(/^\s*run "/gm) ?? []).length;
+  if (said === undefined) fail("README.md no longer says how many rows the board has");
+  else if (+said !== rows) fail(`README.md says the board has ${said} rows, and tools/preflight.sh runs ${rows}`);
+  else pass(`README.md says how many rows the board has — ${rows}`);
+}
+
 if (!ok) { console.error("\nSTATUS-CONSISTENCY FAILED — the docs disagree with reality."); process.exit(1); }
 console.log("STATUS OK: README, STATUS.md, DOD.md, and the published counts are in lockstep.");
