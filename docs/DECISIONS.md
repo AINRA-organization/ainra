@@ -4336,8 +4336,8 @@ always checked them, because there an upgrade is an ordinary `Request`.
 
 *Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its seven tests on this line failed on the code before.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 and 0.10.3 on the owner's word of
-that day.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); to be released in 0.11.0 and 0.10.3 on the owner's
+word of that day.
 
 ## D-131 — A Python gate reads the chain rule out of the directory
 
@@ -4360,5 +4360,5 @@ TypeScript SDK as no cutoff at all, and turned into a number by the Python one. 
 On this line the Python package now does too (g57; g58 for `chains_bound_from_leaf`); the TypeScript SDK does from
 0.11.0. Only the root could have signed one, and it never has.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 and 0.10.3 on the owner's word of
-that day.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); to be released in 0.11.0 and 0.10.3 on the owner's
+word of that day.
