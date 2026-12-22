@@ -16,11 +16,13 @@ import contextvars
 import inspect
 import random
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
 STREAM_EVERY_S = 10.0
+_THREADS_MAX = 64  # threads that wait for sources that block, for all lists of one gate
 _WAITING_MAX = 3  # a source that never answers is asked again, but only this many questions stay open
 
 
@@ -141,18 +143,38 @@ def share_source(source, for_s: float = 1.0):
     """Ask one source at most once a second for each list, however many answers are open."""
     asked: dict = {}
 
-    out: list = []  # questions to a function that blocks, each in a thread nobody can stop
+    out: dict = {}  # uri -> the threads that ask for it; nobody can stop one
 
     async def fetch(uri):
         if inspect.iscoroutinefunction(source):
             return await source(uri)
-        out[:] = [f for f in out if not f.done()]
-        if len(out) >= _WAITING_MAX:  # the threads belong to the whole process: this gate takes no more of them
+        for k in [k for k, ts in out.items() if not any(t.is_alive() for t in ts)]:
+            del out[k]
+        mine = [t for t in out.get(uri, []) if t.is_alive()]
+        if len(mine) >= _WAITING_MAX or sum(map(len, out.values())) >= _THREADS_MAX:
             raise TimeoutError("ainra: the source has not answered the last questions")
-        f = asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, source, uri)
-        f.add_done_callback(lambda x: x.cancelled() or x.exception())
-        out.append(f)
-        r = await asyncio.shield(f)  # who stops waiting does not make the thread look free
+        loop, said, ctx = asyncio.get_running_loop(), asyncio.get_running_loop().create_future(), contextvars.copy_context()
+
+        def tell(answer, error):
+            if not said.done():
+                said.set_result(answer) if error is None else said.set_exception(error)
+
+        def ask_it():
+            answer = error = None
+            try:
+                answer = ctx.run(source, uri)
+            except Exception as e:
+                error = RuntimeError(f"ainra: the source failed: {e!r}")
+            try:
+                loop.call_soon_threadsafe(tell, answer, error)
+            except RuntimeError:
+                pass  # the loop is gone, and nobody waits
+
+        # A thread of its own: the pool behind `asyncio.to_thread` belongs to the whole process, name lookups included.
+        t = threading.Thread(target=ask_it, name="ainra-source", daemon=True)
+        out[uri] = [*mine, t]
+        t.start()
+        r = await said
         return await r if inspect.isawaitable(r) else r
 
     async def ask(uri):

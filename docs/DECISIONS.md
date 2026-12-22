@@ -4699,8 +4699,9 @@ had a limit since the review of 7 November, and on Node it waited there for a st
   `max_prime` 256 KiB in Python, as `maxBodyBytes` and `maxPrimeBytes` at the edge. Too long is 413 with
   `schema_violation`. The Node gate reads no body itself: the limit there is the body parser's, as the README shows.
 - A header is read in one pass, without a pattern that can start again at every character.
-- A source that blocks takes at most three threads of a Python process. When they have not come back it is not asked
-  again, and the answer ends when the last list is too old, as with any silent source.
+- A source that blocks is asked in threads of the gate's own, at most three for one list. When they have not come back
+  that list is not asked again, and its answers end when it is too old, as with any silent source. Other lists are asked
+  as before, and the pool of the process is left alone.
 - When the directory is refreshed, a source gets one period to answer before open answers are judged by the new one. A
   registrar the root distrusts kept its open answers by saying nothing, where a Node gate had a source without a time
   limit.

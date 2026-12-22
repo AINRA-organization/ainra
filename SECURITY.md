@@ -251,11 +251,11 @@ and to an independent one. What theirs refuses, ours must refuse; 0.10.2 fails 2
   the square of a run of blanks. 180,000 blanks held a Node server for 22 seconds, and everybody else waited. The Node
   gate with `requireSignature` and `verifyWimseRequest` use it. It takes a valid passport, or a request signed by
   somebody who has one, and a server that accepts headers far longer than Node's default of 16 KB.
-- **The Python package `ainra`, 0.3.0 to 0.10.2,** read the whole body of a request into memory before it had checked
+- **The Python package `ainra`, 0.4.0 to 0.10.2,** read the whole body of a request into memory before it had checked
   anybody: to look for a passport that was not in the header, for a signed request, and for a bundle sent once. 150 MB
   from a stranger took about 300 MB.
 - **`@ainra/edge` 0.8.0 to 0.10.2 on Node:** a body over the limit that did not say its length got no answer at all,
-  where the gate promises 413. Deno, Bun and `workerd` answered.
+  where the gate promises 413. Deno, Bun and `workerd` answered. Version 0.7.0 had no limit yet, on any of them.
 
 **What it allowed.** Nobody got in. A server could be kept busy, or filled, by one client.
 

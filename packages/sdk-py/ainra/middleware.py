@@ -109,7 +109,7 @@ class AinraGate:
     """ASGI3 middleware that denies any request without a VALID passport. A WebSocket handshake is a request: it is
     checked the same way, and refused before the app sees it (D-129).
 
-    Options (all off by default, so existing integrations behave exactly as before):
+    Options. The two limits at the end are on by default; everything else is off, and changes nothing until you ask for it:
       * ``require_signature`` — the REQUEST must be signed by the running copy's instance key (RFC 9421, D-062).
       * ``seen_nonce`` — ``callable(nonce) -> bool``; closes the replay window completely. Asked only after the
         signature verified.

@@ -146,6 +146,7 @@ function checkBinding(
   const req = opts.binding;
   if (!req) return "schema_violation";          // asked to require a signature with nothing to check it over
   if (!parsed.instance) return "presentation_unsigned";  // no instance key to verify against
+  if (!req.authority) return "presentation_sig_invalid"; // nobody signs for no host, or for one of two that differ
   let ic;
   try { ({ ic } = decodeInstance(parsed.instance)); } catch { return "schema_violation"; }
   const r = verifyPresentation({
@@ -317,8 +318,8 @@ const surely = (ask: () => boolean): boolean => { try { return ask(); } catch { 
  *  sends no `host` beside it. Two that differ are nobody's: the service might believe the other one. */
 function authorityOf(headers: ReqLike["headers"]): string {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v), host = one(headers.host), authority = one(headers[":authority"]);
-  if (authority === undefined) return host ?? "";
-  return host === undefined || host.toLowerCase() === authority.toLowerCase() ? authority : "";
+  if (authority !== undefined && host !== undefined && host.toLowerCase() !== authority.toLowerCase()) return "";
+  return authority ?? host ?? "";
 }
 
 /** Build the signed-over view of an Express/Node request. */

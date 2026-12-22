@@ -402,6 +402,29 @@ class TestBlockingSource(unittest.TestCase):
 
         self.assertEqual(asyncio.run(run()), (3, CLEAR), "and it is asked again once they are back")
 
+    def test_one_list_that_hangs_does_not_silence_another(self):
+        go, asked = threading.Event(), []
+
+        def source(uri):
+            asked.append(uri)
+            if uri == "hangs":
+                go.wait(5)
+            return CLEAR
+
+        async def run():
+            src, heard = share_source(source, 0), 0
+            for _ in range(12):
+                try:
+                    await asyncio.wait_for(src("hangs"), 0.01)
+                except (asyncio.TimeoutError, TimeoutError):
+                    pass
+                heard += await asyncio.wait_for(src("honest"), 1) is CLEAR
+            await asyncio.wait_for(asyncio.get_running_loop().getaddrinfo("127.0.0.1", 80), 1)  # the process's own pool is free
+            go.set()
+            return heard
+
+        self.assertEqual((asyncio.run(run()), asked.count("hangs")), (12, 3))
+
 
 if __name__ == "__main__":
     unittest.main()
