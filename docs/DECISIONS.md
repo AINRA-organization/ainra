@@ -4444,8 +4444,8 @@ them, because there an upgrade is an ordinary `Request`.
 
 *Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its eight tests failed on the code before.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 on 2026-12-23. 0.10.3 brings
-it to the 0.10 line.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 on 2026-12-23. 0.10.3,
+in preparation, brings it to the 0.10 line.
 
 ## D-130 — The root can pin a stolen registrar's last honest status list
 
@@ -4510,8 +4510,8 @@ not shipped until a vector reaches it the way a gate does, so a new directory fi
 TypeScript SDK as no cutoff at all, and turned into a number by the Python one. The core always refused the directory,
 as both now do (g57; g58 for `chains_bound_from_leaf`). Only the root could have signed one, and it never has.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 on 2026-12-23. 0.10.3 brings
-it to the 0.10 line.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 on 2026-12-23. 0.10.3,
+in preparation, brings it to the 0.10 line.
 
 ## D-133 — One table says what the wire is made of, and three gates are asked every wrong shape of it
 

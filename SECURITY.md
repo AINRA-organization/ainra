@@ -188,7 +188,7 @@ no presentation at all. `packages/middleware/test/doors.test.mjs` sends every ki
 gate. `make shapes` sends more than 400 badly written presentations to the gates' doors and expects one status and one
 reason, but for the ones it lists.
 
-**What you should do.** Upgrade `@ainra/middleware` to 0.11.0 (advisory
+**What you should do.** Upgrade `@ainra/middleware` and `@ainra/sdk` to 0.11.0 (advisory
 [GHSA-9c94-74hg-wpv6](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-9c94-74hg-wpv6)). Until you
 have, if your server is not built on a framework that catches exceptions, put a `try` around the gate and answer 403
 when it raises.
@@ -289,7 +289,8 @@ When an agent brings no key, our tools make one. Two of them made it from a gene
 - **`ainra renew`** started it with the passport's name and the time of the renewal, and both stand in the new passport.
   It did so also for an agent that had brought a key of its own.
 - **`registrar-box`**, our registrar service, started it with the registrar's id whenever its clock was pinned, also for
-  a registrar with keys of its own. A pinned clock is meant for drills, but our public TEST network runs on one.
+  a registrar with keys of its own. A pinned clock is meant for drills, but our public TEST network ran on one until
+  23 November 2026.
 
 The command does this in every version from 0.2.0 to 0.10.2. `registrar-box` did it on every clock up to 0.4.1, and on a
 pinned one up to 0.10.2.
@@ -302,7 +303,7 @@ does not move a passport to another registrar: that takes the operator's signatu
 
 **Who is affected.**
 
-- **Our own TEST network:** 12 of the 15 passports in its published record have such a key. They are test passports
+- **Our own TEST network:** 12 of the 16 passports in its published record have such a key. They are test passports
   under a test root and give nobody access to anything. We replace them after this release.
 - **Whoever runs a registrar with keys of its own** and issued or renewed with the command, or ran `registrar-box` on a
   pinned clock. We know of nobody but ourselves.

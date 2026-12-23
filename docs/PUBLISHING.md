@@ -4,9 +4,8 @@
 **Status: PUBLISHED — npm and PyPI. v0.4.0 on 2026-09-15, v0.4.1 on 2026-09-19, v0.5.0 on 2026-10-31 (`@ainra/mcp` on
 2026-11-01, below), v0.6.0 on 2026-11-03, v0.7.0 on 2026-11-04 (and `@ainra/edge` for the first time), v0.8.0 on
 2026-11-07, v0.8.1 on 2026-11-13 (a security release), v0.9.0, v0.10.0, v0.10.1 and v0.9.1 (security releases for both
-lines; 0.9.1 under the npm tag `line-0.9`) on 2026-11-17, v0.10.2 (a security release) on 2026-12-15, v0.11.0 (a security release) on 2026-12-23 — by trusted
-publishing, all five packages.** All five are live on
-the public registries **with Sigstore provenance** — built on a GitHub-hosted runner via
+lines; 0.9.1 under the npm tag `line-0.9`) on 2026-11-17, v0.10.2 (a security release) on 2026-12-15, v0.11.0 (a
+security release) on 2026-12-23 — by trusted publishing, all five packages.** All five are live on the public registries **with Sigstore provenance** — built on a GitHub-hosted runner via
 `.github/workflows/publish.yml`, which is the only publish path because provenance cannot be retrofitted onto a
 version that is already public. v0.4.1 added `@ainra/mcp`, published for the first time once it could be installed
 rather than cloned, and superseded a PyPI wheel that reported its own version wrongly.
@@ -20,7 +19,7 @@ packages            0.11.0 · sdk + middleware + mcp + edge LIVE on npm — trus
                            configured 2026-11-07, and 0.8.0 is its first token-free publish)
                            PyPI `ainra` LIVE — trusted publishing, PEP 740 attestations, no token
 publish-preflight   READY — tag matches the package tree byte for byte
-install smokes      npm 1153/1153 · py wheel 1153/1153
+install smokes      npm 1153/1153 · py wheel 1153/1153 (the corpus of September 2026, at the first publish)
 ```
 
 **What the first publish cost, recorded because the next maintainer will hit it.** Four workflow runs, each a
