@@ -309,6 +309,11 @@ does not move a passport to another registrar: that takes the operator's signatu
 
 - **Our own TEST network:** 12 of the 16 passports in its published record have such a key. They are test passports
   under a test root and give nobody access to anything. We replace them after this release.
+
+  *Replaced on 23 December 2026.* None of the 12 is valid any more. Six had been revoked before; the other six were
+  revoked that evening, and `support-bot@1.1.0` with them, because a revocation takes every version of a lineage. Its own
+  key was not affected. Seven new passports took their place, with keys from the operating system's randomness. The record
+  has 23 passports now, 14 of them revoked.
 - **Whoever runs a registrar with keys of its own** and issued or renewed with the command, or ran `registrar-box` on a
   pinned clock. We know of nobody but ourselves.
 - **Whoever ran a registrar made by `ainra init` as a real one.** That command is for trying things out: the registrar's
@@ -362,8 +367,8 @@ without a token in every mode, and are only rate limited: `POST /decision-head`,
 address could have been crashed by anyone; no registrar outside the project runs one yet. `witnessd` has the
 feature only in our own builds for the home node and local staging; the witness kit builds it alone, without the
 feature, so a witness built from the kit is not affected. Ours listen only on `127.0.0.1`; the home node runs
-binaries built on 23 November, before the fix, until it is rebuilt. The services image
-(`deploy/Dockerfile.services`) builds `ainra-services` alone, without the feature, so its `registrar-box`, `logd`,
+binaries built on 23 November, before the fix, until it is rebuilt. (It has run 0.11.0 since 23 December 2026.) The
+services image (`deploy/Dockerfile.services`) builds `ainra-services` alone, without the feature, so its `registrar-box`, `logd`,
 `statusd` and `witnessd` are not affected.
 
 **What was not wrong.** Nothing was ever wrongly accepted: the crash happens before any verdict is reached. Two
