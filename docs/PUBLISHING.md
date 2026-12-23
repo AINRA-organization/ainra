@@ -4,7 +4,7 @@
 **Status: PUBLISHED — npm and PyPI. v0.4.0 on 2026-09-15, v0.4.1 on 2026-09-19, v0.5.0 on 2026-10-31 (`@ainra/mcp` on
 2026-11-01, below), v0.6.0 on 2026-11-03, v0.7.0 on 2026-11-04 (and `@ainra/edge` for the first time), v0.8.0 on
 2026-11-07, v0.8.1 on 2026-11-13 (a security release), v0.9.0, v0.10.0, v0.10.1 and v0.9.1 (security releases for both
-lines; 0.9.1 under the npm tag `line-0.9`) on 2026-11-17, v0.10.2 (a security release) on 2026-12-15 — by trusted
+lines; 0.9.1 under the npm tag `line-0.9`) on 2026-11-17, v0.10.2 (a security release) on 2026-12-15, v0.11.0 (a security release) on 2026-12-23 — by trusted
 publishing, all five packages.** All five are live on
 the public registries **with Sigstore provenance** — built on a GitHub-hosted runner via
 `.github/workflows/publish.yml`, which is the only publish path because provenance cannot be retrofitted onto a
@@ -15,7 +15,7 @@ Since 15 December 2026 the trusted publishers on npm and PyPI name `AINRA-organi
 `publish.yml`; 0.10.2 was the first publish from them. The dated records below name the owner of their day.
 
 ```
-packages            0.10.2 · sdk + middleware + mcp + edge LIVE on npm — trusted publishing, attestations YES
+packages            0.11.0 · sdk + middleware + mcp + edge LIVE on npm — trusted publishing, attestations YES
                            (@ainra/edge's first version, 0.7.0, was published by token; its trusted publisher was
                            configured 2026-11-07, and 0.8.0 is its first token-free publish)
                            PyPI `ainra` LIVE — trusted publishing, PEP 740 attestations, no token

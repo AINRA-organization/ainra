@@ -238,7 +238,10 @@
       "opened": "2026-12-09",
       "disclosed": "2026-12-10",
       "fixed": "2026-12-10",
-      "released": null,
+      "released": {
+        "version": "0.10.2",
+        "date": "2026-12-15"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a crafted passport could crash the Rust engine"
@@ -252,7 +255,10 @@
       "opened": "2026-12-21",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: the Python gates did not check WebSockets"
@@ -266,7 +272,10 @@
       "opened": "2026-12-21",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a Python gate accepted a delegation chain without its passports"
@@ -280,7 +289,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: the gates did not agree about malformed records"
@@ -294,7 +306,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: one request header could stop a Node server"
@@ -308,7 +323,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a signed request was accepted with a body nobody signed"
@@ -322,7 +340,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: one request could hold up a server"
@@ -336,7 +357,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.11.0",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: our registrar tools made passport keys that anybody could compute"
