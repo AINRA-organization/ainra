@@ -307,13 +307,14 @@ does not move a passport to another registrar: that takes the operator's signatu
 
 **Who is affected.**
 
-- **Our own TEST network:** 12 of the 16 passports in its published record have such a key. They are test passports
-  under a test root and give nobody access to anything. We replace them after this release.
+- **Our own TEST network:** on 23 December 2026, 12 of the 16 passports in its published record had such a key. They
+  were test passports under a test root and gave nobody access to anything.
 
-  *Replaced on 23 December 2026.* None of the 12 is valid any more. Six had been revoked before; the other six were
-  revoked that evening, and `support-bot@1.1.0` with them, because a revocation takes every version of a lineage. Its own
-  key was not affected. Seven new passports took their place, with keys from the operating system's randomness. The record
-  has 23 passports now, 14 of them revoked.
+  *Replaced that evening.* None of the 12 is valid any more. Six had been revoked before; the other six were revoked
+  then, and `support-bot@1.1.0` with them, because a revocation takes every version of a lineage. Its own key was not
+  affected. Each of the five lineages got one new passport, and two more were made for the delegation chain that
+  `support-bot` acts under. All seven have keys from the operating system's randomness. The record has 23 passports
+  now, 14 of them revoked.
 - **Whoever runs a registrar with keys of its own** and issued or renewed with the command, or ran `registrar-box` on a
   pinned clock. We know of nobody but ourselves.
 - **Whoever ran a registrar made by `ainra init` as a real one.** That command is for trying things out: the registrar's
@@ -358,17 +359,17 @@ build and about 4.6 KB a debug build. A stack overflow aborts the whole process.
 0.10.1. Not affected: `@ainra/sdk`, `@ainra/middleware` and `@ainra/mcp` (TypeScript), and the Python package
 `ainra`, which use their own JSON readers.
 
-**Registrars and witnesses.** `registrar-box` and `witnessd` read request bodies into a `Value`; built in one
-command with the CLI, they have the same feature. The registrar kit (`kits/registrar/README.md`) and the managed
-hand-over (`tools/managed-registrar.sh`) build `registrar-box` that way. Several of a registrar's doors take a body
-without a token in every mode, and are only rate limited: `POST /decision-head`, the transfer doors
-(`/transfer-in`, `/transfer-consent`, `/transfer-contest`, `/transfer-out`) and the ownership doors
-(`/ownership-open`, `/ownership-contest`); staging adds the demo door. A registrar run from the kit behind a public
-address could have been crashed by anyone; no registrar outside the project runs one yet. `witnessd` has the
-feature only in our own builds for the home node and local staging; the witness kit builds it alone, without the
-feature, so a witness built from the kit is not affected. Ours listen only on `127.0.0.1`; the home node runs
-binaries built on 23 November, before the fix, until it is rebuilt. (It has run 0.11.0 since 23 December 2026.) The
-services image (`deploy/Dockerfile.services`) builds `ainra-services` alone, without the feature, so its `registrar-box`, `logd`,
+**Registrars and witnesses.** `registrar-box` and `witnessd` read request bodies into a `Value`; built in one command
+with the CLI, they have the same feature. The registrar kit (`kits/registrar/README.md`) and the managed hand-over
+(`tools/managed-registrar.sh`) build `registrar-box` that way. Several of a registrar's doors take a body without a
+token in every mode, and are only rate limited: `POST /decision-head`, the transfer doors (`/transfer-in`,
+`/transfer-consent`, `/transfer-contest`, `/transfer-out`) and the ownership doors (`/ownership-open`,
+`/ownership-contest`); staging adds the demo door. A registrar run from the kit behind a public address could have
+been crashed by anyone; no registrar outside the project runs one yet. `witnessd` has the feature only in our own
+builds for the home node and local staging; the witness kit builds it alone, without the feature, so a witness built
+from the kit is not affected. Ours listen only on `127.0.0.1`; the home node runs binaries built on 23 November,
+before the fix, until it is rebuilt. (It has run 0.11.0 since 23 December 2026.) The services image
+(`deploy/Dockerfile.services`) builds `ainra-services` alone, without the feature, so its `registrar-box`, `logd`,
 `statusd` and `witnessd` are not affected.
 
 **What was not wrong.** Nothing was ever wrongly accepted: the crash happens before any verdict is reached. Two

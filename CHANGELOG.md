@@ -10,6 +10,15 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Fixed
+- `make genesis-verify` and the verify page asked for one named test passport and called the network broken when that
+  passport was revoked. They take the first one that the published record itself calls valid. A revoked passport is not a
+  broken network.
+
+### The TEST network
+- The 12 passports whose key anybody could compute (INC-2026-022) are replaced since 23 December 2026. `SECURITY.md` says
+  how.
+
 ## [0.11.0] — 2026-12-23
 
 The release commit; its board is `docs/releases/v0.11.0-board.md`. A security release, published to npm and PyPI from

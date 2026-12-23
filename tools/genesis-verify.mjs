@@ -37,8 +37,13 @@ const main = async () => {
   const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh);
   if (!verifier) { console.log("  ✗ the published directory is NOT signed by the published roots"); process.exit(1); }
   console.log("  ✓ directory is dual-root-signed by the published genesis root");
-  const SUB = process.env.AINRA_SUB || (await firstValid().catch(() => null));
-  if (!SUB) { console.log(`  ✗ the published record names no valid passport of the registrar at ${REG}`); process.exit(1); }
+  let silent = null;
+  const SUB = process.env.AINRA_SUB || (await firstValid().catch((e) => { silent = e; return null; }));
+  if (!SUB) {
+    console.log(silent ? `  ✗ no passport to ask for: the registrar at ${REG} or the record at ${ART} did not answer (${silent.cause?.code ?? silent.message})`
+      : `  ✗ the published record names no valid passport of the registrar at ${REG}`);
+    process.exit(1);
+  }
 
   // A FETCH failure is not a VERIFICATION verdict, and conflating the two is how this target spent days reporting
   // "INVALID:schema_violation" for a passport that simply did not exist on the running registrar. The verifier was
@@ -54,6 +59,10 @@ const main = async () => {
     process.exit(1);
   }
   const v = verifier.verify(bundle, NOW);
+  // The passport that was asked for, and not another good one under its name.
+  const text = bundle.claims.startsWith?.("{") ? bundle.claims : Buffer.from(bundle.claims, "base64url").toString();
+  const got = JSON.parse(text).sub;
+  if (got !== SUB) { console.log(`  ✗ asked for ${SUB} and was given ${got}`); process.exit(1); }
   const ok = v.verdict === "valid";
   console.log(`  ${ok ? "✓" : "✗"} ${SUB} verifies ROOT-DARK → ${v.verdict.toUpperCase()}${v.reason ? ":" + v.reason : ""}`);
 
