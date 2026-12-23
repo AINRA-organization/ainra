@@ -18,8 +18,13 @@ const clockNow = async () => {
   if (c?.clock === "wall") return { named: false, now: Math.floor(Date.now() / 1000) };
   return { named: true, now: c?.at ?? PINNED_NOW };
 };
-const SUB = process.env.AINRA_SUB || "ainra:registrar-07:acme:invoicing@4.2.1";
 const j = async (u) => (await fetch(u)).json();
+// Which passport: the first one of this registrar that the published record itself calls valid. It was one fixed name until
+// 23 December 2026, when that passport was revoked with others (INC-2026-022): a revoked passport is not a broken network.
+const firstValid = async () => {
+  const id = (await j(`${REG}/health`)).registrar, record = await j(`${ART}/registry.json`);
+  return record.registrars.find((r) => r.registrar === id)?.records.find((e) => e.verdict?.verdict === "valid")?.record.sub;
+};
 
 const main = async () => {
   const { named, now: NOW } = await clockNow();
@@ -32,6 +37,8 @@ const main = async () => {
   const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh);
   if (!verifier) { console.log("  ✗ the published directory is NOT signed by the published roots"); process.exit(1); }
   console.log("  ✓ directory is dual-root-signed by the published genesis root");
+  const SUB = process.env.AINRA_SUB || (await firstValid().catch(() => null));
+  if (!SUB) { console.log(`  ✗ the published record names no valid passport of the registrar at ${REG}`); process.exit(1); }
 
   // A FETCH failure is not a VERIFICATION verdict, and conflating the two is how this target spent days reporting
   // "INVALID:schema_violation" for a passport that simply did not exist on the running registrar. The verifier was
