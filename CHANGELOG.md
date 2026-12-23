@@ -11,9 +11,11 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 ## [Unreleased]
 
 ### Fixed
-- `make genesis-verify` and the verify page asked for one named test passport and called the network broken when that
-  passport was revoked. They take the first one that the published record itself calls valid. A revoked passport is not a
-  broken network.
+- `make genesis-verify` asked for one named test passport and called the network broken when that passport was revoked. It
+  takes the first one the published record calls valid, says when a registrar does not answer, and refuses another
+  passport handed out under the name.
+- The verify page could offer a revoked passport as its delegated example, and then listed it twice. It offers a valid one
+  now, and each passport stands once.
 
 ### The TEST network
 - The 12 passports whose key anybody could compute (INC-2026-022) are replaced since 23 December 2026. `SECURITY.md` says
