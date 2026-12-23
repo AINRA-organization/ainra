@@ -255,7 +255,10 @@
       "opened": "2026-12-21",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: the Python gates did not check WebSockets"
@@ -269,7 +272,10 @@
       "opened": "2026-12-21",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a Python gate accepted a delegation chain without its passports"
@@ -283,7 +289,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: the gates did not agree about malformed records"
@@ -297,7 +306,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: one request header could stop a Node server"
@@ -311,7 +323,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a signed request was accepted with a body nobody signed"
@@ -325,7 +340,10 @@
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: one request could hold up a server"
@@ -334,12 +352,15 @@
     {
       "id": "INC-2026-022",
       "class": "MEDIUM",
-      "surface": "the ainra command on the release pages, 0.2.0 to 0.10.2 (ainra issue and ainra renew, also when @ainra/mcp calls them), and registrar-box, on a pinned clock up to 0.10.2 and on any clock up to 0.4.1. 12 of the 15 passports in the published record of the TEST network have such a key. From 0.8.0 to 0.10.2 registrar-box also ran some registrars made by ainra init on a real clock, whose own keys anybody can compute, where it should have refused them. No production key exists. A key an agent brought is not affected, unless the command, or registrar-box on a pinned clock, renewed its passport",
+      "surface": "the ainra command on the release pages, 0.2.0 to 0.10.2 (ainra issue and ainra renew, also when @ainra/mcp calls them), and registrar-box, on a pinned clock up to 0.10.2 and on any clock up to 0.4.1. 12 of the 16 passports in the published record of the TEST network have such a key. From 0.8.0 to 0.10.2 registrar-box also ran some registrars made by ainra init on a real clock, whose own keys anybody can compute, where it should have refused them. No production key exists. A key an agent brought is not affected, unless the command, or registrar-box on a pinned clock, renewed its passport",
       "title": "D-142: our registrar tools made passport keys that anybody could compute",
       "opened": "2026-12-22",
       "disclosed": "2026-12-23",
       "fixed": "2026-12-23",
-      "released": null,
+      "released": {
+        "version": "0.10.3",
+        "date": "2026-12-23"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: our registrar tools made passport keys that anybody could compute"

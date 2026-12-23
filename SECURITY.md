@@ -104,9 +104,10 @@ start and stop messages and wrong for a connection. Nothing in our tests opened 
 **The fix.** A WebSocket handshake is checked as a request is, and refused before the app sees it (D-129). A kind of
 connection the gate does not know raises an error instead of passing. Seven tests hold it on this line, and each failed before.
 
-**What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line. Until you have,
-check a passport yourself on every WebSocket route, or do not serve WebSockets behind these gates. After you upgrade, a
-WebSocket client that sends no passport will be refused.
+**What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line (advisory
+[GHSA-gm4f-6wr8-6m9x](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-gm4f-6wr8-6m9x)). Until you
+have, check a passport yourself on every WebSocket route, or do not serve WebSockets behind these gates. After you
+upgrade, a WebSocket client that sends no passport will be refused.
 
 ## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, D-131, fixed in 0.10.3 and 0.11.0)
 
@@ -127,8 +128,9 @@ signed directory, which is how a gate gets it.
 **The fix.** The field is carried, and three new vectors put the question through a signed directory (D-131). On
 this line they stand beside the Python tests, and the published corpus is unchanged.
 
-**What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line. Until you have,
-know that a Python gate does not ask a delegation chain for its delegators' passports; the Node and edge gates do.
+**What you should do.** Upgrade the Python package `ainra` to 0.10.3, or to 0.11.0 on the newest line (advisory
+[GHSA-578x-wjmp-pcg9](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-578x-wjmp-pcg9)). Until you
+have, know that a Python gate does not ask a delegation chain for its delegators' passports; the Node and edge gates do.
 
 ## Post-mortem: the gates did not agree about malformed records (INC-2026-018, D-133, fixed in 0.10.3 and 0.11.0)
 
@@ -160,10 +162,12 @@ reasons: how a number may be spelled, how deep a list may nest, and one way to p
 Seventeen new vectors carry the cases for other implementations; on this line they stand beside the Python tests, and
 the published corpus is unchanged.
 
-**What you should do.** Upgrade to 0.10.3, or to 0.11.0 on the newest line. Until you have, nobody needs to be switched
-off for this. If you run two kinds of gate and compare their answers, a difference on a malformed passport is this. If
-you serve a copy of `examples/verify-in-browser` yourself, take its new `ainra-sdk.js` too. A client that sends a
-passport in padded base64 has to drop the padding: the changelog lists what a client may notice.
+**What you should do.** Upgrade to 0.10.3, or to 0.11.0 on the newest line (advisory
+[GHSA-7228-mhjc-p87j](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-7228-mhjc-p87j)). Until you
+have, nobody needs to be switched off for this. If you run two kinds of gate and compare their answers, a difference on
+a malformed passport is this. If you serve a copy of `examples/verify-in-browser` yourself, take its new `ainra-sdk.js`
+too. A client that sends a passport in padded base64 has to drop the padding: the changelog lists what a client may
+notice.
 
 ## Post-mortem: one request header could stop a Node server (INC-2026-019, D-133, fixed in 0.10.3 and 0.11.0)
 
@@ -187,8 +191,10 @@ no presentation at all. `packages/middleware/test/doors.test.mjs` sends every ki
 gate. `make shapes` sends more than 400 badly written presentations to the gates' doors and expects one status and one
 reason, but for the ones it lists.
 
-**What you should do.** Upgrade `@ainra/middleware` to 0.10.3, or to 0.11.0 on the newest line. Until you have, if your
-server is not built on a framework that catches exceptions, put a `try` around the gate and answer 403 when it raises.
+**What you should do.** Upgrade `@ainra/middleware` to 0.10.3, or to 0.11.0 on the newest line (advisory
+[GHSA-9c94-74hg-wpv6](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-9c94-74hg-wpv6)). Until you
+have, if your server is not built on a framework that catches exceptions, put a `try` around the gate and answer 403
+when it raises.
 
 ## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, D-134, fixed in 0.10.3 and 0.11.0)
 
@@ -236,7 +242,9 @@ UTF-8. Only the passport's own key could have signed those. `make wimse-check` n
 and to an independent one. What theirs refuses, ours must refuse; 0.10.2 fails 22 of them.
 
 **What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge` and `@ainra/sdk` to 0.10.3, or to 0.11.0 on the
-newest line. Until you have:
+newest line (advisory
+[GHSA-25qq-rwpx-c86c](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-25qq-rwpx-c86c)). Until you
+have:
 
 - On a Node server with `requireSignature`, read the whole body yourself before the gate and put its bytes in
   `req.rawBody`. A body parser is not enough: it trusts the same headers.
@@ -270,8 +278,10 @@ bundle sent once, `max_prime` (256 KiB) with 413, by its announced length or as 
 longer waits for a stream that nobody ends. Each has a test that fails on 0.10.2 (D-139).
 
 **What you should do.** Upgrade `@ainra/sdk`, `@ainra/middleware`, `@ainra/edge` and the Python package `ainra` to
-0.10.3, or to 0.11.0 on the newest line. Until you have, leave Node's header limit as it is, or set it only as high as
-you need, and put a limit on the size of a body in front of a Python gate, in the proxy for example.
+0.10.3, or to 0.11.0 on the newest line (advisory
+[GHSA-7xvp-3g24-32rj](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-7xvp-3g24-32rj)). Until you
+have, leave Node's header limit as it is, or set it only as high as you need, and put a limit on the size of a body in
+front of a Python gate, in the proxy for example.
 
 ## Post-mortem: our registrar tools made passport keys that anybody could compute (INC-2026-022, D-142, fixed in 0.10.3 and 0.11.0)
 
@@ -283,7 +293,8 @@ When an agent brings no key, our tools make one. Two of them made it from a gene
 - **`ainra renew`** started it with the passport's name and the time of the renewal, and both stand in the new passport.
   It did so also for an agent that had brought a key of its own.
 - **`registrar-box`**, our registrar service, started it with the registrar's id whenever its clock was pinned, also for
-  a registrar with keys of its own. A pinned clock is meant for drills, but our public TEST network runs on one.
+  a registrar with keys of its own. A pinned clock is meant for drills, but our public TEST network ran on one until
+  23 November 2026.
 
 The command does this in every version from 0.2.0 to 0.10.2. `registrar-box` did it on every clock up to 0.4.1, and on a
 pinned one up to 0.10.2.
@@ -296,7 +307,7 @@ does not move a passport to another registrar: that takes the operator's signatu
 
 **Who is affected.**
 
-- **Our own TEST network:** 12 of the 15 passports in its published record have such a key. They are test passports
+- **Our own TEST network:** 12 of the 16 passports in its published record have such a key. They are test passports
   under a test root and give nobody access to anything. We replace them once the network's node runs 0.11.0.
 - **Whoever runs a registrar with keys of its own** and issued or renewed with the command, or ran `registrar-box` on a
   pinned clock. We know of nobody but ourselves.
@@ -320,7 +331,8 @@ repeats itself only in a drill whose registrar has keys that follow from its id 
 only on 32 bytes from the operating system. Four tests hold this and fail without the fix (D-142). By our runbook the
 class is MEDIUM: a weakness on the secret side while no production key exists.
 
-**What you should do.** Upgrade the `ainra` command and `registrar-box` to 0.10.3, or to 0.11.0 on the newest line.
+**What you should do.** Upgrade the `ainra` command and `registrar-box` to 0.10.3, or to 0.11.0 on the newest line
+(advisory [GHSA-cppm-63m7-mj4m](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-cppm-63m7-mj4m)).
 Until you have, issue with `registrar-box` on a real clock and not with the command. If passports of yours are affected,
 revoke them and issue new ones. If you ran a registrar made by `ainra init` as a real one, make a new one: let
 `registrar-box` make it in a new data directory. `ainra init` would give it the same keys again. Then have it accredited

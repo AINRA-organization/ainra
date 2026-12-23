@@ -4336,8 +4336,7 @@ always checked them, because there an upgrade is an ordinary `Request`.
 
 *Held to:* `packages/sdk-py/tests/test_websocket.py`; each of its seven tests on this line failed on the code before.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); to be released in 0.11.0 and 0.10.3 on the owner's
-word of that day.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-016); released in 0.11.0 and 0.10.3.
 
 ## D-131 — A Python gate reads the chain rule out of the directory
 
@@ -4359,8 +4358,7 @@ not shipped until a vector reaches it the way a gate does, so a new directory fi
 TypeScript SDK as no cutoff at all, and turned into a number by the Python one. The core always refused the directory,
 as both now do (g57; g58 for `chains_bound_from_leaf`). Only the root could have signed one, and it never has.
 
-*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); to be released in 0.11.0 and 0.10.3 on the owner's
-word of that day.
+*Status:* ACCEPTED 2026-12-21, a security fix (INC-2026-017); released in 0.11.0 and 0.10.3.
 
 ## D-133 — One table says what the wire is made of, and three gates are asked every wrong shape of it
 
@@ -4464,7 +4462,7 @@ Signed bytes must be canonical (D-029, D-118), so none of these reaches them. Th
 *The lesson:* agreeing on a corpus is agreeing about what its author thought of. Ask the gates against each other, not
 only against the list; ask their doors, not only what is behind them; and run a copy where it will run.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018, INC-2026-019); to be released in 0.11.0 and 0.10.3.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-018, INC-2026-019); released in 0.11.0 and 0.10.3.
 
 ## D-134 — A signed request is checked with its body, at every door, and WIMSE against somebody else's reading
 
@@ -4540,7 +4538,7 @@ Python's `verify_presentation` asks for the body by name. In WIMSE the algorithm
 followed are those of October, and a running copy's name is still its own and not its agent's. The drafts have moved on
 in all three, and that is work of its own.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); to be released in 0.11.0 and 0.10.3.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-020); released in 0.11.0 and 0.10.3.
 
 ## D-139 — What a gate does for a request nobody has checked yet has a limit
 
@@ -4559,7 +4557,7 @@ had a limit since the review of 7 November, and on Node it waited there for a st
 `:authority`. The Node gate looked only at `host`, so it refused every signed request of an ordinary HTTP/2 client. It
 now reads `:authority`, and refuses a request in which the two differ.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); to be released in 0.11.0 and 0.10.3.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-021); released in 0.11.0 and 0.10.3.
 
 ## D-142 — A passport key is never made from public facts
 
@@ -4594,4 +4592,4 @@ renewal does not keep that key yet; that is work of its own, on the newest line.
 `a_registrar_with_keys_of_its_own_makes_no_passport_key_from_its_id`, for both doors of the service and after a restart
 without the switch, and `a_registrar_from_ainra_init_does_not_start_on_a_real_clock`. Each fails on the code of 0.10.2.
 
-*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-022); to be released in 0.11.0 and 0.10.3.
+*Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-022); released in 0.11.0 and 0.10.3.
