@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # MCP registry — listed as `org.ainra/ainra`
 
-**State: listed.** `org.ainra/ainra` 0.10.2 was published to the official MCP registry on 15 December 2026 (UTC) and is
+**State: listed.** `org.ainra/ainra` 0.11.0 was published to the official MCP registry on 23 December 2026 (UTC) and is
 active. The listing is `packages/mcp/server.json`, under AINRA's own name. It was published once two things were true:
 
 1. the DNS record below is on `ainra.org`;
-2. `@ainra/mcp` 0.10.2 is on npm. The registry reads `mcpName` from the published package and refuses a listing whose
+2. `@ainra/mcp` 0.11.0 is on npm. The registry reads `mcpName` from the published package and refuses a listing whose
    name differs. 0.10.1 carries the earlier personal name, so it cannot be listed under this one.
 
 Each later release is listed the same way: bump both versions in `server.json` with the package, publish the package,
