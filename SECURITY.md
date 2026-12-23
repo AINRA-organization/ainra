@@ -191,10 +191,10 @@ no presentation at all. `packages/middleware/test/doors.test.mjs` sends every ki
 gate. `make shapes` sends more than 400 badly written presentations to the gates' doors and expects one status and one
 reason, but for the ones it lists.
 
-**What you should do.** Upgrade `@ainra/middleware` to 0.10.3, or to 0.11.0 on the newest line (advisory
-[GHSA-9c94-74hg-wpv6](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-9c94-74hg-wpv6)). Until you
-have, if your server is not built on a framework that catches exceptions, put a `try` around the gate and answer 403
-when it raises.
+**What you should do.** Upgrade `@ainra/middleware` and `@ainra/sdk` to 0.10.3, or to 0.11.0 on the newest line
+(advisory [GHSA-9c94-74hg-wpv6](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-9c94-74hg-wpv6)).
+Until you have, if your server is not built on a framework that catches exceptions, put a `try` around the gate and
+answer 403 when it raises.
 
 ## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, D-134, fixed in 0.10.3 and 0.11.0)
 

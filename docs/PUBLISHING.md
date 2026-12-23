@@ -13,12 +13,12 @@ version that is already public. v0.4.1 added `@ainra/mcp`, published for the fir
 rather than cloned, and superseded a PyPI wheel that reported its own version wrongly.
 
 ```
-packages            0.10.1 · sdk + middleware + mcp + edge LIVE on npm — trusted publishing, attestations YES
+packages            0.10.3 · sdk + middleware + mcp + edge LIVE on npm — trusted publishing, attestations YES
                            (@ainra/edge's first version, 0.7.0, was published by token; its trusted publisher was
                            configured 2026-11-07, and 0.8.0 is its first token-free publish)
                            PyPI `ainra` LIVE — trusted publishing, PEP 740 attestations, no token
 publish-preflight   READY — tag matches the package tree byte for byte
-install smokes      npm 1153/1153 · py wheel 1153/1153
+install smokes      npm 1153/1153 · py wheel 1153/1153 (the corpus of September 2026, at the first publish)
 ```
 
 **What the first publish cost, recorded because the next maintainer will hit it.** Four workflow runs, each a
