@@ -87,7 +87,7 @@ The historical examples in "Our posture" above are exactly that record: each one
 decision in the log. That is the standard your report will be held to — and the reason a good report here is
 permanent, not just patched.
 
-## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, D-129, fixed in 0.11.0)
+## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, D-129, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** `AinraGate` and `AinraLinkGate` in the PyPI package `ainra` looked only at HTTP requests. A server
 hands an app its WebSocket connections separately, and the gates passed those on without looking for a passport. Every
@@ -104,12 +104,12 @@ start and stop messages and wrong for a connection. Nothing in our tests opened 
 **The fix.** A WebSocket handshake is checked as a request is, and refused before the app sees it (D-129). A kind of
 connection the gate does not know raises an error instead of passing. Eight tests hold it, and each failed before.
 
-**What you should do.** Upgrade the Python package `ainra` to 0.11.0 (advisory
-[GHSA-gm4f-6wr8-6m9x](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-gm4f-6wr8-6m9x)). Until you
-have, check a passport yourself on every WebSocket route, or do not serve WebSockets behind these gates. After you
-upgrade, a WebSocket client that sends no passport will be refused.
+**What you should do.** Upgrade the Python package `ainra` to 0.11.0, or to 0.10.3 if you stay on the 0.10 line
+(advisory [GHSA-gm4f-6wr8-6m9x](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-gm4f-6wr8-6m9x)).
+Until you have, check a passport yourself on every WebSocket route, or do not serve WebSockets behind these gates. After
+you upgrade, a WebSocket client that sends no passport will be refused.
 
-## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, D-131, fixed in 0.11.0)
+## Post-mortem: a Python gate accepted a delegation chain without its passports (INC-2026-017, D-131, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** When one agent acts for another, a registrar can bind its chains: the directory then says that each
 delegator must show its own passport (D-113). The Python package `ainra`, from 0.10.0 to 0.10.2, dropped that field
@@ -128,11 +128,12 @@ signed directory, which is how a gate gets it.
 **The fix.** The field is carried, and three new vectors put the question to every gate through a signed directory
 (D-131). Another test reads the core's own list of directory fields and fails if Python drops one.
 
-**What you should do.** Upgrade the Python package `ainra` to 0.11.0 (advisory
-[GHSA-578x-wjmp-pcg9](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-578x-wjmp-pcg9)). Until you
-have, know that a Python gate does not ask a delegation chain for its delegators' passports; the Node and edge gates do.
+**What you should do.** Upgrade the Python package `ainra` to 0.11.0, or to 0.10.3 if you stay on the 0.10 line
+(advisory [GHSA-578x-wjmp-pcg9](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-578x-wjmp-pcg9)).
+Until you have, know that a Python gate does not ask a delegation chain for its delegators' passports; the Node and edge
+gates do.
 
-## Post-mortem: the gates did not agree about malformed records (INC-2026-018, D-133, fixed in 0.11.0)
+## Post-mortem: the gates did not agree about malformed records (INC-2026-018, D-133, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** A passport and what travels with it are records with named members. When a member was written in the
 wrong form, our three gates did not always give one answer. The Rust engine, in `@ainra/edge`, read an object written as
@@ -161,12 +162,13 @@ built and tested, as a browser runs it, with every change. They get one answer, 
 reasons: how a number may be spelled, how deep a list may nest, and one way to pack a list that no packer uses.
 Seventeen new vectors carry the cases for other implementations.
 
-**What you should do.** Upgrade every AINRA package you run to 0.11.0 (advisory
-[GHSA-7228-mhjc-p87j](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-7228-mhjc-p87j)). Nobody
-needs to be switched off for this. If you run two kinds of gate and compare their answers, a difference on a malformed
-passport is this. If you serve a copy of `examples/verify-in-browser` yourself, take its new `ainra-sdk.js` too.
+**What you should do.** Upgrade every AINRA package you run to 0.11.0, or to 0.10.3 if you stay on the 0.10 line
+(advisory [GHSA-7228-mhjc-p87j](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-7228-mhjc-p87j)).
+Nobody needs to be switched off for this. If you run two kinds of gate and compare their answers, a difference on a
+malformed passport is this. If you serve a copy of `examples/verify-in-browser` yourself, take its new `ainra-sdk.js`
+too.
 
-## Post-mortem: one request header could stop a Node server (INC-2026-019, D-133, fixed in 0.11.0)
+## Post-mortem: one request header could stop a Node server (INC-2026-019, D-133, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** The Node gate, `@ainra/middleware`, reads the passport from a request header, as JSON in base64url.
 The word `null` is correct JSON and no passport. The gate decoded such a header, refused it, and then wrote the event
@@ -188,12 +190,13 @@ no presentation at all. `packages/middleware/test/doors.test.mjs` sends every ki
 gate. `make shapes` sends more than 400 badly written presentations to the gates' doors and expects one status and one
 reason, but for the ones it lists.
 
-**What you should do.** Upgrade `@ainra/middleware` and `@ainra/sdk` to 0.11.0 (advisory
+**What you should do.** Upgrade `@ainra/middleware` and `@ainra/sdk` to 0.11.0, or to 0.10.3 if you stay on the 0.10
+line (advisory
 [GHSA-9c94-74hg-wpv6](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-9c94-74hg-wpv6)). Until you
 have, if your server is not built on a framework that catches exceptions, put a `try` around the gate and answer 403
 when it raises.
 
-## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, D-134, fixed in 0.11.0)
+## Post-mortem: a signed request was accepted with a body nobody signed (INC-2026-020, D-134, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** A running copy of an agent signs each request it sends. The signature covers a digest of the body,
 or no digest when there is no body. So whoever checks it has to know whether a body came. Three of our packages could be
@@ -238,7 +241,8 @@ ordinary JOSE library refuses: one with a critical parameter it does not know, o
 UTF-8. Only the passport's own key could have signed those. `make wimse-check` now puts 281 odd requests to our verifier
 and to an independent one. What theirs refuses, ours must refuse; 0.10.2 fails 22 of them.
 
-**What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge` and `@ainra/sdk` to 0.11.0 (advisory
+**What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge` and `@ainra/sdk` to 0.11.0, or to 0.10.3 if you stay
+on the 0.10 line (advisory
 [GHSA-25qq-rwpx-c86c](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-25qq-rwpx-c86c)). Until you
 have:
 
@@ -250,7 +254,7 @@ have:
 - If you call `verifyWimseRequest`, pass the raw body on as `req.body`. Compare it with `Content-Digest` yourself, also
   when there is no body, and refuse a request that has a body and no `Content-Digest`.
 
-## Post-mortem: one request could hold up a server (INC-2026-021, D-139, fixed in 0.11.0)
+## Post-mortem: one request could hold up a server (INC-2026-021, D-139, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** Three of our packages did work for a request without a limit.
 
@@ -274,12 +278,12 @@ bundle sent once, `max_prime` (256 KiB) with 413, by its announced length or as 
 longer waits for a stream that nobody ends. Each has a test that fails on 0.10.2 (D-139).
 
 **What you should do.** Upgrade `@ainra/sdk`, `@ainra/middleware`, `@ainra/edge` and the Python package `ainra` to
-0.11.0 (advisory
+0.11.0, or to 0.10.3 if you stay on the 0.10 line (advisory
 [GHSA-7xvp-3g24-32rj](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-7xvp-3g24-32rj)). Until you
 have, leave Node's header limit as it is, or set it only as high as you need, and put a limit on the size of a body in
 front of a Python gate, in the proxy for example.
 
-## Post-mortem: our registrar tools made passport keys that anybody could compute (INC-2026-022, D-142, fixed in 0.11.0)
+## Post-mortem: our registrar tools made passport keys that anybody could compute (INC-2026-022, D-142, fixed in 0.11.0 and 0.10.3)
 
 **What was wrong.** A passport names a key, and an agent shows that a request is its own by signing it with that key.
 When an agent brings no key, our tools make one. Two of them made it from a generator started with public facts:
@@ -327,7 +331,8 @@ repeats itself only in a drill whose registrar has keys that follow from its id 
 only on 32 bytes from the operating system. Four tests hold this and fail without the fix (D-142). By our runbook the
 class is MEDIUM: a weakness on the secret side while no production key exists.
 
-**What you should do.** Upgrade the `ainra` command and `registrar-box` to 0.11.0 (advisory
+**What you should do.** Upgrade the `ainra` command and `registrar-box` to 0.11.0, or to 0.10.3 if you stay on the 0.10
+line (advisory
 [GHSA-cppm-63m7-mj4m](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-cppm-63m7-mj4m)). Until you
 have, issue with `registrar-box` on a real clock and not with the command. If passports of yours are affected, revoke
 them and issue new ones. If you ran a registrar made by `ainra init` as a real one, make a new one: let `registrar-box`

@@ -355,6 +355,170 @@ Versions 0.10.2 → 0.11.0 in the five packages.
   section on naming collisions counts three drafts and the product.
 - Not a sweep: the counts stay the August floor.
 
+## [0.10.3] — 2026-12-23
+
+The release commit; its board is `docs/releases/v0.10.3-board.md`. A security release for the 0.10 line (incidents
+INC-2026-016, INC-2026-017, INC-2026-018 and INC-2026-020, HIGH, and INC-2026-019, INC-2026-021 and INC-2026-022,
+MEDIUM), beside 0.11.0, published to npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI from the tag on
+the operator's instruction. It carries every security fix of 0.11.0 that needs no new rule, and none of its new
+features. The Python, Node, edge and Rust code all change:
+- **the Python gates check WebSockets** (D-129): `AinraGate` and `AinraLinkGate` passed WebSocket connections to the app
+  unchecked, in every release up to 0.10.2. A handshake is now checked like any request and refused before the app sees
+  it.
+- **a Python gate asks a delegation chain for its delegators' passports** (D-131): from 0.10.0 to 0.10.2 a gate built
+  from a signed directory dropped `chains_bound_from_leaf`. A directory entry whose cutoff is not a log position is now
+  refused by the Python and TypeScript packages, as the core always did.
+- **one request header can no longer stop a Node server** (INC-2026-019),
+- **a signed request is checked with its body, at every door** (D-134, INC-2026-020),
+- **one request can no longer hold up a server** (D-139, INC-2026-021),
+- **a passport key is never made from public facts** (D-142, INC-2026-022), and
+- **the gates give one answer about a malformed record** (D-133, INC-2026-018), all five below.
+
+Two faults that were no security faults are fixed too: the Node gate refused the signed requests of ordinary HTTP/2
+clients, and answers streamed behind the Python gate stopped after their first part.
+
+All seven post-mortems are in `SECURITY.md`. Versions 0.10.2 → 0.10.3 in the five packages.
+
+### Security — one request header could stop a Node server
+
+- A passport header that decodes to the JSON word `null` made `ainraGate` and `checkRequest` (`@ainra/middleware`, every
+  release up to 0.10.2) raise an exception where they should have refused. Nobody got in; a framework that catches
+  answered 500, and a plain Node server that does not catch stopped. Anything that is no presentation is now
+  `schema_violation` (INC-2026-019). `verifyWimseRequest` in `@ainra/sdk` raised on a token whose header or payload is
+  `null`, and now answers `instance_sig_invalid`.
+
+### Security — a signed request is checked with its body, at every door
+
+- Three packages could accept a signed request with a body its signature does not cover (INC-2026-020, D-134):
+  - `ainraGate` with `requireSignature` (`@ainra/middleware` 0.5.0 to 0.10.2) could miss a body the request did not
+    announce: over HTTP/2, where it need not; over HTTP/1.1 on a Node from before the fix of CVE-2026-58044, where many
+    empty header fields hide the announcement; and up to 0.7.0 over any version. The gate now refuses a signed request
+    when it can tell that there is a body it was not shown. Any other it holds to having none: the first byte of one
+    ends the request before your service reads it. **Put the bytes of the body in `req.rawBody` before the gate, on
+    every route that takes one. If your server speaks HTTP/2, read them from the request yourself:** a body parser that
+    looks for a length passes by a request without one, and the gate then refuses it.
+  - `@ainra/edge` 0.7.0 to 0.10.2 did not look at the body of a `GET` or `HEAD`, which `workerd` hands to the
+    app. It now looks at every body, and refuses a request that announces one the runtime dropped.
+  - `verifyPresentation` in `@ainra/sdk` 0.5.0 to 0.10.2, and `checkRequest` in the middleware that calls it, believed a
+    caller who passed no body. They now refuse a request that says it has one. They also took an `ArrayBuffer`, the form
+    `fetch` gives, for no body, and so did `signPresentation`. **A body is now bytes, an `ArrayBuffer` or text on both
+    sides; a parsed one is refused, and `signPresentation` raises on it.** `bodyNotAtHand` is the rule, exported.
+  - `verifyWimseRequest` in `@ainra/sdk` 0.5.0 to 0.10.2 compared `Content-Digest` with the body only when it was given
+    one that was not empty, so a body could be cut out. **Pass the raw body on as `req.body`.**
+- `verifyWimseRequest` also refuses what a JOSE library refuses: a critical parameter it does not know, an unencoded
+  payload, a token that is not valid yet, bytes that are no UTF-8, a part of the request covered twice, one label for
+  two signatures, and a workload name with a query, a fragment or a `..` in it. Only the passport's own holder could
+  have signed those. A running copy can no longer be named `.` or `..`.
+- An accepted WIMSE request says whether the client asked for a signed answer (`signResponse`). Nothing here signs one;
+  the draft wants a service that does not to answer 501.
+- `make shapes` puts bodies to the three gates, the tests ask Node's own servers and workerd, and `make wimse-check`
+  puts 281 odd requests to our verifier and an independent one: what theirs refuses, ours refuses.
+
+### Security — one request could hold up a server
+
+- Three packages did work for a request without a limit (INC-2026-021, D-139). `@ainra/sdk` (0.5.0 to 0.10.2) took a
+  time that grows with the square of a run of blanks in a signature header: 22 seconds for 180,000, on a server that
+  accepts headers that long. The Python gate (`ainra` 0.4.0 to 0.10.2) read a body of any size into memory before it had
+  checked anybody. `@ainra/edge` (0.8.0 to 0.10.2) on Node never answered a body over its limit that did not say its
+  length.
+- **The Python gate now refuses a body over 1 MiB with 413 where it reads one:** when no passport stands in the header,
+  and with `require_signature`. Set `max_body` if your clients send more, and `max_prime` for bundles sent once (256
+  KiB).
+
+### Security — our registrar tools made passport keys that anybody could compute
+
+- `ainra issue` made a passport's key from the lineage's name, and `ainra renew` from the passport's name and its first
+  second, in every release from 0.2.0 to 0.10.2. `registrar-box` made it from the registrar's id: on every clock up to
+  0.4.1, and on a pinned clock up to 0.10.2, as our TEST network ran until 23 November 2026 (INC-2026-022, D-142).
+  Whoever had seen the passport could sign as the agent. The commands now draw from the operating system and stop if
+  they cannot, and `registrar-box` repeats itself only in a drill whose registrar has keys from its id.
+- If you issued or renewed with the command on a registrar with keys of its own, or ran one on a pinned clock, revoke
+  those passports and issue new ones. Neither the command nor `registrar-box` keeps a copy of a key it makes: for an
+  agent that signs its requests, issue for the agent's own key.
+- `registrar-box` on a real clock no longer starts a registrar made by `ainra init`, whose own keys anybody can compute.
+  It was meant to refuse them since 0.8.0 and let about every second id through, and every `--seed`. For a new
+  registrar, let `registrar-box` make it in a new data directory. `ainra init` would give it the same keys again.
+
+### Fixed — the Node gate refused signed requests of ordinary HTTP/2 clients
+
+- They name the host in `:authority` and send no `host`. `ainraGate` read only `host`. It now takes `:authority`, and
+  refuses a request in which the two differ (D-139).
+
+### Fixed — answers streamed behind the Python gate stopped after their first part
+
+- `AinraGate` (PyPI `ainra`, every release up to 0.10.2) told the app that the client had left as soon as the app had
+  the body, when it had read that body itself: with `require_signature=True`, or with the passport in the body.
+  Starlette and FastAPI listen for that while they stream an answer, and stopped after its first part. The app now
+  hears the server itself. A request cut off in the middle is handed on as one that was cut off.
+
+### Security — the gates give one answer about a malformed record
+
+- Every release up to 0.10.2 accepted some malformed records that another of our gates refused. `@ainra/edge` read an
+  object written as a list of its values as the object, and a status list cut short before its end as a whole one;
+  `@ainra/sdk` read a checkpoint signature of an unknown mode as a delegate's and half a surrogate pair as text; the
+  Python package accepted mandates it could not read or whose parents did not line up; both SDKs counted a running
+  copy's name in letters and not in bytes, and read claims nested deeper than the core's 127 levels. Nobody could get in
+  with this who should not: signatures, proofs, dates and revocation were still checked (D-133).
+- Each implementation now reads through one table of what every member must be, asked before anything else. Members no
+  reader knows are still ignored in the unsigned envelope and refused inside anything signed.
+- A gate no longer looks at `now`, `audience`, `freshness`, `revoked_delegates` or `mandate_revocations` in a
+  presentation at all, so a presentation that leaves them out, or fills them with anything, is judged on the rest.
+- One unreadable status key in the directory made the edge gate refuse every registrar. It now costs only that one.
+- **How a presentation is written:** every gate now reads the header, the proof of possession and a bundle sent once the
+  same way: the JSON itself, or its UTF-8 bytes in base64url, canonical and unpadded. The Node prime door reads the raw
+  bytes where it is given them (`req.rawBody`), not what a body parser made of them. `readPresented` in `@ainra/sdk` is
+  that one reader.
+- **Where it stands:** in the Node and Python gates a passport header that is there is the presentation, whatever it
+  says; the Python gate looked in the body after a header it could not read. Both read the body field `ainra_passport`
+  as they read the header, a digest included. A list of passports is no passport, and a proof of possession nobody can
+  read is refused even where none was needed. The Python gate takes off the spaces a server leaves after a value, as
+  uvicorn does on httptools.
+- **A directory that pins a status list** (`distrust_status`) is refused whole on this line, by all three gates. The pin
+  is a new rule (D-130), so it ships in the newest line only, from 0.11.0 on (`SECURITY.md`, "Supported versions"). The
+  core always refused a directory with a member it does not know; the TypeScript and Python packages skipped the member
+  up to 0.10.2 and would have believed the very list the root had ruled out. No published directory carries one. The day
+  one does, a gate on this line cannot load it, and has to move to 0.11.
+- `ainra_verify` in `@ainra/mcp` raised on a presentation that is `null`. It now answers `schema_violation`.
+- `make shapes` writes every part of a signed passport, link, directory, status list and decision log in every wrong
+  shape, and the presentation itself in every wrong spelling, and asks the three gates: about 11,300 questions, one
+  answer each but for the 39 it lists with their reasons. The main line's gate vectors g59 to g74 and decision vector
+  d33 stand beside the Python tests, and all three implementations are held to them. The published corpus is the one of
+  0.10.2, unchanged. CI and the board now build the site's pages and the browser copy of the SDK again and check them.
+- `verify_chain` in Python raised on a decision log line that holds half a surrogate pair. It now answers `schema`.
+- `verifyInclusion` in TypeScript cut log positions to 32 bits while it walked a proof, so a true proof past leaf
+  2,147,483,647 was refused. It walks any position JavaScript can count.
+- **The browser copy of the SDK** (`site/vendor`, `examples/verify-in-browser`) was built on 17 November and lacked the
+  fix for INC-2026-014. It is built again, unpacks status lists with a strict reader of our own in place of a library
+  that checked neither length nor checksum, and `make site-check` now compares it with the source and runs the vectors
+  through it without Node's `Buffer`, as a browser does.
+
+### Changed — what a client or a service that did nothing wrong may notice
+
+- At a Python gate, a WebSocket client that sends no passport is refused (D-129), and a delegation chain without its
+  delegators' passports too, where the registrar binds its chains (D-131).
+- A client that sends padded base64 or the `+/` alphabet, in `x-ainra-passport` or `x-ainra-pop`, worked with the Node
+  and edge gates and never with the Python one; it is now refused by all three. What our own packages send does not
+  change.
+- A client that leaves out `chain_keys` or `hop_proofs` when there is no chain worked with the Python gate and never
+  with the other two; it is now refused by all three. Send them as empty lists, as our registrars do.
+- A client that sends an empty or unreadable passport header beside a good `ainra_passport` in the body worked with the
+  Python gate and never with the Node one; it is now refused by both.
+- A client that leaves out `now`, `freshness` or `mandate_revocations` was refused by the edge gate, and is no longer.
+- On a Node server that speaks HTTP/2, a signed request that has no body is refused when it ends with an empty frame and
+  gives no length: the gate decides before it can see that nothing comes. Read the body before the gate and put the
+  bytes in `req.rawBody`, as the README shows, and it passes.
+- A service that calls `checkRequest`, `verifyPresentation` or `verifyWimseRequest` itself must pass the raw body on, an
+  empty one too when the request came in chunks. A parsed body was taken for none, and is now refused.
+- `signPresentation` raises when it is given a parsed body. It used to sign the request as one without a body. Give it
+  the bytes you send, or their text.
+- An honest `GET` or `HEAD` that brings a signed body was refused by the edge gate, and is no longer.
+- A Python gate refuses a body over 1 MiB with 413 when it has to read it: when no passport stands in the header, and
+  with `require_signature`. A bundle sent once may have 256 KiB. `max_body` and `max_prime` set other limits.
+- `ainra issue` and `ainra renew` make another passport key each time. A script that counted on the same one has to
+  read it from the passport. `registrar-box` on a real clock no longer starts a registrar made by `ainra init`.
+- An ordinary HTTP/2 client that signs its requests was refused by the Node gate, and is no longer. One that sends a
+  `host` other than its `:authority` is refused.
+
 ## [0.10.2] — 2026-12-14
 
 The release commit; its board is `docs/releases/v0.10.2-board.md`. A security release (incident INC-2026-015,
