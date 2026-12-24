@@ -78,7 +78,7 @@ Three rules:
 - **One link per key, ever.** A revoked key stays revoked; to rotate, link a new key and revoke the old one.
 - **A `link` revocation can later become a `compromise`.** A compromise is never downgraded.
 - **Everything is logged.** Each link and each revocation is appended to the registrar's transparency log, so the log
-  alone says which keys were ever attributable and when that ended.
+  alone says which keys were ever attributable and when that ended, as long as the registrar keeps one history.
 
 ## At a gate
 

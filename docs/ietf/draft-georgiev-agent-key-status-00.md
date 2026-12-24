@@ -78,7 +78,7 @@ has:
 - The link carries an entry in a status list in the format of {{I-D.ietf-oauth-status-list}}, together with an entry for
   the operator, so suspending the operator refuses every key linked to it.
 - Every link and every revocation is appended to an append-only log {{RFC6962}}, so the log alone states which keys were
-  ever attributable and when that ended.
+  ever attributable and when that ended, as long as the registrar keeps one history.
 - A relying party checks a link offline, in a fixed order, after it has verified the request's or the token's
   signature by whatever means it already uses.
 

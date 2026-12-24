@@ -32,11 +32,13 @@ token; how you ask for a passport to be issued or revoked is agreed with the ope
 
 **What is yours from the first day.** The decisions: whom you verify, under which published rules, what is issued and
 what is revoked, and the evidence you keep. The name: every passport reads `ainra:registrar-<your-name>:…`, and that id
-never changes. The record: your log and your status list are public, so you, or anyone you ask, can check with
-`ainra monitor` that nothing was issued under your name that you did not ask for.
+never changes. The record: your log and your status list are public, and `ainra monitor` shows you, or
+anyone you ask, every passport in that log. It cannot show one that was signed in a second history, and nothing finds
+that today.
 
-**What is not yours yet.** The keys. While we run the registrar we are able to issue or revoke under your name; the log
-would show it, and nothing but our word prevents it. The fingerprint the root's holder checks is computed on our
+**What is not yours yet.** The keys. While we run the registrar we are able to issue or revoke under your name. A passport
+shows in the log only if we put it there, a revocation shows in your status list, and nothing but our word prevents
+either. The fingerprint the root's holder checks is computed on our
 machine, so where the operator and the root's holder are the same party, the second channel guards against a changed
 address and not against us.
 
