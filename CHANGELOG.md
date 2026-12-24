@@ -19,7 +19,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ### Changed
 - The home page's film is 5 MB where it was 24 MB (AV1; 7.7 MB in H.264 for browsers without AV1; on phones 4.5 and 5.6
-  MB). It is the same film at the same size; in a few cross-fades on a phone the picture is a little softer.
+  MB). It is the same film, at the same length and resolution; fine texture in some of the filmed shots is a little
+  softer.
 
 ### The TEST network
 - The 12 passports whose key anybody could compute (INC-2026-022) are replaced since 23 December 2026. `SECURITY.md` says
