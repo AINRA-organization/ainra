@@ -73,7 +73,8 @@ node tools/nobreak.mjs        # after the includes: short hyphenated words stay 
 REL="$(ls docs/releases/ | sed -nE 's/^(v[0-9]+\.[0-9]+\.[0-9]+)-board\.md$/\1/p' | sort -V | tail -1)"
 # The news page is the one page whose business is older releases: it names each by its tag, and tools/news.mjs holds
 # every release it names to CHANGELOG.md. Every other page is held here.
-BADVER="$(ls "$SITE"/*.html 2>/dev/null | grep -v '/news\.html$' | xargs grep -hoE 'v[0-9]+\.[0-9]+\.[0-9]+' 2>/dev/null | grep -vx -e "v${VER}" -e "${REL:-v${VER}}" | sort -u || true)"
+# A video names its codec as `codecs="av01.0.08M.10"`; that attribute, and nothing else, is taken out before the look.
+BADVER="$(ls "$SITE"/*.html 2>/dev/null | grep -v '/news\.html$' | xargs sed -E 's/codecs="[^"]*"//g' 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | grep -vx -e "v${VER}" -e "${REL:-v${VER}}" | sort -u || true)"
 [ -z "$BADVER" ] || { echo "✗ site version drift: page(s) say $(echo "$BADVER" | tr '\n' ' ') but the CLI is v${VER} and the newest release is ${REL} — sources: apps/cli-node/package.json, docs/releases/"; exit 1; }
 
 # M17 Task 3 — the agent-first surface: markdown mirrors, OpenAPI specs, and the served copy of the onboarding file.
