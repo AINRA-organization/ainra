@@ -210,8 +210,8 @@ byte for byte, and the same core compiled to WebAssembly agrees again in a brows
 **Validity (ADR-017):** the *identity* — the lineage and its AINRA Number — is permanent; the *credential* defaults
 to **366 days** and renews invisibly (ACME-style at T−30 d, overlap issuance, a logged REISSUE whose `prev_leaf`
 makes renewals walkable through the log as one unbroken chain). Long credentials are safe here **because revocation
-fails closed in under 60 seconds** — short certificates are what you need when it doesn't. There is no grace period
-anywhere: expiry is expiry.
+fails closed: in under 60 seconds at the strict setting, within five minutes by default** — short certificates are
+what you need when it doesn't. There is no grace period anywhere: expiry is expiry.
 
 ## Prime directives (brief §0)
 

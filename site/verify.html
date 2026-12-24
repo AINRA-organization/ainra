@@ -411,7 +411,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div class="split__r">
         <div class="rail-info" aria-live="polite">
           <b id="authTier">A1 · <span class="nw">HUMAN-DELEGATED</span></b>
-          <p id="authText">A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings; the person can revoke it at any moment, everywhere at once.</p>
+          <p id="authText">A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings. It ends on its date, or with the passport; withdrawing the mandate alone is not built yet.</p>
         </div>
       </div>
       <div class="split__full code-panel mini-code">act_chain: [<span class="g">principal</span> → <span class="g">agent:orchestrator@3</span> → <span class="g">agent:invoicing@4.2.1</span>]   <span class="m">// scopes may only narrow — provable to the anchor at any depth</span></div>
@@ -605,7 +605,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 
   /* authority rail */
   const authData=[
-    ['A1 · HUMAN-DELEGATED','A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings; the person can revoke it at any moment, everywhere at once.'],
+    ['A1 · HUMAN-DELEGATED','A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings. It ends on its date, or with the passport; withdrawing the mandate alone is not built yet.'],
     ['A2 · ORGANIZATION-DELEGATED','A verified legal entity is the principal. The mandate is an organizational authorization whose accountability resolves to responsible officers through the registrar of record.'],
     ['A3 · AGENT-DELEGATED','Another passported agent is the principal. Every hop is dual-signed, scopes can only narrow, depth is capped — and the whole chain stays provable back to its ultimate anchor from the credential alone.'],
     ['A4 · AUTONOMOUS','Fully self-directed — and declared truthfully as such. Requirements: a reachable governance endpoint, a dead-man renewal timer, and a bond, insurance, or steward of record to climb the tiers. Verifiers choose how much A4 to accept; honest existence is always guaranteed.']

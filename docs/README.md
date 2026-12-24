@@ -36,7 +36,7 @@ Every document in this folder, grouped by what you would open it for. Where two 
 | [SIGNATURE-AGENTS.md](SIGNATURE-AGENTS.md) · [WIMSE.md](WIMSE.md) | AINRA beside signature agents, and beneath workload identity |
 | [DECISION-RECORDS.md](DECISION-RECORDS.md) | What a gate decided, provably |
 | [ONLINE-VERIFICATION.md](ONLINE-VERIFICATION.md) | Online verification, never an authority |
-| [STALENESS.md](STALENESS.md) | How old a status may be |
+| [STALENESS.md](STALENESS.md) | When our published pages stop calling themselves current |
 | [CRYPTO-AGILITY.md](CRYPTO-AGILITY.md) | Adding and retiring a cryptographic primitive |
 | [ARTIFACTS.md](ARTIFACTS.md) | The public artifact surface, mirrors, reproducibility |
 | [ACCREDITATION-CHECKS.md](ACCREDITATION-CHECKS.md) | Every check on a directory change (generated from the code) |

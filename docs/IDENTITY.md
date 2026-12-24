@@ -103,9 +103,12 @@ ainra instance verify i-bc5dbeed --aud https://bank.example     # instance_pop_i
 
 ## 5 · An immutable record
 
-Every accreditation, issuance and revocation lands in a **hash-chained transparency log**, and a credential is not
+Every accreditation and every issuance lands in a **hash-chained transparency log**, and a credential is not
 valid until it is logged — *logged-before-valid*, the inverse of a system where the record is written afterwards
 and can be quietly adjusted. Each entry carries the hash of the entry before it, and the head is witness-cosigned.
+
+**What the log does not hold yet:** the withdrawal of a passport. It is published in the registrar's signed status list,
+which every gate reads; only the withdrawal of a link is written to the log as well (`registrar.rs`, `revoke`).
 
 ```sh
 ainra log verify

@@ -22,6 +22,16 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   MB). It is the same film, at the same length and resolution; fine texture in some of the filmed shots is a little
   softer.
 
+### Corrected: sentences that promised more than the code does
+- A passport's withdrawal is in the registrar's signed status list and is not written to the log yet; `docs/IDENTITY.md`
+  and the page of five questions said that everything is logged.
+- The verify page said a person can withdraw a mandate "at any moment, everywhere at once". That is not built: a mandate
+  ends on its date or with its passport.
+- `docs/TRADEOFFS.md` and the charter section of the docs page now say what is missing beside the *Death* rule: a way for
+  others to ask for a withdrawal, a time to answer in, an appeal, and any tie between a withdrawn agent and the next
+  passport of the same owner.
+- The README gave one time for a refusal (60 seconds); it is that at the strict setting and five minutes by default.
+
 ### The TEST network
 - The 12 passports whose key anybody could compute (INC-2026-022) are replaced since 23 December 2026. `SECURITY.md` says
   how.

@@ -61,7 +61,8 @@ every token that key signs.
   longer must be an RSA key. No length means two things, 65 bytes that are not a point on P-256 are not a key at all,
   and neither is any other RSA encoding, size or exponent.
 - `scope` empty means "whatever the passport allows"; otherwise the link refuses any capability it does not name.
-- Two bits: the link's own, and the passport's. Revoking the operator refuses every link it has.
+- Two bits: the link's own, and the passport's. Revoking the passport refuses every link of that agent name; the operator's other agents
+  keep theirs.
 
 ## At the registrar
 

@@ -19,7 +19,11 @@ specification, the code and the drills, says which parts are true, and corrects 
 - **Who revokes.** "Only the issuer, the principal, or due process can revoke" (the charter's *Death* rule,
   `site/docs.html#charter`). The
   root revokes no agent; it issues nothing. A revocation is one bit set in the issuing registrar's signed status
-  list.
+  list. Today the registrar sets it, on its operator's word: the owner asks the registrar, and there is no door yet
+  for anybody else to ask, no time in which a registrar must answer, and no appeal.
+- **What it leaves open.** The refusal is tied to one agent name at one registrar. The same owner can take a new
+  passport afterwards, and nothing ties the two together. A passport that a withdrawn agent had delegated to stays
+  valid until it is withdrawn itself (D-113).
 - **How fast.** Publication took under 60 s in a local drill (`make soak-smoke`). After that, each verifier refuses
   once its own copy of the list shows the bit — within its freshness class: 30 s (F1), 5 min (F2, the SDK's
   default) or a day (F3). An unsigned push can make a verifier fetch sooner (MTS ADR-018); it is never trusted.
