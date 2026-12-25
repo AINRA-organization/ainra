@@ -340,6 +340,68 @@ anew. For an agent that signs its requests, always issue for the key it made its
 the registrar makes, at issue or at a renewal, never reaches the agent. Keeping an agent's own key through a renewal
 comes in a later release of the newest line.
 
+## Post-mortem: a passport from a log nobody watches was let in (INC-2026-023, D-145, fixed in 0.10.4 and 0.11.1)
+
+**What was wrong.** A passport is valid only with a proof that it is in its registrar's log. The proof ends in a
+checkpoint, a short statement the registrar signs: the name of the log, how many entries it has, and a digest over all
+of them. Our verifiers checked the signature and the proof. They did not read the name. Every release before 0.11.1
+does this, and on the 0.10 line every release before 0.10.4: the SDK, the Node, edge and Python gates, the `ainra`
+command and `registrar-box`. Links, the receipts for a gate's decision log and a passport that moves to another
+registrar were checked in the same way.
+
+**What it allowed.** An accredited registrar could keep a second log beside its real one, under any name, and put
+passports only there. Every gate let them in. The monitor, the witnesses and anybody else who watches a registrar's log
+look for it by its name, so they had no way to see them. Where a registrar has signed two histories of one log at one
+size, its own two signatures are a proof, and the root can stop it the same day. Under two names they were none, and the
+root would have had to go through weeks of notices.
+
+It allowed nobody else anything. The name is part of what the registrar signs, and a checkpoint whose name is changed
+afterwards is refused. The one exception is a log head the root has pinned, where nobody asks for the signature, and
+there it gained nothing, because the passport has to be in the pinned log. A registrar got no passport from this that it
+could not have issued in the open. It got cover.
+
+**Who is affected.** The services and the holders of a registrar whose log has another name than `ainra-log/` and the
+registrar's id.
+
+- **Services** that accept passports of such a registrar let in passports that nobody watching its log could see. A
+  service cannot tell from outside whether a registrar it does not run keeps such a log.
+- **Holders** of a passport that such a registrar kept there are refused from now on, whether the registrar meant to
+  hide the passport or only called its one log something else.
+
+Today there are two accredited registrars. We run both, on a test network, under a test root and with test keys, and
+each keeps its one log under the right name. We know of no passport this refuses: all those in our published record are
+in logs of the right name. A passport in its registrar's own log was never in question and keeps its answer.
+
+**If you hold a passport.** You can look: `checkpoint.origin` in the bundle you present (`log_origin` in a registrar's
+own record of it) must be `ainra-log/` and your registrar's id, which stands between `ainra:` and the next colon in
+your passport's name. A passport in a log of any other name cannot be moved to another registrar, whose door asks the
+same question first. It has to be issued again.
+
+**How it was found.** By us, on 24 December 2026, when a second reader attacked another change, one that compares what
+two gates wrote down about a registrar's log. That change put the entries together by the name the log gives itself,
+and the reader asked who checks that name. No verifier did. The monitor and the root's own door compare it, both since
+November, and a witness keeps what it has seen of a log under that name. All three verifiers left it out alike, and
+none of our 1,489 test vectors asked, so they agreed.
+
+**The fix.** A checkpoint proves something about a registrar only when it is of that registrar's own log,
+`ainra-log/<registrar>`, compared to the byte. Anything else is `checkpoint_invalid` (D-145). The same holds for links
+and receipts, and under a log head the root has pinned. 44 new vectors carry the cases for other implementations, among
+them a name that differs by a capital, a blank or a path in front, and the honest passports that could be mistaken for a
+wrong one; on this line ten of them stand beside the Python tests, and the published corpus is unchanged. The verify
+path of the specification says it in one new sentence (`docs/AMENDMENTS.md`, 25 December 2026). By our runbook the class
+is HIGH: a published verifier or gate accepted something it should refuse.
+
+**What it does not fix.** A registrar can still sign a second history under its log's right name, and every gate still
+lets a passport from it in. If it signed both histories at one size, the two signatures are a proof the root acts on the
+same day. A registrar that keeps the sizes apart leaves no such proof, and the ordinary notices apply. Nothing in this
+fix finds such a history. Only outside witnesses would, whose signatures a gate asks for, and those do not exist yet
+(D-121).
+
+**What you should do.** Upgrade every AINRA package you run, the `ainra` command and `registrar-box` to 0.10.4, or to
+0.11.1 on the newest line. Nothing in your setup changes. If you wrote a verifier of your own, run the test vectors of
+the newest line again. If you run a registrar with software of your own, see that it signs its checkpoints as
+`ainra-log/` and your registrar id.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key

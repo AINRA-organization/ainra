@@ -142,7 +142,8 @@ place:
 4. both signatures
 5. delegation chain narrows
 6. status freshness, then revocation
-7. inclusion proof to a signed checkpoint
+7. inclusion proof to a signed checkpoint of the registrar's own log: its `origin` is `ainra-log/` followed by the
+   registrar in `iss`, compared byte for byte, or the checkpoint proves nothing about this passport (D-145)
 
 ## 9. What a reader with only a standard library can check
 

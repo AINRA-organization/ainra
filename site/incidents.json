@@ -365,6 +365,20 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: our registrar tools made passport keys that anybody could compute"
       }
+    },
+    {
+      "id": "INC-2026-023",
+      "class": "HIGH",
+      "surface": "npm @ainra/sdk (and @ainra/middleware and @ainra/mcp through it), @ainra/edge, PyPI ainra, the ainra command on the release pages and registrar-box, in every release before 0.11.1 and, on the 0.10 line, before 0.10.4: the check of a passport, of a link and of a receipt for a decision log's head. Only an accredited registrar, or whoever holds its keys, can use it. The only two accredited registrars are ours, on test keys, and each keeps its log under the right name",
+      "title": "D-145: a passport was let in from a log that nobody watches, if its registrar had signed that log under another name",
+      "opened": "2026-12-24",
+      "disclosed": "2026-12-25",
+      "fixed": "2026-12-25",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a passport from a log nobody watches was let in"
+      }
     }
   ],
   "not_incidents": [

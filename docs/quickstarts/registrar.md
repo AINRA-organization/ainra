@@ -29,6 +29,14 @@ ainra:registrar-42:acme:assistant@1.0.1      L2    A2    0     revoked  INVALID 
 Real output, trimmed. Revocation covers the whole lineage, so the passport the renewal replaced is refused too. It
 cannot be undone: to run this section again, delete `my-registrar-42` first.
 
+**One log, and one name for it.** Everything you issue goes into one log, and its name is `ainra-log/` and your
+registrar's id, here `ainra-log/registrar-42`. `ainra` and `registrar-box` sign it by themselves. If you write your own
+registrar, put exactly that name, to the byte, into every checkpoint you sign (`checkpoint.origin`). A passport, a link
+or a receipt from a log of any other name is refused with `checkpoint_invalid` ([D-145](../DECISIONS.md)). Such a
+passport cannot be moved to another registrar either: you would have to issue it again. To look: `log_origin` in what
+`ainra accredit` and `ainra present` print and in what you serve at `/accreditation`, and `checkpoint.origin` in the
+bundles you hand out at `/present`. The root's checks below do not compare the name yet.
+
 ## 2. The checks the root runs before it accredits
 
 Accreditation starts as a request signed with your registrar's own keys. The checks are code; run them yourself:

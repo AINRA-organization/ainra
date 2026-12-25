@@ -47,7 +47,13 @@ presenter's status passes every one of them. That is the hole of D-072, D-074 an
 | `currency` | `vectors/v1-currency` | an array, one `{"verdict":"valid"}` per step of ONE currency gate | `{"verdict":"invalid","reason":"<reason>"}` in that array, or `{"verdict":"no_gate"}` |
 
 Each vector carries what it means in `description` and the exact answer in `expect`; the per-kind specifications are
-`docs/PRESENTATION.md`, `docs/DECISIONS.md` (D-073, D-078, D-079, D-081, D-083, D-110) and `docs/LINKS.md`.
+`docs/PRESENTATION.md`, `docs/DECISIONS.md` (D-073, D-078, D-079, D-081, D-083, D-110, D-145) and `docs/LINKS.md`.
+
+A checkpoint's `origin` is the name of the log it is of, and has to be the registrar's own, `ainra-log/<registrar>`
+(D-145). The corpus of this line does not ask, because it stays as it was published. Ten vectors that do stand beside
+the Python tests (`packages/sdk-py/tests/data`: `g75` to `g79`, `l95` to `l97`, `d34` and `d35`), and the corpus of the
+newest line has them with 34 passport vectors, `log-name-*`. An implementation that checks the signature and passes
+over the name takes them for valid.
 
 A `link` vector may carry an `issuer` member (from `l54`, D-110). Absent or `null`: the gate verified the request with
 `presented_key`. A string, the empty string included: the gate verified a token with that key, and this is the issuer

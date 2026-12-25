@@ -2,8 +2,9 @@
 # Log monitor kit
 
 Anyone may watch a registrar's log; the Standard says so. This is the tool for it. Run it as an operator who wants to
-know whether a passport was ever issued in your name without your knowing, or as an independent monitor paid to keep a
-registrar honest. Plan: [PLAN-M53 step 11](../../docs/PLAN-M53.md). Decision: D-116.
+know whether that log holds a passport in your name that you did not ask for, or as an independent monitor paid to keep a
+registrar honest. It reads the one log it is shown: a passport signed in a second history is not in it, and outside
+witnesses, who would notice one, are still missing. Plan: [PLAN-M53 step 11](../../docs/PLAN-M53.md). Decision: D-116.
 
 ```
 ainra monitor --registrar https://registrar.example --net https://ainra.org/net --roots pinned-roots.json \

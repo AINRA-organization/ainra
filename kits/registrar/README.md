@@ -14,6 +14,11 @@ is born at its own public ceremony; the same steps, with the formal request belo
   carries none of it.
 - **Issue, renew and revoke** through your registrar, and keep its transparency log and its signed status list
   served. A passport is valid only once it is in your log; a revocation reaches every verifier through your list.
+- **Keep one log, under one name:** `ainra-log/` and your registrar's id, to the byte, in every checkpoint you sign.
+  `registrar-box` does that by itself. With software of your own, get this right first: a passport, a link or a receipt
+  from a log of any other name is refused with `checkpoint_invalid` ([D-145](../../docs/DECISIONS.md)). Such a passport
+  cannot be moved to another registrar either, and you would have to issue it again. The name stands in `log_origin` at
+  your `/accreditation`; the root's checks do not compare it yet.
 - **Stay checkable.** Anyone can watch your log for passports nobody asked for (`ainra monitor`, `kits/monitor`), and
   the compliance probe (`kits/probe`) measures your registrar from outside.
 - What the network may do if you stop: [docs/ACCREDITATION-CHECKS.md](../../docs/ACCREDITATION-CHECKS.md) lists every
@@ -32,11 +37,13 @@ token; how you ask for a passport to be issued or revoked is agreed with the ope
 
 **What is yours from the first day.** The decisions: whom you verify, under which published rules, what is issued and
 what is revoked, and the evidence you keep. The name: every passport reads `ainra:registrar-<your-name>:…`, and that id
-never changes. The record: your log and your status list are public, so you, or anyone you ask, can check with
-`ainra monitor` that nothing was issued under your name that you did not ask for.
+never changes. The record: your log and your status list are public, and `ainra monitor` shows you, or
+anyone you ask, every passport in that log. It cannot show one that was signed in a second history, and nothing finds
+that today.
 
-**What is not yours yet.** The keys. While we run the registrar we are able to issue or revoke under your name; the log
-would show it, and nothing but our word prevents it. The fingerprint the root's holder checks is computed on our
+**What is not yours yet.** The keys. While we run the registrar we are able to issue or revoke under your name. A passport
+shows in the log only if we put it there, a revocation shows in your status list, and nothing but our word prevents
+either. The fingerprint the root's holder checks is computed on our
 machine, so where the operator and the root's holder are the same party, the second channel guards against a changed
 address and not against us.
 

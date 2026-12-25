@@ -89,8 +89,9 @@ HOLDS 1204 record(s), reaching the head the registrar logged
 
 A log that grew after the head was logged holds. One that stops short reads **`truncated`**; one with a different
 record at that position reads **`forked`**. A receipt that does not check — another key's statement, a proof for
-another leaf, a checkpoint the registrar's log key did not sign, a registrar the directory does not list — is refused
-with the frozen reason before the log is read. `--head <digest>` remains for a head published some other way.
+another leaf, a checkpoint the registrar's log key did not sign or that is of another log than that registrar's own
+(D-145), a registrar the directory does not list — is refused with the frozen reason before the log is read.
+`--head <digest>` remains for a head published some other way.
 
 Records cut after the most recent logged head are still invisible: how often a gate logs its head is how much it could
 quietly lose. The pilot logs on a schedule.
