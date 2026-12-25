@@ -111,3 +111,22 @@ touched. The public diff is the commit itself; the entry names it once it exists
   the operator signs a move, the window is public, a distrusted registrar cannot keep its customers, and the root
   never chooses the gaining registrar. "Not built yet" became untrue, so the clause now cites the decision that built
   it. Only those three words change. P1–P6 are untouched.
+
+## 2026-12-25 — The Master Technical Specification §8: whose log a passport is proven to (D-145)
+
+- **Era:** operator-run
+- **Approved by:** the operator, with this public record. The operator was shown the proposed sentence on
+  25 December 2026 and replied "Yes, I approve it".
+- **Files touched:** `docs/AINRA_Master_Technical_Specification_v1.md` §8 (one sentence in the verify path);
+  `docs/FREEZE.sha256`. Decision record: `D-145` in `docs/DECISIONS.md`.
+- **Rationale:** the verify path said that a passport is proven to a log by a checkpoint its key signed, and not to which
+  log. The names are defined elsewhere: D-098 and `docs/ACCREDITATION-CHECKS.md` give a registrar one log,
+  `ainra-log/<registrar>`, and the monitor, the witnesses and the root's door hold it to that. No verifier did, because
+  no normative text asked for it, and a passport kept in a log nobody watches was valid. The sentence says which log it
+  is. It takes nothing from a registrar whose log has that name, which is true of both that are accredited. A passport in
+  a log of another name stops being valid, also where the registrar only called its one log something else. It gives
+  nobody a new power. P1–P6 are untouched.
+
+  The text before: "④ log inclusion: leaf → tile path → checkpoint (root/delegate sig + ≥k witness cosigs). Any failure
+  ⇒ INVALID". The text after: the same, with this sentence before "Any failure": "The checkpoint is of the registrar's
+  own log: its origin is `ainra-log/<registrar>`, the registrar that issued what is proven, compared to the byte."
