@@ -704,13 +704,9 @@ nav:not([class]) .nav-r .g-menubtn,nav:not([class]) .nav-r .g-sq{min-width:40px;
 /* the words rise out of a clipped box; at this tight leading the box needs room for the descenders (g, p) */
 .g-hero h1.display .gw{padding-bottom:.2em;margin-bottom:-.2em}
 .rv .g-hero.is-in .g-hero__plate{clip-path:none}   /* the first pass's reveal still boxed the plate, and cut the g of "agent" */
-/* how the headline arrives (2026-11-10, owner: "a better animation, smooth"): a short signal rule draws in above it,
-   then each word rises out of its own clipped line, tilting level and clearing as it lands, a beat after the word
-   before — one long ease, transform and opacity only, so it stays on the compositor. With motion off (no .rv) the
-   headline and the rule are simply there. */
-.g-hero__plate::before{content:"";display:block;width:clamp(40px,4.2vw,72px);height:2px;background:var(--signal,#2F5BFF);margin:0 0 clamp(14px,1.6vw,26px) .06em;transform-origin:0 50%}
-.rv .g-hero__plate::before{transform:scaleX(0);transition:transform .9s cubic-bezier(.16,1,.3,1) .05s}
-.rv .g-hero.is-in .g-hero__plate::before{transform:none}
+/* how the headline arrives: each word rises out of its own clipped line, tilting level and clearing as it lands, a beat
+   after the word before. One long ease, transform and opacity only, so it stays on the compositor. With motion off
+   (no .rv) the headline is simply there. The short blue rule above it went on 25 December 2026. */
 .rv .g-hero h1.display .gw > span{transform:translate3d(0,115%,0) rotate(6deg);transform-origin:0 100%;opacity:0;
   transition:transform 1.2s cubic-bezier(.16,1,.3,1) calc(var(--i) * 80ms + .18s),opacity .55s ease-out calc(var(--i) * 80ms + .18s)}
 .rv .g-hero.is-in h1.display .gw > span{transform:none;opacity:1}
@@ -742,7 +738,6 @@ nav:not([class]) .nav-r .g-menubtn,nav:not([class]) .nav-r .g-sq{min-width:40px;
   .g-hero__v{object-position:50% 50%}
   .g-hero__scrim{display:none}
   .g-hero__plate{position:relative;left:auto;bottom:auto;padding:22px 16px 4px;background:var(--paper)}
-  .g-hero__plate::before{margin-bottom:14px}
   .g-hero h1.display{font-size:clamp(40px,11vw,64px)}
   /* the phone cut's drawings fill the frame, so the pause control leaves the film: a round button beside the headline */
   .g-hero__pause{top:calc(56.25vw + 20px);bottom:auto;right:16px;width:40px;padding:0;justify-content:center;z-index:3}
