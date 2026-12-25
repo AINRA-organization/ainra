@@ -376,7 +376,7 @@ nav:not([class]) a.brand,.announce a,.g-announce a,a.nw-feed{padding-block:4px;m
 .g-menu a{padding-block:4px;margin-block:-4px}
 .g-menu__note a{display:inline-block;padding-block:6px;margin-block:-6px}
 @media (max-width:700px){
-  .brand .mean,.g-menu__k,.g-side__head span,.g-side li span,.g-side__tab,.g-foot__cols h4,.g-foot__status,.g-search__k,
+  .brand .mean,.g-menu__k,.g-side__head span,.g-side li span,.g-side__tab,.g-foot__cols h4,.g-search__k,
   .life--ribbon .life__rule,.nw-kind,.nw-flag,.chip,.tier-chip,.g-announce__k,.g-hero__cue,.g-hero__spec span,.sec-index,
   .ticker__head,.dr,.f label,.f .ok,.authority label,.authority div,.verify-line,.g-k,.live{font-size:11px!important}
 }

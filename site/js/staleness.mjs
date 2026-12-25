@@ -28,16 +28,16 @@ export const UNMAINTAINED_DAYS = 180;
  */
 export function staleness(publishedAtIso, nowMs = Date.now()) {
   const t = Date.parse(publishedAtIso);
-  if (!Number.isFinite(t)) return { state: "unknown", text: "published record — no date recorded", days: null };
+  if (!Number.isFinite(t)) return { state: "unknown", text: "published record, no date recorded", days: null };
   const days = Math.max(0, Math.round((nowMs - t) / 86400000));
   const on = publishedAtIso.slice(0, 10);
 
   if (days >= UNMAINTAINED_DAYS)
     // The strongest statement, and the one nobody would write by hand about their own project. That is exactly why
     // it has to come from the data.
-    return { state: "unmaintained", days, text: `UNMAINTAINED SINCE ${on} — this record is ${days} days old and is no longer being refreshed. Treat everything on this page as historical.` };
+    return { state: "unmaintained", days, text: `Unmaintained since ${on}: this record is ${days} days old and nobody refreshes it any more. Read everything on this page as history.` };
   if (days >= HORIZON_DAYS)
-    return { state: "stale", days, text: `STALE — published ${on}, ${days} days ago, past the ${HORIZON_DAYS}-day horizon. Verify against the repository before relying on it.` };
+    return { state: "stale", days, text: `This record is stale. It was published ${on}, ${days} days ago, and we want it no older than ${HORIZON_DAYS} days. Check the repository before you rely on it.` };
   if (days > 0)
     return { state: days > HORIZON_DAYS / 2 ? "aging" : "current", days, text: `published ${on} (${days} day${days === 1 ? "" : "s"} ago)` };
   return { state: "current", days, text: `published ${on} (today)` };

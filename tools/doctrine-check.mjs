@@ -93,17 +93,17 @@ for (const f of tracked()) {
 ok(`Meridian scope      named only in the disclosure passages`);
 
 // ── 4. HONEST ZERO, INCLUDING BY OMISSION ────────────────────────────────────────────────────────────────────
-// The claim registry catches a zero CONTRADICTED and misses a zero OMITTED: rewording "0 OPERATORS — GAP" to the
+// The claim registry catches a zero CONTRADICTED and misses a zero OMITTED: rewording "0 OPERATORS — GAP" (now "0 OPERATORS TODAY") to the
 // neutral heading "INDEPENDENT WITNESS NETWORK" passed, because the registry only inspects files that assert.
 // These statements are required to be present for as long as the count they describe is zero.
 const witnesses = JSON.parse(read("witnesses/candidates.json") ?? '{"candidates":[]}').candidates.length;
 if (witnesses === 0) {
   const REQUIRED_WHILE_ZERO = [
-    { file: "site/foundation.html", must: "0 OPERATORS — GAP" },
-    { file: "site/_includes/footer.html", must: "WITNESSES: 0" },
+    { file: "site/foundation.html", must: "0 OPERATORS TODAY" },
+    { file: "site/_includes/footer.html", must: "No independent witness signs the log yet" },
     // The landing's own status bar is not the include: it read "WITNESSES: RECRUITING" — true, and silent about the
     // zero — until 2026-11-03, because this list named the include and not the page most people read.
-    { file: "site/index.html", must: "WITNESSES: 0" },
+    { file: "site/index.html", must: "No independent witness signs the log yet" },
   ];
   for (const r of REQUIRED_WHILE_ZERO) {
     const t = read(r.file);

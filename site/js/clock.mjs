@@ -16,7 +16,7 @@ if (els.length) sharedJSON(`${base}/published.json`).then((r) => r.json).then((p
   const { state } = staleness(p.published_at_iso);
   for (const el of els) {
     el.dataset.state = state;
-    el.querySelectorAll("[data-rc-state]").forEach((s) => (s.textContent = state.toUpperCase()));
+    el.querySelectorAll("[data-rc-state]").forEach((s) => (s.textContent = state));
     el.querySelectorAll("[data-rc-more]").forEach((s) => (s.hidden = false));
   }
   let timer = 0;
@@ -24,10 +24,10 @@ if (els.length) sharedJSON(`${base}/published.json`).then((r) => r.json).then((p
     clearTimeout(timer);
     const off = document.documentElement.dataset.motion === "off";
     const s = Math.max(0, Math.floor((Date.now() - t) / 1000)), d = Math.floor(s / 86400);
-    const long = off ? `${d} d` : `${d} d ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+    const day = `${d} day${d === 1 ? "" : "s"}`, long = off ? day : `${day} ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
     for (const el of els) {
       el.querySelectorAll("[data-rc-age]").forEach((a) => (a.textContent = long));
-      el.querySelectorAll("[data-rc-days]").forEach((a) => (a.textContent = `${d} d`));
+      el.querySelectorAll("[data-rc-days]").forEach((a) => (a.textContent = day));
     }
     timer = setTimeout(tick, !off && !document.hidden ? 1000 - (Date.now() % 1000) + 5 : 60000);
   };

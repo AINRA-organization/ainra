@@ -117,7 +117,7 @@ function widont(html, fragment) {
     const m = /(\S+) (\S+)(\s*)$/.exec(runText);
     if (!m) return all;
     const last = m[2].replace(/[^\p{L}\p{N}]/gu, ""), pair = m[1].length + 1 + m[2].length;
-    // the word before must be a word (not a dash or a bullet: "0 OPERATORS — GAP" is an exact phrase a gate reads)
+    // the word before must be a word (not a dash or a bullet)
     if (!last || last.length > LAST || pair > PAIR || /&|;/.test(m[1] + m[2]) || !/[\p{L}\p{N}]/u.test(m[1])) return all;
     const fixed = runText.slice(0, m.index) + m[1] + "&nbsp;" + m[2] + m[3];
     n++;

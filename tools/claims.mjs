@@ -121,13 +121,14 @@ const CLAIMS = [
     value: () => String(TRUTH.witnesses()),
     // Not preceded by a threshold marker: "≥3 witness operators reachable" is a go/no-go REQUIREMENT, not a
     // statement about how many exist. Counting it would make the gate red for saying what we intend to reach.
-    find: () => /WITNESSES:\s*(\d+)|(?<![≥>]\s?)(?<!at least )(?<!least )\b(\d+)\s+witness\s+(?:operators|candidac)/gi,
+    find: () => /WITNESSES:\s*(\d+)|\b(No) independent witness signs the log\b|(?<![≥>]\s?)(?<!at least )(?<!least )\b(\d+)\s+witness\s+(?:operators|candidac)/gi,
     gate: "node tools/campaign.mjs check",
+    normalize: (raw) => (/^no$/i.test(String(raw)) ? "0" : String(raw)),   // the footer says it in words
     where: ["tools/doctrine-check.mjs", "tools/doctrine-negative.sh",
             "site/_includes/footer.html", "site/index.html", "site/docs.html", "site/foundation.html",
             "site/get.html", "site/verify.html", "site/plan.html", "site/standard.html", "site/demo.html",
             "site/scan.html", "site/status.html", "site/404.html", "site/foundations.html", "site/landscape.html", "site/control.html", "site/request-demo.html", "site/news.html",
-            "site/five-questions.html",
+            "site/five-questions.html", "docs/SETTLERS.md",
             "ROADMAP.md", "docs/_archive/plans/PLAN-M28.md", "docs/genesis-day/GO-NO-GO.md", "tools/campaign.mjs",
             // The live gate matches on this claim's exact wording, so it IS an assertion of it. Registering rather
             // than exempting is deliberate: when the witness count moves, the live matcher must move with it, and
