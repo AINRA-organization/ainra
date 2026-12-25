@@ -105,6 +105,14 @@ def pinned_head_holds(anchor: dict, checkpoint: dict):
     return R.REGISTRAR_DISTRUSTED
 
 
+def of_registrar(checkpoint: dict, registrar: str) -> bool:
+    """D-145, mirroring ``Checkpoint::of_registrar``: a registrar has one log, and a checkpoint proves something about
+    that registrar only when it is of that log, ``ainra-log/<registrar>`` to the byte. The registrar signs the name with
+    the rest, so its signature says nothing against another one. Up to 0.11.0 nothing here read it, and a passport kept
+    in a second log, under a name nobody watches, was valid."""
+    return checkpoint.get("origin") == "ainra-log/" + registrar
+
+
 def pinned_status_holds(anchor: dict, claimed_uri, pub: dict):
     """D-130, mirroring the pin in ``authenticate_publication``. ``False``: the root pinned no status publication of this
     registrar; authenticate the list as always. ``True``: it pinned one and this is it, so the list stands without the
@@ -454,6 +462,9 @@ def _verify(anchors: dict, presentation: dict, now: int, only_claims: bool = Fal
     pinned = pinned_head_holds(anchor, checkpoint)
     if isinstance(pinned, str):
         return invalid(pinned, **ident())
+    # D-145: of this registrar's own log. Under a pin too, where no signature covers the name.
+    if not of_registrar(checkpoint, reg):
+        return invalid(R.CHECKPOINT_INVALID, **ident())
     if not pinned:
         try:
             cp_msg = canon_bytes(checkpoint_body(checkpoint))

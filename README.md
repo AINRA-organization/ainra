@@ -142,7 +142,7 @@ make drill            # witness QUORUM catches an injected fork (5 witnesses, k=
 make drill-networked  # the same quorum over HTTP — independently-operated witnesses (kits/witness)
 make ceremony-dry-run # rehearse the 5-of-9 ceremony choreography; a witness recomputes the transcript hash
 make soak-smoke       # measure revocation propagation (p50/95/99) into a signed, tamper-evident report
-make repro            # rebuild every published artifact byte-for-byte from source (1,232 files)
+make repro            # rebuild every published artifact byte-for-byte from source (1,266 files)
 make verify-mirror MIRROR=<dir>   # any third party byte-verifies a mirror, root dark
 make probe-drill      # measure a registrar from OUTSIDE holding nothing it issued — and catch five dishonest ones
 make miri             # undefined behaviour in the byte-handling code (needs nightly + miri)
@@ -204,7 +204,7 @@ repository, which the host deploys to https://ainra.org/. Pushing this repositor
 
 The verify path is **RFCs + FIPS + OSI-licensed deps only** — no vendor, no bespoke crypto. Four independent
 implementations exist: `ainra-core`, the TypeScript SDK and the Python SDK give the same verdict and the same named
-reason on every one of the **1187** passport vectors (`make diff`), the Node CLI (P0) matches their canonical encoding
+reason on every one of the **1221** passport vectors (`make diff`), the Node CLI (P0) matches their canonical encoding
 byte for byte, and the same core compiled to WebAssembly agrees again in a browser.
 
 **Validity (ADR-017):** the *identity* — the lineage and its AINRA Number — is permanent; the *credential* defaults

@@ -31,7 +31,7 @@ from ._crypto import (ED25519_SIG_LEN, MLDSA65_SIG_LEN, RSA_EXPONENT, RSA_MAX_BI
 from ._merkle import leaf_hash, root_from_inclusion
 from ._wire import checkpoint_body, link_decodes, link_ok
 from .verify import (FRESHNESS, MAX_CAPABILITIES, MAX_STATUS_BITS, _decode_proof, _verify_delegate_checkpoint,
-                     pinned_head_holds, pinned_status_holds)
+                     of_registrar, pinned_head_holds, pinned_status_holds)
 
 LINK_V = "ainra-link-1"
 LINK_POP_PURPOSE = "ainra-link-pop-1"
@@ -359,6 +359,8 @@ def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: b
     pinned = pinned_head_holds(info, cp)
     if isinstance(pinned, str):
         raise _Reject(pinned)
+    if not of_registrar(cp, c["registrar"]):  # D-145, as for a passport
+        raise _Reject(R.CHECKPOINT_INVALID)
     if not pinned:
         try:
             cp_msg = canon_bytes(checkpoint_body(cp))

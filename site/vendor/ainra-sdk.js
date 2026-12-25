@@ -6820,7 +6820,9 @@ function verifyInner(pres, anchors) {
   if (revoked) throw new Reject("revoked");
   if (pres.mandatePath.length > 0 || pres.mandateProofs.length > 0) throw new Reject("schema_violation");
   checkMandatePath(p.mandates, pres.mandateRevocations);
-  if (!pinnedHeadHolds(reg, pres.checkpoint.size, pres.checkpoint.root)) {
+  const pinned = pinnedHeadHolds(reg, pres.checkpoint.size, pres.checkpoint.root);
+  ofRegistrar(pres.checkpoint.origin, registrar);
+  if (!pinned) {
     if (!verifyCheckpointSig(reg.logRootKey, pres.checkpoint, pres.checkpointSig, pres.now))
       throw new Reject("checkpoint_invalid");
     if (pres.checkpointSig.mode === "delegate" && pres.revokedDelegates.has(certFingerprintB64(pres.checkpointSig.cert)))
@@ -7306,6 +7308,9 @@ function pinnedHeadHolds(reg, size, root) {
   if (size === reg.distrustFromLeaf && eqBytes(root, reg.distrustRoot)) return true;
   throw new Reject("registrar_distrusted");
 }
+function ofRegistrar(origin, registrar) {
+  if (origin !== `ainra-log/${registrar}`) throw new Reject("checkpoint_invalid");
+}
 function verifyDirectory(d, rootEd25519, rootSlh) {
   if (!DIRECTORY(d)) return null;
   const revoked = d.revoked_delegates ?? [];
@@ -7651,7 +7656,9 @@ function verifyLinkInner(w, anchors, revokedDelegates, presentedKey, now, freshn
   if (freshnessStale(freshness, now, by === "root" ? now : w.status_issued_at)) throw new Reject("stale_status");
   if (statusBit(packed, w.status_len, c.statusIdx)) throw new Reject("revoked");
   if (statusBit(packed, w.status_len, c.passportIdx)) throw new Reject("revoked");
-  if (!pinnedHeadHolds(reg, w.checkpoint.size, cpRoot)) {
+  const pinned = pinnedHeadHolds(reg, w.checkpoint.size, cpRoot);
+  ofRegistrar(w.checkpoint.origin, c.registrar);
+  if (!pinned) {
     if (!verifyCheckpointSig(reg.logRootKey, { origin: w.checkpoint.origin, rootB64: w.checkpoint.root, size: w.checkpoint.size }, cpSig, now))
       throw new Reject("checkpoint_invalid");
     if (cpSig.mode === "delegate" && revokedDelegates.has(certFingerprintB64(cpSig.cert))) throw new Reject("checkpoint_invalid");
@@ -7880,6 +7887,7 @@ function verifyHeadReceiptInner(r, anchors, revokedDelegates, gateKey, now) {
   const h = verifyHeadInner(r.statement, gateKey);
   if (!Object.hasOwn(anchors, r.registrar)) throw new Reject("unknown_registrar");
   const reg = anchors[r.registrar];
+  ofRegistrar(r.checkpoint.origin, r.registrar);
   if (!verifyCheckpointSig(reg.logRootKey, { origin: r.checkpoint.origin, rootB64: r.checkpoint.root, size: r.checkpoint.size }, cpSig, now))
     throw new Reject("checkpoint_invalid");
   if (cpSig.mode === "delegate" && revokedDelegates.has(certFingerprintB64(cpSig.cert))) throw new Reject("checkpoint_invalid");

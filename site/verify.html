@@ -651,7 +651,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 <script type="module">
 // try-it-live. The engine is ainra-core itself — the Rust verify path compiled to WebAssembly (L5) — so "the same
 // code that passes every conformance vector" is literal here rather than a family resemblance. A harness runs the
-// whole corpus through this exact artifact in a headless browser and requires 1187/1187 agreement with the core.
+// whole corpus through this exact artifact in a headless browser and requires 1221/1221 agreement with the core.
 // If WebAssembly cannot load, the page falls back to the JavaScript mirror and SAYS SO in the provenance line;
 // it never quietly answers with a different implementation than the one it claims.
 let ENGINE = null;
@@ -662,7 +662,7 @@ const REASONS={
   expired:"the passport has expired", not_yet_valid:"the passport isn't valid yet",
   revoked:"the registrar has revoked this passport in its signed status list", mandate_revoked:"a mandate it depends on is revoked",
   chain_widening:"somebody passed on more authority than they had", chain_expired:"somebody passed on authority for longer than they had it",
-  not_logged:"nothing proves that this passport is in the registrar's log", checkpoint_invalid:"the signature on the log's checkpoint is wrong",
+  not_logged:"nothing proves that this passport is in the registrar's log", checkpoint_invalid:"the log's checkpoint has a wrong signature, or it is of another log than this registrar's own",
   stale_status:"the revocation list is too old or not authentic, so the check refuses", name_malformed:"a name isn't written the way the rules require",
   ceiling_exceeded:"the passport asks for a permission above its limit", unknown_registrar:"the root has not accredited this registrar",
   schema_violation:"the passport has a wrong form (a field is missing or isn't allowed)",
@@ -714,7 +714,7 @@ async function loadEngine(){
   try{
     const s = await import("./vendor/ainra-sdk.js");
     return { kind:"js", label:"@ainra/sdk (JavaScript)",
-      note:"WebAssembly didn’t load here, so our separate JavaScript verifier did the check instead of the Rust one. We test that both give the same answers on all 1187 vectors.",
+      note:"WebAssembly didn’t load here, so our separate JavaScript verifier did the check instead of the Rust one. We test that both give the same answers on all 1221 vectors.",
       // The audience is written onto the presentation because `conformance.runVector` reads it from there and nowhere else.
       // Both engines therefore verify for the SAME audience — this page used to hand the WASM engine nothing and
       // the JS engine whatever the pasted bundle claimed, so the two disagreed the moment an instance credential

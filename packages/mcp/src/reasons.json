@@ -16,7 +16,7 @@
   "mandate_revoked": "A mandate in the signed permission path has been revoked.",
   "not_logged": "The credential can't be proven present in the transparency log (logged-before-valid failed).",
   "registrar_distrusted": "The registrar was distrusted from this point in its log onward — everything it logged before the published cutoff still verifies (D-044).",
-  "checkpoint_invalid": "The log checkpoint isn't signed by a currently-valid delegate.",
+  "checkpoint_invalid": "The log checkpoint isn't signed by the registrar's log key or a currently-valid delegate of it, or it is of another log than the registrar's own, ainra-log/<registrar> (D-145).",
   "chain_party_unbound": "Where the directory requires it, a delegation party is not bound to a passport of its own: a delegator's passport is missing, not from the same registrar, not logged, or outside its window, or a hop was signed by a key that passport does not carry (D-113).",
   "instance_expired": "The running copy's instance credential is outside its window, or its lifetime exceeds the one-hour ADR-019 ceiling. The passport is fine — the copy needs a fresh credential.",
   "instance_scope_exceeds": "The instance credential asks for a capability its passport does not hold. A running copy may only narrow, never widen (ADR-019).",

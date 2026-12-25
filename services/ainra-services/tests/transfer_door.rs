@@ -273,7 +273,7 @@ fn an_operator_signed_move_completes_after_the_window_with_its_history() {
     assert_eq!(h["at"], now);
     // The old leaf is still provable in the old log: the trail is unbroken.
     let old_root = w.from.root_public();
-    ainra_services::registrar::verify_log_inclusion(&w.old, &old_root, now)
+    ainra_services::registrar::verify_log_inclusion(&w.old, w.from.id(), &old_root, now)
         .expect("old leaf still in the old log");
 
     let both = directory(&[&w.from, &w.to], None);

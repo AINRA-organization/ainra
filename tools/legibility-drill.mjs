@@ -12,10 +12,10 @@
 // rule) is transcribed from the primer's prose, not from our source. If the primer is wrong or incomplete, this
 // fails, which is the point: the drill tests the DOCUMENT.
 //
-// WITNESS: could this observe a failure? Yes, three ways, all exercised below — a corrupted leaf must break the
-// inclusion proof, a flipped status bit must read as revoked, and an out-of-range index must read as revoked
-// rather than valid. If the primer's rules were wrong, the corpus would disagree with this parser on the very
-// first vector.
+// WITNESS: could this observe a failure? Yes, four ways, all exercised below — a corrupted leaf must break the
+// inclusion proof, a flipped status bit must read as revoked, an out-of-range index must read as revoked rather than
+// valid, and a proof to another log than the registrar's own must be told apart by its name (§8, step 7). If the
+// primer's rules were wrong, the corpus would disagree with this parser on the very first vector.
 
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash, verify as cryptoVerify, createPublicKey } from "node:crypto";
@@ -82,15 +82,19 @@ function ed25519Ok(pubRaw, msg, sig) {
   } catch { return false; }
 }
 
+// ── §8 step 7: which log it is — `origin` is `ainra-log/` and the registrar in `iss`, byte for byte ──────────────
+const ofItsRegistrar = (checkpoint, claims) => checkpoint.origin === "ainra-log/" + claims.iss.split(":")[2];
+
 // ── the parser, as a stranger would write it from §8's order ─────────────────────────────────────────────────
 function inspect(vec) {
   const p = vec.presentation;
   const { claims, leaf } = leafFromClaims(p.claims);
   const anchor = vec.anchors?.[claims.iss?.split(":")[2]] ?? Object.values(vec.anchors ?? {})[0];
-  const out = { sub: claims.sub, window: null, logged: null, revoked: null, fresh: null, ed25519: null };
+  const out = { sub: claims.sub, window: null, logged: null, ownLog: null, revoked: null, fresh: null, ed25519: null };
 
   out.window = p.now >= claims.nbf && p.now < claims.exp;
   out.logged = verifyInclusion(leaf, p.leaf_index, p.checkpoint.size, (p.inclusion_proof ?? []).map(b64u), b64u(p.checkpoint.root));
+  out.ownLog = ofItsRegistrar(p.checkpoint, claims);
   out.revoked = isRevoked(p.status_list, p.status_len, claims.status.status_list.idx);
   const win = FRESHNESS[p.freshness] ?? 0;
   out.fresh = typeof p.status_issued_at === "number" ? (p.now - p.status_issued_at) <= win : false;
@@ -100,11 +104,14 @@ function inspect(vec) {
 }
 
 // ── run it against the corpus ────────────────────────────────────────────────────────────────────────────────
-let bad = 0, checked = 0, agreeLogged = 0, agreeRevoked = 0;
+let bad = 0, checked = 0, agreeLogged = 0, agreeRevoked = 0, agreeLog = 0;
 const names = readdirSync(V1).filter((f) => f.endsWith(".json") && f !== "manifest.json");
 const valid = names.filter((f) => f.startsWith("valid-")).sort().slice(0, 40);
 const revoked = names.filter((f) => f.startsWith("revoked-")).sort().slice(0, 20);
 const notLogged = names.filter((f) => f.startsWith("not-logged-")).sort().slice(0, 20);
+// Every one but `log-name-corrected-*`: there the name is right and only the log key's signature is broken, which is
+// SLH-DSA, and no standard library checks that.
+const logNames = names.filter((f) => f.startsWith("log-name-") && !f.startsWith("log-name-corrected-")).sort();
 
 console.log("legibility-drill · a parser written from docs/WIRE-FORMAT-PRIMER.md, importing nothing of ours");
 
@@ -113,6 +120,7 @@ for (const n of valid) {
   const r = inspect(v); checked++;
   if (!r.logged) { console.error(`  ✗ ${n}: the primer's leaf/proof rules do not reproduce this vector's inclusion`); bad++; } else agreeLogged++;
   if (r.revoked) { console.error(`  ✗ ${n}: read as revoked, but the corpus says valid`); bad++; }
+  if (!r.ownLog) { console.error(`  ✗ ${n}: the checkpoint is not of its registrar's own log, but the corpus says valid`); bad++; }
   if (!r.window) { console.error(`  ✗ ${n}: window read wrong`); bad++; }
   if (r.ed25519 === false) { console.error(`  ✗ ${n}: Ed25519 did not verify under the primer's canonicalisation`); bad++; }
 }
@@ -133,6 +141,16 @@ for (const n of notLogged) {
 }
 if (caughtUnlogged !== notLogged.length) { console.error(`  ✗ only ${caughtUnlogged}/${notLogged.length} unlogged vectors were caught`); bad++; }
 else console.log(`  ok    ${caughtUnlogged}/${notLogged.length} not-logged vectors — the proof fails, as it must`);
+
+if (!logNames.length) { console.error("  ✗ no log-name vectors found: nothing asked which log a checkpoint is of"); bad++; }
+for (const n of logNames) {
+  const v = JSON.parse(readFileSync(join(V1, n), "utf8"));
+  const r = inspect(v); checked++;
+  // Each is a genuine proof to a genuine tree but for `order-0001`: only the name says that it is another log.
+  if (r.ownLog !== (v.expect.verdict === "valid")) { console.error(`  ✗ ${n}: log ${JSON.stringify(v.presentation.checkpoint.origin)} read ${r.ownLog ? "as" : "as not"} the registrar's own`); bad++; }
+  else agreeLog++;
+}
+console.log(`  ok    ${agreeLog}/${logNames.length} log-name vectors — the registrar's own log is told from any other by its name`);
 
 // ── controls: the parser must be able to say NO ──────────────────────────────────────────────────────────────
 {
@@ -172,13 +190,14 @@ from this repository — only \`node:crypto\`, \`node:zlib\` and \`node:fs\`. Ev
 prefixes, LSB-first bit order, the leaf-minus-\`log\` rule, the freshness bounds) is transcribed from the document,
 not from our source. The drill therefore tests the **document**: if the primer is wrong or incomplete, this fails.
 
-**Run.** ${new Date().toISOString()} · ${checked} vectors from the published corpus.
+**Run.** ${new Date().toISOString()} · ${checked} of the vectors in the published corpus.
 
 | Check | Result |
 |---|---|
 | valid vectors — leaf, inclusion proof, window, status, Ed25519 | ${agreeLogged}/${valid.length} |
 | revoked vectors read as revoked by the bit rule | ${agreeRevoked}/${revoked.length} |
 | not-logged vectors rejected by the proof | ${caughtUnlogged}/${notLogged.length} |
+| log-name vectors: the registrar's own log told from any other by its name | ${agreeLog}/${logNames.length} |
 | control — one edited claim breaks the leaf and the proof | ✓ |
 | control — the edited claim fails Ed25519 | ✓ |
 | control — an out-of-range status index reads as **revoked** | ✓ |

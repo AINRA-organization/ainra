@@ -14,6 +14,11 @@ is born at its own public ceremony; the same steps, with the formal request belo
   carries none of it.
 - **Issue, renew and revoke** through your registrar, and keep its transparency log and its signed status list
   served. A passport is valid only once it is in your log; a revocation reaches every verifier through your list.
+- **Keep one log, under one name:** `ainra-log/` and your registrar's id, to the byte, in every checkpoint you sign.
+  `registrar-box` does that by itself. With software of your own, get this right first: a passport, a link or a receipt
+  from a log of any other name is refused with `checkpoint_invalid` ([D-145](../../docs/DECISIONS.md)). Such a passport
+  cannot be moved to another registrar either, and you would have to issue it again. The name stands in `log_origin` at
+  your `/accreditation`; the root's checks do not compare it yet.
 - **Stay checkable.** Anyone can watch your log for passports nobody asked for (`ainra monitor`, `kits/monitor`), and
   the compliance probe (`kits/probe`) measures your registrar from outside.
 - What the network may do if you stop: [docs/ACCREDITATION-CHECKS.md](../../docs/ACCREDITATION-CHECKS.md) lists every

@@ -111,7 +111,8 @@ The order is fixed and the first failure wins:
    key under the link's issuer name), and that key signed its consent to exactly that (`sig_invalid`);
 7. scope (`ceiling_exceeded`);
 8. freshness, then the link's bit, then the passport's (`stale_status`, `revoked`);
-9. logged before valid (`checkpoint_invalid`, `not_logged`, `registrar_distrusted`).
+9. logged before valid, in the log of the registrar that made the link, `ainra-log/<registrar>` (`checkpoint_invalid`,
+   `not_logged`, `registrar_distrusted`; D-145).
 
 A key with no link at all is **not linked**: an outcome for the gate to act on, not a reason. A gate in link mode
 refuses it.

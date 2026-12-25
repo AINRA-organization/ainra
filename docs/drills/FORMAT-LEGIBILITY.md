@@ -9,13 +9,14 @@ from this repository — only `node:crypto`, `node:zlib` and `node:fs`. Every co
 prefixes, LSB-first bit order, the leaf-minus-`log` rule, the freshness bounds) is transcribed from the document,
 not from our source. The drill therefore tests the **document**: if the primer is wrong or incomplete, this fails.
 
-**Run.** 2026-11-03T21:52:35.850Z · 80 vectors from the published corpus.
+**Run.** 2026-12-24T22:44:01.952Z · 113 of the vectors in the published corpus.
 
 | Check | Result |
 |---|---|
 | valid vectors — leaf, inclusion proof, window, status, Ed25519 | 40/40 |
 | revoked vectors read as revoked by the bit rule | 20/20 |
 | not-logged vectors rejected by the proof | 20/20 |
+| log-name vectors: the registrar's own log told from any other by its name | 33/33 |
 | control — one edited claim breaks the leaf and the proof | ✓ |
 | control — the edited claim fails Ed25519 | ✓ |
 | control — an out-of-range status index reads as **revoked** | ✓ |

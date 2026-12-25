@@ -15,7 +15,7 @@
 //!   6. delegation chain                    (`schema_violation` on key/proof-count mismatch; then per hop `alg_downgrade`/`sig_invalid` — BOTH parties (D-012); then `chain_widening`, `chain_expired`)
 //!   7. status freshness then revocation    (`stale_status`, then `revoked`)
 //!   8. mandate subtree                     (static in-passport path, or dynamic w/ inclusion to `mandates_root` (D-013): `schema_violation`, then `mandate_revoked`)
-//!   9. logged-before-valid                 (`checkpoint_invalid` (root OR delegate mode, ADR-002); then credential leaf binding+inclusion, then EVERY hop's `log_leaf` binding+inclusion — all `not_logged`)
+//!   9. logged-before-valid                 (`checkpoint_invalid` (the registrar's own log, D-145; root OR delegate mode, ADR-002); then credential leaf binding+inclusion, then EVERY hop's `log_leaf` binding+inclusion — all `not_logged`)
 //!
 //! All nine pass ⇒ VALID.
 
@@ -233,7 +233,11 @@ fn verify_inner(pres: &Presentation, anchors: &TrustAnchors) -> core::result::Re
     //    D-111: for a registrar the root has distrusted with a pinned head, (a) is replaced by the pin itself — the
     //    presented checkpoint must BE that head, size and root, or the passport is not this registrar's earlier
     //    work as the root recorded it. Inclusion (b) and every hop (c) are then proven against the pinned head.
-    if !pinned_head_holds(reg, &pres.checkpoint)? {
+    //    D-145: either way it is a checkpoint of this registrar's own log. Its signature says nothing against another
+    //    name, and under a pin no signature covers the name at all.
+    let pinned = pinned_head_holds(reg, &pres.checkpoint)?;
+    pres.checkpoint.of_registrar(&registrar)?;
+    if !pinned {
         pres.checkpoint
             .verify_sig_mode(&reg.log_root_key, &pres.checkpoint_sig, pres.now)?;
         // Delegate revocation (M4, ADR-002): the root can publish a revocation of a specific delegate cert in the
@@ -430,6 +434,8 @@ mod tests {
         checkpoint_sig: Vec<u8>,
         proof: Vec<[u8; 32]>,
         leaf_index: u64,
+        /// The registrar's own log key, for the tests in which the registrar is the one who cheats.
+        log_key: crypto::TestRootSlh,
     }
 
     fn build() -> Fixture {
@@ -504,6 +510,7 @@ mod tests {
             checkpoint_sig: cp_sig,
             proof,
             leaf_index,
+            log_key: root,
         }
     }
 
@@ -883,6 +890,133 @@ mod tests {
             verify(&other_clock, &at),
             Verdict::invalid(Reason::RegistrarDistrusted),
             "a log-position cutoff must not depend on the clock"
+        );
+    }
+
+    // ── D-145: which log the proof is from ─────────────────────────────────────────────────────────────────────────
+    //
+    // WITNESS: in every release up to 0.11.0 each of these presentations was `Valid`. The registrar's own log key
+    // signs the checkpoint and the passport really is in the tree. Only the name says that this is not the log anybody
+    // watches. Drop `of_registrar` from step 9 and they are valid again.
+
+    /// Everything here is not `ainra-log/registrar-01`: a log of the registrar's own making, a neighbour's, and the
+    /// near misses that a loose comparison lets by.
+    const OTHER_LOGS: &[&str] = &[
+        "x",
+        "log.example/hidden",
+        "ainra-log/registrar-02",
+        "",
+        "registrar-01",
+        "ainra-log/",
+        "ainra-log/registrar-0",
+        "ainra-log/registrar-011",
+        "ainra-log/Registrar-01",
+        "AINRA-LOG/registrar-01",
+        "ainra-log/registrar-01 ",
+        " ainra-log/registrar-01",
+        "ainra-log/registrar-01\n",
+        "ainra-log/registrar-01/",
+        "/ainra-log/registrar-01",
+        "ainra-log//registrar-01",
+        "log.example/ainra-log/registrar-01",
+        "ainra-log/registrar%2D01",
+        "ainra-log/registrar-\u{200b}01",
+    ];
+
+    type Signer = (crypto::TestDelegate, checkpoint::DelegateCert);
+
+    /// A checkpoint signer the registrar's log key certified: how a registrar signs every day (ADR-002).
+    fn day_to_day(f: &Fixture) -> Signer {
+        let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(0xD1_45);
+        let delegate = crypto::TestDelegate::generate(&mut rng);
+        let cert = checkpoint::DelegateCert::issue_test_root(
+            &f.log_key,
+            delegate.public(),
+            alloc::vec![checkpoint::SCOPE_CHECKPOINT.into()],
+            0,
+            checkpoint::DELEGATE_CERT_MAX_SECS,
+        )
+        .unwrap();
+        (delegate, cert)
+    }
+
+    /// `f`'s presentation, its checkpoint called `name` and signed as that by the registrar.
+    fn signed_as<'a>(f: &'a Fixture, by: &Signer, name: &str) -> Presentation<'a> {
+        let mut p = f.present();
+        p.checkpoint.origin = name.to_string();
+        p.checkpoint_sig = checkpoint::CheckpointSig::Delegate {
+            cert: by.1.clone(),
+            sig_ed25519: p.checkpoint.sign_delegate(&by.0).unwrap(),
+        };
+        p
+    }
+
+    #[test]
+    fn a_checkpoint_of_another_log_is_refused_whoever_signed_it() {
+        let f = build();
+        let by = day_to_day(&f);
+        // The control: the same signer, the same tree, under the registrar's own log name.
+        assert_eq!(
+            verify(&signed_as(&f, &by, "ainra-log/registrar-01"), &f.anchors),
+            Verdict::Valid
+        );
+        for name in OTHER_LOGS {
+            assert_eq!(
+                verify(&signed_as(&f, &by, name), &f.anchors),
+                Verdict::invalid(Reason::CheckpointInvalid),
+                "the log calls itself {name:?}"
+            );
+        }
+        // Signed by the log key itself, without a delegate: the same answer.
+        let mut p = f.present();
+        p.checkpoint.origin = "x".to_string();
+        p.checkpoint_sig = checkpoint::CheckpointSig::Root {
+            slh: p.checkpoint.sign_test_root(&f.log_key).unwrap(),
+        };
+        assert_eq!(
+            verify(&p, &f.anchors),
+            Verdict::invalid(Reason::CheckpointInvalid)
+        );
+    }
+
+    /// Where the name is asked, among the other questions: every presentation that a verifier already refused before
+    /// step 9, or because the root pinned another history (D-111), keeps its reason.
+    #[test]
+    fn the_name_is_asked_after_the_pin_and_before_the_proof() {
+        let f = build();
+        let by = day_to_day(&f);
+        let mut revoked = signed_as(&f, &by, "x");
+        revoked.status_list = status::StatusList::from_bits(alloc::vec![true, false, false]);
+        assert_eq!(
+            verify(&revoked, &f.anchors),
+            Verdict::invalid(Reason::Revoked)
+        );
+        let mut unproven = signed_as(&f, &by, "x");
+        unproven.inclusion_proof = Vec::new();
+        assert_eq!(
+            verify(&unproven, &f.anchors),
+            Verdict::invalid(Reason::CheckpointInvalid)
+        );
+
+        // Under a pinned head nobody asks for the registrar's signature, so nothing but this rule holds the name.
+        let pin = |root: [u8; 32]| {
+            let mut a = f.anchors.clone();
+            let r = a.registrars.get_mut("registrar-01").unwrap();
+            r.distrust_from_leaf = Some(f.checkpoint.tree_size);
+            r.distrust_root = Some(root);
+            a
+        };
+        let own = f.present();
+        assert_eq!(verify(&own, &pin(f.checkpoint.root)), Verdict::Valid);
+        let mut renamed = f.present();
+        renamed.checkpoint.origin = "ainra-log/registrar-02".to_string();
+        assert_eq!(
+            verify(&renamed, &pin(f.checkpoint.root)),
+            Verdict::invalid(Reason::CheckpointInvalid)
+        );
+        assert_eq!(
+            verify(&renamed, &pin([7u8; 32])),
+            Verdict::invalid(Reason::RegistrarDistrusted)
         );
     }
 

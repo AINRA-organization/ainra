@@ -2017,15 +2017,26 @@ fn reconstruct_presentation(rec: &IssuedRecord) -> Result<PresentationParts, ain
     })
 }
 
-/// Verify ONLY the logged-before-valid step: is the record's leaf included under its signed checkpoint? Isolates the
-/// RFC 6962 inclusion + checkpoint-signature check from the rest of the pipeline (CLI `log-verify`).
+/// Verify ONLY the logged-before-valid step: is the record's leaf included under its signed checkpoint, and is that a
+/// checkpoint of `registrar`'s own log (D-145), whose log key is `root_pk_slh`? Isolates the RFC 6962 inclusion +
+/// checkpoint-signature check from the rest of the pipeline (CLI `log-verify`).
 pub fn verify_log_inclusion(
     rec: &IssuedRecord,
+    registrar: &str,
     root_pk_slh: &[u8],
     now: u64,
 ) -> core::result::Result<(), ainra_core::Reason> {
     let parts = reconstruct_presentation(rec)?;
     let leaf = ainra_core::verify::prelog_leaf(&parts.claims)?;
+    // One registrar's key proves something about that registrar's log and passports, and about nobody else's. Who issued
+    // the passport stands in its own `iss`, which the leaf covers; the record around it is not signed.
+    let iss = ainra_core::passport::Passport::parse_checked(&parts.claims)?.iss;
+    let (issuer, _, _) = ainra_core::name::AinraName::parse_did(&iss)
+        .map_err(|_| ainra_core::Reason::NameMalformed)?;
+    if issuer != registrar {
+        return Err(ainra_core::Reason::UnknownRegistrar);
+    }
+    parts.checkpoint.of_registrar(registrar)?;
     parts
         .checkpoint
         .verify_sig_mode(root_pk_slh, &parts.checkpoint_sig, now)?;
@@ -3245,7 +3256,7 @@ mod tests {
         assert_eq!(v, Verdict::Valid);
         // The log-only inclusion check also passes in isolation.
         assert_eq!(
-            verify_log_inclusion(&rec, &rb.root_public(), VERIFY_NOW),
+            verify_log_inclusion(&rec, rb.id(), &rb.root_public(), VERIFY_NOW),
             Ok(())
         );
     }

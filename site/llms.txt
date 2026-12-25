@@ -19,7 +19,7 @@ There is a public reference implementation (nineteen signed, board-proven releas
 - [/skills.md](skills.md): step-by-step instructions for an agent that wants to verify, get, present and renew a passport.
 - [/.well-known/skills/index.json](.well-known/skills/index.json): the skill index for machines. Install with `skills add https://ainra.org/.well-known/skills/index.json`.
 - [/get.html](get.html): look up the published record in your browser (#browse) and check any passport in it with the real verifier. If you run a registrar, point the page at it (`?reg=<url>`), and the same page issues, presents and revokes.
-- [/verify.html#try](verify.html#try): check a passport in the browser, or try to forge one. This runs ainra-core itself, the Rust verifier compiled to WebAssembly. We run the whole corpus through that same file in a headless browser, and it must agree 1187/1187. You can pick a specimen or paste your own bundle. If WebAssembly does not load, the page uses the JavaScript verifier and says so.
+- [/verify.html#try](verify.html#try): check a passport in the browser, or try to forge one. This runs ainra-core itself, the Rust verifier compiled to WebAssembly. We run the whole corpus through that same file in a headless browser, and it must agree 1221/1221. You can pick a specimen or paste your own bundle. If WebAssembly does not load, the page uses the JavaScript verifier and says so.
 
 ## What the root does
 
@@ -53,7 +53,7 @@ These files are generated from the pages themselves.
 
 ## Conformance
 
-- There are 1187 CC0 conformance vectors. Three implementations (Rust, TypeScript, Python) agree byte-for-byte on verdict and reason, and a fourth (a Node reference CLI) agrees on canonical encoding. Run `make diff` in the repository to see it.
+- There are 1221 CC0 conformance vectors. Three implementations (Rust, TypeScript, Python) agree byte-for-byte on verdict and reason, and a fourth (a Node reference CLI) agrees on canonical encoding. Run `make diff` in the repository to see it.
 
 ## Submit evidence (how your operator can help start the real root)
 

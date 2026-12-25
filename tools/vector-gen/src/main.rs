@@ -68,6 +68,9 @@ struct CredParams {
     /// ADR-017 renewal: the leaf of the generation this passport supersedes, baked into the signed body as
     /// `prev_leaf`. `None` = a first-generation passport, which is what every vector was until M31.
     prev_leaf: Option<[u8; 32]>,
+    /// D-145: what the checkpoint calls its log, signed by the registrar's own log key whatever it says. `None` = the
+    /// registrar's own log, `ainra-log/<registrar>`, which is what every vector was until then.
+    log_name: Option<String>,
 }
 
 /// Everything needed to emit a wire vector AND to run verify locally.
@@ -130,6 +133,26 @@ fn checkpoint_sig(
         }),
         sig_ed25519: Some(b64::encode(&cp.sign_delegate(&del).expect("delegate sign"))),
     }
+}
+
+/// D-145: `logged` (a presentation, a link, or a receipt for a decision log's head) with its checkpoint called `name`, and
+/// signed as that by the registrar's own log key. Everything else in it stays as it was.
+fn under_log_name(
+    logged: &Value,
+    name: &str,
+    log_key: &crypto::TestRootSlh,
+    rng: &mut ChaCha20Rng,
+) -> Value {
+    let mut v = logged.clone();
+    let cp = checkpoint::Checkpoint {
+        origin: name.to_string(),
+        tree_size: v["checkpoint"]["size"].as_u64().expect("size"),
+        root: b64::decode_array(v["checkpoint"]["root"].as_str().expect("root")).expect("32 bytes"),
+    };
+    v["checkpoint"]["origin"] = json!(name);
+    v["checkpoint_sig"] = serde_json::to_value(checkpoint_sig(&cp, log_key, rng, true, None))
+        .expect("ser checkpoint signature");
+    v
 }
 
 fn build(p: &CredParams) -> Built {
@@ -260,7 +283,10 @@ fn build_mut(p: &CredParams, mutate: impl FnOnce(&mut Value)) -> Built {
         .map(|h| log.append(&chain::hop_signing_bytes(h).expect("hop bytes")))
         .collect();
     let cp = checkpoint::Checkpoint {
-        origin: format!("ainra-log/{}", p.registrar),
+        origin: p
+            .log_name
+            .clone()
+            .unwrap_or_else(|| format!("ainra-log/{}", p.registrar)),
         tree_size: log.size(),
         root: log.root(),
     };
@@ -479,6 +505,16 @@ fn build_with_claims(seed: u64, extra: Value) -> Built {
 /// `newer_checkpoint` appends more entries after the credential, so the presented checkpoint is NEWER than the
 /// `log.root` the claims carry — exactly how a registrar presents a passport against its current checkpoint (M35).
 fn build_with(seed: u64, newer_checkpoint: bool, edit: impl FnOnce(&mut Value)) -> Built {
+    build_with_log(seed, newer_checkpoint, None, edit)
+}
+
+/// [`build_with`], and what the checkpoint calls its log (D-145, as [`CredParams::log_name`]).
+fn build_with_log(
+    seed: u64,
+    newer_checkpoint: bool,
+    log_name: Option<String>,
+    edit: impl FnOnce(&mut Value),
+) -> Built {
     let mut rng = ChaCha20Rng::seed_from_u64(0x4149_4E52_4154_0000 ^ seed);
     let issuer = crypto::HybridKeypair::generate(&mut rng);
     let root = crypto::TestRootSlh::generate(&mut rng);
@@ -513,7 +549,7 @@ fn build_with(seed: u64, newer_checkpoint: bool, edit: impl FnOnce(&mut Value)) 
         }
     }
     let cp = checkpoint::Checkpoint {
-        origin: format!("ainra-log/{}", p.registrar),
+        origin: log_name.unwrap_or_else(|| format!("ainra-log/{}", p.registrar)),
         tree_size: log.size(),
         root: log.root(),
     };
@@ -1021,6 +1057,7 @@ fn valid_params(i: usize) -> CredParams {
         delegate_checkpoint: i % 4 == 3,
         delegate_cert_exp: None,
         prev_leaf: None,
+        log_name: None,
     }
 }
 
@@ -2522,6 +2559,170 @@ fn generate() -> Vec<Vector> {
             v,
             Reason::RegistrarDistrusted,
             "a party passport logged at or after its registrar's distrust cutoff, though the passport and its hops are before it",
+        ));
+    }
+
+    // ── D-145: the checkpoint is of the registrar's own log. In most of these the passport is good, really in the tree,
+    //    and under a checkpoint the registrar's own log key signed; only the name says that the tree is another log than
+    //    the one the monitor, the witnesses and the root's door know. Up to 0.11.0 all three implementations took 25 of
+    //    the ones they had to refuse for valid, and no vector asked. Seeds of their own, so every earlier vector keeps its
+    //    bytes. ──
+    {
+        // The same passport each time (seed, keys, log and proof), so that the name is all that differs.
+        let named = |delegate: bool, name: Option<String>| {
+            let mut p = valid_params(145_000);
+            p.delegate_checkpoint = delegate;
+            p.log_name = name;
+            build(&p)
+        };
+        let reg = valid_params(145_000).registrar;
+        let own = format!("ainra-log/{reg}");
+        let neighbour = "ainra-log/registrar-04".to_string();
+        assert_ne!(own, neighbour);
+        out.push(wire_valid(
+            "log-name-own-0000",
+            "control: the passport proven to its registrar's own log, ainra-log/<registrar>, by a checkpoint the log key signed itself",
+            &named(false, None),
+        ));
+        out.push(wire_valid(
+            "log-name-own-0001",
+            "control: the same, signed by the log key's delegate, as a registrar signs every day",
+            &named(true, None),
+        ));
+        let other_names: Vec<(&str, bool, String, &str)> = vec![
+            ("invented-0000", false, "x".into(), "the checkpoint is of a log called \"x\": the registrar signed it, and nobody watches a log of that name"),
+            ("invented-0001", true, "x".into(), "the same, signed by the log key's delegate"),
+            ("invented-0002", true, "log.example/hidden".into(), "a log name of the registrar's own making, in the shape of an address"),
+            ("neighbour-0000", true, neighbour.clone(), "the registrar signed its own checkpoint under another registrar's log name"),
+            ("empty-0000", true, String::new(), "a checkpoint that names no log"),
+            ("bare-0000", true, reg.clone(), "the registrar's id alone, without ainra-log/ before it"),
+            ("bare-0001", true, "ainra-log/".into(), "ainra-log/ with no registrar after it"),
+            ("shorter-0000", true, own[..own.len() - 1].into(), "the right name without its last character"),
+            ("longer-0000", true, format!("{own}1"), "the right name with a digit more: another registrar's, and it begins with this one's"),
+            ("case-0000", true, own.replace("registrar", "Registrar"), "the right name with a capital in the registrar's id: names are compared to the byte"),
+            ("case-0001", true, own.replace("ainra-log", "AINRA-LOG"), "the right name with a prefix in capitals"),
+            ("space-0000", true, format!("{own} "), "the right name and a space after it"),
+            ("space-0001", true, format!(" {own}"), "a space, then the right name"),
+            ("space-0002", true, format!("{own}\n"), "the right name and a line feed after it, as a checkpoint note writes its first line"),
+            ("path-0000", true, format!("log.example/{own}"), "the right name at the end of a longer path"),
+            ("path-0001", true, format!("/{own}"), "the right name with a slash before it"),
+            ("path-0002", true, format!("{own}/"), "the right name with a slash after it"),
+            ("path-0003", true, format!("{own}/2026"), "a second log of the same registrar, named under the first"),
+            ("lookalike-0000", true, own.replace("registrar-0", "registrar-\u{ff10}"), "the right name with a full-width zero, which a reader that normalises text would take for the plain one"),
+            ("nul-0000", true, format!("{own}\0x"), "the right name, a zero byte and more after it, which a reader that stops at a zero byte would take for the right one"),
+            ("percent-0000", true, own.replace("registrar-", "registrar%2D"), "the right name with its hyphen percent-encoded, which a reader that decodes it like an address would take for the right one"),
+            ("zero-width-0000", true, own.replace("registrar-", "registrar-\u{200b}"), "the right name with a zero-width space in it, which no screen shows and a reader that drops such characters would take for the right one"),
+        ];
+        for (tag, delegate, name, what) in other_names {
+            assert_ne!(name, own, "{tag} must not be the right name");
+            out.push(invalid(
+                wire_valid(&format!("log-name-{tag}"), "", &named(delegate, Some(name))),
+                Reason::CheckpointInvalid,
+                what,
+            ));
+        }
+        // An outsider without the key: the name is inside what the registrar signs, so writing the right one over the
+        // wrong one breaks the signature.
+        let mut v = wire_valid(
+            "log-name-corrected-0000",
+            "",
+            &named(true, Some("x".into())),
+        );
+        v.presentation.checkpoint.origin = own.clone();
+        out.push(invalid(
+            v,
+            Reason::CheckpointInvalid,
+            "the registrar signed the log name \"x\", and whoever presents the passport wrote the right name over it",
+        ));
+
+        // Among the other questions: the name belongs to the checkpoint, so it is asked after status and before the proof.
+        let mut p = valid_params(145_000);
+        p.log_name = Some("x".into());
+        p.status_revoked = true;
+        out.push(invalid(
+            wire_valid("log-name-order-0000", "", &build(&p)),
+            Reason::Revoked,
+            "a revoked passport under another log's name: refused as revoked, as before",
+        ));
+        let mut v = wire_valid("log-name-order-0001", "", &named(true, Some("x".into())));
+        v.presentation.leaf_index = 0;
+        out.push(invalid(
+            v,
+            Reason::CheckpointInvalid,
+            "another log's name and a proof that does not hold: which log it is comes before what is in it",
+        ));
+
+        // A passport that moved here from another registrar (D-102). Its history names the log it came from; its own
+        // proof is to the log of the registrar that issued it, and no other.
+        let moved = |name: Option<String>| {
+            build_with_log(145_001, false, name, |body| {
+                body["transfer_history"] = json!([{
+                    "kind": "registrar", "from": "ainra:registrar-04:acme:billing@1.0.0",
+                    "log_origin": "ainra-log/registrar-04", "leaf_index": 7, "checkpoint_size": 19,
+                    "checkpoint_root": b64::encode(&[9u8; 32]), "transfer": "0f1e2d3c4b5a6978", "at": 900
+                }]);
+            })
+        };
+        out.push(wire_valid(
+            "log-name-moved-0000",
+            "control: a passport that moved here from another registrar, proven to the log of the registrar it moved to",
+            &moved(None),
+        ));
+        out.push(invalid(
+            wire_valid("log-name-moved-0001", "", &moved(Some(neighbour.clone()))),
+            Reason::CheckpointInvalid,
+            "the same passport under the name of the log it came from, which its own history gives",
+        ));
+
+        // Delegation: a hop has no checkpoint of its own. It is logged where the passport is (D-012), whoever delegated.
+        let delegated = |name: Option<String>| {
+            let mut p = valid_chain_params(145_002);
+            for hop in &mut p.chain {
+                hop.from = hop.from.replace(&p.registrar, "registrar-04");
+            }
+            p.chain[0].to = p.chain[1].from.clone();
+            p.log_name = name;
+            build(&p)
+        };
+        out.push(wire_valid(
+            "log-name-chain-0000",
+            "control: both delegators are named at another registrar, and the passport and its hops are in the log of the registrar that issued it",
+            &delegated(None),
+        ));
+        out.push(invalid(
+            wire_valid(
+                "log-name-chain-0001",
+                "",
+                &delegated(Some(neighbour.clone())),
+            ),
+            Reason::CheckpointInvalid,
+            "the same chain, its hops proven under the delegators' registrar's log name",
+        ));
+
+        // D-111: the root pinned the head, so nobody asks for the registrar's signature, and the name is asked all the same.
+        let pinned = |name: &str, tag: &str, root: Option<[u8; 32]>| {
+            let mut v = wire_valid(&format!("log-name-pinned-{tag}"), "", &named(true, None));
+            v.presentation.checkpoint.origin = name.to_string();
+            let head = root.map_or(v.presentation.checkpoint.root.clone(), |r| b64::encode(&r));
+            let a = v.anchors.get_mut(&reg).expect("anchor");
+            a.distrust_from_leaf = Some(v.presentation.checkpoint.size);
+            a.distrust_root = Some(head);
+            v
+        };
+        let mut v = pinned(&own, "0000", None);
+        v.description =
+            "control: a distrusted registrar's earlier passport, proven to the head the root pinned"
+                .into();
+        out.push(v);
+        out.push(invalid(
+            pinned(&neighbour, "0001", None),
+            Reason::CheckpointInvalid,
+            "the pinned head, size and root, under another registrar's log name: under a pin no signature covers the name, and this rule does",
+        ));
+        out.push(invalid(
+            pinned(&neighbour, "0002", Some([7u8; 32])),
+            Reason::RegistrarDistrusted,
+            "another name and another history than the pinned one: the pin is asked first, as before",
         ));
     }
 
@@ -5398,6 +5599,85 @@ fn gate_vectors() -> Vec<Value> {
             out.push(v);
         }
     }
+
+    // ── D-145: which log a gate lets a passport be proven to ─────────────────────────────────────────────────────
+    // The registrar signs the checkpoint itself, so its signature says nothing against it: the checkpoint names a log
+    // that is not the registrar's. Every gate let these in up to 0.11.0. Its own seed; no earlier vector changes.
+    {
+        let log_key = {
+            let mut r = ChaCha20Rng::seed_from_u64(0x4149_4E52_4100_0000 ^ params.seed);
+            let _issuer = crypto::HybridKeypair::generate(&mut r);
+            crypto::TestRootSlh::generate(&mut r)
+        };
+        assert_eq!(log_key.public(), clear.root_pub, "log root re-derivation");
+        let mut r = ChaCha20Rng::seed_from_u64(0x4741_5445_0000_0145); // "GATE" · D-145 — a public TEST seed
+        let (second, second_status) = (
+            crypto::HybridKeypair::generate(&mut r),
+            crypto::HybridKeypair::generate(&mut r),
+        );
+        let second_log = crypto::TestRootSlh::generate(&mut r);
+        let beside = |log_root: Vec<u8>| {
+            let e = ainra_core::directory::DirectoryEntry {
+                registrar: "registrar-02".into(),
+                issuer_ed25519: b64::encode(&second.public().ed25519),
+                issuer_mldsa65: b64::encode(&second.public().mldsa65),
+                log_root_slh: b64::encode(&log_root),
+                status_ed25519: b64::encode(&second_status.public().ed25519),
+                status_mldsa65: b64::encode(&second_status.public().mldsa65),
+                status_uri: "status://registrar-02/1".into(),
+                distrust_from_leaf: None,
+                distrust_root: None,
+                distrust_status: None,
+                chains_bound_from_leaf: None,
+            };
+            dir(vec![entry(Some(&status_key)), e], vec![])
+        };
+        let two = beside(second_log.public());
+        let one_key = beside(log_key.public());
+        let pinned = {
+            let mut e = entry(Some(&status_key));
+            e.distrust_from_leaf = Some(good.checkpoint.size);
+            e.distrust_root = Some(good.checkpoint.root.clone());
+            dir(vec![e], vec![])
+        };
+        let honest = val(&good);
+        let mut called = |name: &str| under_log_name(&honest, name, &log_key, &mut r);
+        let neighbours = called("ainra-log/registrar-02");
+        let invented = called("x");
+        for (name, what, directory, bundle, want) in [
+            ("g75-log-of-another-accredited-registrar",
+             "a good passport, its checkpoint signed by its registrar's own log key under the name of a second accredited registrar's log",
+             &two, &neighbours, "checkpoint_invalid"),
+            ("g76-log-nobody-watches",
+             "a good passport under a checkpoint its registrar signed for a log called \"x\": a second log beside the one the monitor and the witnesses read",
+             &directory, &invented, "checkpoint_invalid"),
+            ("g77-two-logs-under-one-key",
+             "one host signs the logs of two registrars with one key, and the first one's passport is proven to the second one's log: the signature cannot tell the two apart, only the name can",
+             &one_key, &neighbours, "checkpoint_invalid"),
+            ("g78-pinned-head-under-another-log-name",
+             "the size and root the root pinned, under another log's name: no signature is asked for under a pin, and the name is",
+             &pinned, &invented, "checkpoint_invalid"),
+            ("g79-own-log-beside-another-registrar",
+             "control for g75 and g77: the same two registrars under one log key, and the passport proven to its own registrar's log",
+             &one_key, &honest, "valid"),
+        ] {
+            let mut v = json!({
+                "name": name, "description": what, "directory": directory, "roots": roots, "bundle": bundle,
+                "now": now, "audience": "", "freshness": "F2",
+            });
+            let got = ainra_adapter::gate_vector_result(&v);
+            let ok = match want {
+                "valid" => got["verdict"] == json!(want),
+                reason => got["reason"] == json!(reason),
+            };
+            if !ok {
+                eprintln!("GATE VECTOR {name} exists to test `{want}` but the core says {got}");
+                std::process::exit(1);
+            }
+            v["expect"] = got;
+            out.push(v);
+        }
+    }
     out
 }
 
@@ -5901,7 +6181,7 @@ fn emit_gate(dir: &str) {
         "count": vectors.len(),
         "accept": accept,
         "reject": vectors.len() - accept,
-        "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory, g57 and g58 to refusing a log position that is not one. Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
+        "note": "CC0 gate conformance vectors (D-073): a dual-root-signed directory, a bundle as a presenter sends it, and the GATE's own clock, audience and freshness class. Unlike vectors/v1, nothing here is taken on the presenter's word: the status list must carry the registrar's signature, or be the one publication the root pinned for a distrusted registrar (D-130, g46-g53). g54-g56 hold a gate to reading the chain rule (D-113) out of the signed directory, g57 and g58 to refusing a log position that is not one, and g75-g79 to a checkpoint of the registrar's own log, ainra-log/<registrar>, whoever signed another (D-145). Real signing throughout; expect computed by ainra-adapter::verify_gate after accredit, each checked against the case it exists to test. Regenerate with `make vectors`.",
     });
     std::fs::write(
         Path::new(dir).join("manifest.json"),
@@ -7327,6 +7607,44 @@ fn link_vectors() -> Vec<Value> {
         }
     }
 
+    // ── D-145: a link is proven to the log of the registrar that made it ─────────────────────────────────────────
+    // l01's record and status under a checkpoint the registrar's own log key signed, called another log. The control is
+    // l01, and l76 under the pinned head.
+    {
+        let mut r = ChaCha20Rng::seed_from_u64(0x4C49_4E4B_0000_0145); // "LINK" · D-145 — a public TEST seed
+        let mut called = |name: &str| under_log_name(&good, name, &w.log_root, &mut r);
+        let pinned = {
+            let cp = &good["checkpoint"];
+            let mut e = entry(&reg, Some(cp["size"].as_u64().expect("size")));
+            e.distrust_root = Some(cp["root"].as_str().expect("root").to_string());
+            dir(vec![e], vec![])
+        };
+        let two = dir(vec![entry(&reg, None), entry("registrar-08", None)], vec![]);
+        for (name, what, directory, link) in [
+            ("l95-log-of-another-accredited-registrar",
+             "a good link, its checkpoint signed by its registrar's own log key under the name of a second accredited registrar's log",
+             two, called("ainra-log/registrar-08")),
+            ("l96-log-nobody-watches",
+             "a good link under a checkpoint its registrar signed for a log called \"x\"",
+             directory.clone(), called("x")),
+            ("l97-pinned-head-under-another-log-name",
+             "the size and root the root pinned, under another log's name: no signature is asked for under a pin, and the name is",
+             pinned, called("x")),
+        ] {
+            cases.push(Case {
+                name,
+                what,
+                directory,
+                link: with_status(link, clear(now - 10)),
+                presented: key(&agent),
+                now,
+                freshness: "F2",
+                capability: None,
+                want: "checkpoint_invalid",
+            });
+        }
+    }
+
     // ── D-112: RSA keys, as RS256 and PS256 — how the large identity providers sign ─────────────────────────────
     // Fixed test keys (rsa_test_keys.rs), signed by hand (rsa_sign.rs) with a salt derived from the message, so the
     // corpus regenerates byte for byte. The presented key is the DER SubjectPublicKeyInfo in its one canonical form,
@@ -8090,6 +8408,10 @@ fn decision_vectors() -> Vec<Value> {
         escaped(r.to_line().expect("line"))
     };
     let r_good = receipt(&at_head, &log_root, reg, false, &mut hrng);
+    // D-145, with a seed of its own.
+    let mut r145 = ChaCha20Rng::seed_from_u64(0x4845_4144_0000_0145); // "HEAD" · D-145 — a public TEST seed
+    let mut called = |name: &str| under_log_name(&r_good, name, &log_root, &mut r145);
+    let (r_neighbour, r_invented) = (called("ainra-log/registrar-08"), called("x"));
     // name, what it tests, the log, the bare head (or null), the receipt (or null), the answer.
     type HeadCase<'a> = (&'a str, &'a str, Vec<String>, Value, Value, Value);
     let heads: Vec<HeadCase> = vec![
@@ -8105,6 +8427,8 @@ fn decision_vectors() -> Vec<Value> {
         ("d31-receipt-foreign-checkpoint", "a receipt under a checkpoint another log key signed", g_lines.clone(), Value::Null, receipt(&at_head, &foreign_log, reg, false, &mut hrng), json!({ "ok": false, "head": "checkpoint_invalid" })),
         ("d32-receipt-unaccredited-registrar", "a receipt from a registrar the directory does not list", g_lines.clone(), Value::Null, receipt(&at_head, &log_root, "registrar-99", false, &mut hrng), json!({ "ok": false, "head": "unknown_registrar" })),
         ("d33-half-a-surrogate-pair", "one record, really signed, whose audience ends in the escape \\ud800 alone: half a character is not text", vec![half], Value::Null, Value::Null, brk(0, "schema")),
+        ("d34-receipt-from-another-registrars-log", "d28's receipt, its checkpoint signed by the same log key under another registrar's log name", g_lines.clone(), Value::Null, r_neighbour, json!({ "ok": false, "head": "checkpoint_invalid" })),
+        ("d35-receipt-from-a-log-nobody-watches", "the same receipt from a log called \"x\"", g_lines.clone(), Value::Null, r_invented, json!({ "ok": false, "head": "checkpoint_invalid" })),
     ];
     for (name, what, lines, head, rcpt, want) in heads {
         let mut v = json!({ "name": name, "description": what, "gate_key": key, "anchor": Value::Null, "lines": lines });
@@ -8147,7 +8471,7 @@ fn emit_decision(dir: &str) {
         "count": vectors.len(),
         "hold": holds,
         "break": vectors.len() - holds,
-        "note": "CC0 decision-log conformance vectors (D-079, D-081): a gate's signed, hash-chained decision records, one canonical record per line, with the gate's Ed25519 public key and an optional anchor for a segment. The answer is {ok, count} or the first break {index, problem}, problem one of schema, gate, signature, sequence, link, clock, truncated, forked. d17 pins an honest limit: removing records from the END of a log is invisible to the chain itself. d22-d32 close it (D-081): a vector may carry a head the gate signed (`head`), or a registrar's receipt for one (`receipt`, with `directory`, `roots`, `now`); the head is checked first — a failure is {ok:false, head:reason} in the frozen vocabulary — then the log against it, so d24 shows d17's cut as truncated. Real signing throughout; expect computed by ainra-adapter::decision_vector_result, each checked against the case it exists to test. Regenerate with `make vectors`.",
+        "note": "CC0 decision-log conformance vectors (D-079, D-081): a gate's signed, hash-chained decision records, one canonical record per line, with the gate's Ed25519 public key and an optional anchor for a segment. The answer is {ok, count} or the first break {index, problem}, problem one of schema, gate, signature, sequence, link, clock, truncated, forked. d17 pins an honest limit: removing records from the END of a log is invisible to the chain itself. d22-d32 close it (D-081): a vector may carry a head the gate signed (`head`), or a registrar's receipt for one (`receipt`, with `directory`, `roots`, `now`); the head is checked first — a failure is {ok:false, head:reason} in the frozen vocabulary — then the log against it, so d24 shows d17's cut as truncated; d34 and d35 come from a log that is not the registrar's own (D-145). Real signing throughout; expect computed by ainra-adapter::decision_vector_result, each checked against the case it exists to test. Regenerate with `make vectors`.",
     });
     std::fs::write(
         Path::new(dir).join("manifest.json"),

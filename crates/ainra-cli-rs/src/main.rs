@@ -506,8 +506,12 @@ fn cmd_log_verify(a: &[String]) -> i32 {
         eprintln!("unknown subject: {sub}");
         return 1;
     };
-    match ainra_services::registrar::verify_log_inclusion(rec, &rb.root_public(), now_or_default(a))
-    {
+    match ainra_services::registrar::verify_log_inclusion(
+        rec,
+        rb.id(),
+        &rb.root_public(),
+        now_or_default(a),
+    ) {
         Ok(()) => {
             println!(
                 "logged-before-valid OK — leaf {} included under checkpoint {}#{} (RFC 6962), signature verified",
@@ -771,7 +775,8 @@ fn cmd_demo() -> i32 {
     );
     println!(
         "4. logged-before-valid → {}",
-        match ainra_services::registrar::verify_log_inclusion(&rec, &rb.root_public(), now) {
+        match ainra_services::registrar::verify_log_inclusion(&rec, rb.id(), &rb.root_public(), now)
+        {
             Ok(()) => "leaf included (RFC 6962), checkpoint signature valid".to_string(),
             Err(r) => format!("FAILED: {r}"),
         }
