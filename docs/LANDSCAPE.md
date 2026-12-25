@@ -36,7 +36,8 @@ The last row is the one that matters, and it is the reason this file exists. Eve
 specification or code, convenes a working group, or hosts a project. None of them runs the thing it describes. One
 change since August: the Agent Name Service (ANS) launched as a Linux Foundation project on 10 November 2026. The
 project publishes specifications and code and runs no registry, log or status service. The production ANS registry,
-log and status service that its software points to are run by GoDaddy, a commercial company, so the count stays at
+log and status service that its software points to are run by GoDaddy, a commercial company. Since 16 December 2026
+the project's list of known registries also names Porkbun, a second company, with a log of its own. The count stays at
 zero (see [Changes since 28 October](#changes-since-28-october-checked-12-november-2026)). The agent verification that
 operates at scale at the network edge today is run by commercial vendors who also sell the product that blocks the
 traffic.
@@ -364,6 +365,13 @@ were missed by earlier checks; each carries its own date.
   <https://github.com/agentnameservice/ans-spec/blob/main/spec/ans-4-transparency.md>
   <https://github.com/agentnameservice/ans-spec/blob/main/spec/ans-6-agent-authentication.md>
   <https://github.com/agentnameservice/ans/issues/99>
+- **Porkbun is the second operator of an ANS registry (added here on 25 December 2026).** The project's list of known
+  registries has named it beside GoDaddy since 16 December, with its own transparency log and its own certificate root.
+  On 25 December that log held 147 entries, and its checkpoint carried Porkbun's own signature and no witness from
+  outside. The list gives no public address for its registration service.
+  <https://github.com/agentnameservice/ans-spec/pull/122>
+  <https://github.com/agentnameservice/ans-spec/blob/main/registries/known-registries.json>
+  <https://tl.ans.porkbun.com/checkpoint>
 - **GoDaddy runs the production ANS registry, log and status service, by its own account since at least January
   2026; the August count missed it.** The project's Go SDK lists one production environment,
   `https://api.godaddy.com` for the registry and `https://transparency.ans.godaddy.com` for the log, beside GoDaddy's
