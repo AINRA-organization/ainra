@@ -165,7 +165,7 @@ const REASONS = {
   expired:"the validity window has ended", not_yet_valid:"not yet valid (nbf in the future)",
   revoked:"revoked in the registrar's signed status list", mandate_revoked:"a mandate in the subtree is revoked",
   chain_widening:"a delegation hop granted more than its parent", chain_expired:"a hop outlived its parent",
-  not_logged:"no Merkle inclusion proof to a signed checkpoint", checkpoint_invalid:"the checkpoint signature did not verify",
+  not_logged:"no Merkle inclusion proof to a signed checkpoint", checkpoint_invalid:"the checkpoint is not signed for this registrar's own log",
   stale_status:"status material older than the freshness class allows", name_malformed:"a name violated the namespace grammar",
   ceiling_exceeded:"a capability exceeds the scope ceiling", unknown_registrar:"issuer not in the accredited directory",
   schema_violation:"the passport violated the schema (missing MUST / forbidden field)",
@@ -337,7 +337,8 @@ async function verifyInBrowser(row){
     : {c:"no", t:`@ainra/sdk verify → <b>INVALID</b> · ${esc(verdict.reason)} — ${esc(REASONS[verdict.reason]||"")}`};
   put();
 
-  // 2. independent RFC 6962 inclusion recompute, hash-by-hash, in this page
+  // 2. independent RFC 6962 inclusion recompute, hash-by-hash, in this page; then whose log the tree is (D-145). The proof
+  //    says that the leaf is in a tree, and only the checkpoint's name says that the tree is this registrar's log.
   try {
     const claims = JSON.parse(rec.claims); delete claims.log;
     const prelog = new TextEncoder().encode(canonicalize(claims));
@@ -348,8 +349,12 @@ async function verifyInBrowser(row){
     const want = b64u(rec.checkpoint_root);
     const match = root.length===want.length && root.every((x,i)=>x===want[i]);
     log.push(match
-      ? {c:"ok", t:`walked ${proof.length} RFC 6962 proof hash(es) → root <span class="mono">${hex(root).slice(0,20)}…</span> == the signed checkpoint root ✓ — <b>logged-before-valid, proven here</b>`}
+      ? {c:"ok", t:`walked ${proof.length} RFC 6962 proof hash(es) → root <span class="mono">${hex(root).slice(0,20)}…</span> == the signed checkpoint root ✓`}
       : {c:"no", t:`recomputed root does NOT match the checkpoint root — inclusion fails`});
+    const own = "ainra-log/" + claims.iss.split(":")[2];
+    if (match) log.push(rec.log_origin === own
+      ? {c:"ok", t:`the checkpoint is of <span class="mono">${esc(own)}</span>, this registrar's own log ✓ — <b>logged-before-valid, proven here</b>`}
+      : {c:"no", t:`the checkpoint is of the log <span class="mono">${esc(JSON.stringify(rec.log_origin))}</span>, not of this registrar's own, <span class="mono">${esc(own)}</span> — it proves nothing about this passport`});
     put();
   } catch(e){ log.push({c:"no", t:"inclusion recompute error: "+esc(e.message)}); put(); }
 

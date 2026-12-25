@@ -396,8 +396,8 @@ pub struct HeadReceiptCheck<'a> {
 }
 
 /// Check a head receipt: the statement (schema, gate, signature), then that it is logged at `leaf_index` under a
-/// checkpoint the registrar's log key signed — the same machinery, in the same order, as a link's step 8. First
-/// failure wins, in the frozen vocabulary: `schema_violation`, `sig_invalid`, `unknown_registrar`,
+/// checkpoint of that registrar's own log (D-145) which its log key signed — the same machinery, in the same order, as a
+/// link's step 8. First failure wins, in the frozen vocabulary: `schema_violation`, `sig_invalid`, `unknown_registrar`,
 /// `checkpoint_invalid`, `not_logged`.
 pub fn verify_head_receipt(
     chk: &HeadReceiptCheck,
@@ -408,6 +408,7 @@ pub fn verify_head_receipt(
         .registrars
         .get(chk.registrar)
         .ok_or(Reason::UnknownRegistrar)?;
+    chk.checkpoint.of_registrar(chk.registrar)?;
     chk.checkpoint
         .verify_sig_mode(&reg.log_root_key, chk.checkpoint_sig, chk.now)?;
     if let checkpoint::CheckpointSig::Delegate { cert, .. } = chk.checkpoint_sig {
@@ -908,6 +909,27 @@ mod tests {
             ..chk
         };
         assert!(verify_head_receipt(&forged, &anchors).is_err());
+        // D-145: the receipt names the registrar that logged the head, so the log is that registrar's own. WITNESS: up to
+        // 0.11.0 a receipt from a log of any name was taken, as long as the registrar's log key signed it.
+        for name in ["x", "", "ainra-log/registrar-02", "ainra-log/registrar-01 "] {
+            let cp = checkpoint::Checkpoint {
+                origin: name.to_string(),
+                ..cp.clone()
+            };
+            let cp_sig = checkpoint::CheckpointSig::Root {
+                slh: cp.sign_test_root(&root).unwrap(),
+            };
+            let hidden = HeadReceiptCheck {
+                checkpoint: &cp,
+                checkpoint_sig: &cp_sig,
+                ..chk
+            };
+            assert_eq!(
+                verify_head_receipt(&hidden, &anchors),
+                Err(Reason::CheckpointInvalid),
+                "the log calls itself {name:?}"
+            );
+        }
         let other_gate = HeadReceiptCheck {
             gate_key: key(2).public(),
             ..chk

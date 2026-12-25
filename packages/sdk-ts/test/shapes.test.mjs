@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // D-133 — a presentation is read as what it is or refused. `make shapes` asks the three gates about signed records too;
 // this holds the SDK alone, with no other tool, to the parts anybody can write, and to the vectors that carry the cases
-// another implementation is most likely to get wrong. Those are gate vectors g54 to g74 and decision vector d33 of the main
-// line; on the 0.10 line they stand beside the Python tests, and the published corpus is unchanged.
+// another implementation is most likely to get wrong. Those are gate vectors g54 to g79, decision vectors d33 to d35 and
+// link vectors l95 to l97 of the main line (the last of each for D-145); on the 0.10 line they stand beside the Python
+// tests, and the published corpus is unchanged.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Verifier, canonicalize } from "../dist/index.js";
-import { runDecisionVector, runGateVector } from "../dist/conformance.js";
+import { runDecisionVector, runGateVector, runLinkVector } from "../dist/conformance.js";
 import { hashLeaf, sha256, verifyInclusion } from "../dist/crypto.js";
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../../middleware/test/fixtures/${n}`, import.meta.url), "utf8"));
@@ -21,7 +22,7 @@ const DATA = new URL("../../sdk-py/tests/data/", import.meta.url);
 const mainLine = (names) => readdirSync(DATA).filter((f) => names.test(f)).sort().map((f) => JSON.parse(readFileSync(new URL(f, DATA), "utf8")));
 
 test("every question gets the answer of the main line", () => {
-  for (const [run, vectors, many] of [[runGateVector, mainLine(/^g(5[4-9]|6\d|7\d)-/), 21], [runDecisionVector, mainLine(/^d/), 1]]) {
+  for (const [run, vectors, many] of [[runGateVector, mainLine(/^g(5[4-9]|6\d|7\d)-/), 26], [runDecisionVector, mainLine(/^d/), 3], [runLinkVector, mainLine(/^l/), 3]]) {
     assert.equal(vectors.length, many);
     assert.deepEqual(vectors.map((v) => [v.name, run(v)]), vectors.map((v) => [v.name, v.expect]));
   }

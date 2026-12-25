@@ -13,7 +13,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { initAinra, createAinraEdgeGate, createStore, createNonceCache, PRIME_PATH } from "../src/index.mjs";
-import { runPresentationVector, runGateVector, runDecisionVector } from "../src/conformance.mjs";
+import { runPresentationVector, runGateVector, runDecisionVector, runLinkVector } from "../src/conformance.mjs";
 import { Verifier, checkRequest } from "../../middleware/dist/index.js";
 import { presentationRef } from "../../sdk-ts/dist/index.js";
 
@@ -175,9 +175,9 @@ test("D-133: how a presentation is written: one way, and whatever else is refuse
   }
 });
 
-test("D-133: every question gets the answer of the main line, from the engine and from the gate itself", async () => {
-  // Gate vectors g54 to g74 and decision vector d33 of the main line. On the 0.10 line they stand beside the Python tests,
-  // and the published corpus is unchanged.
+test("D-133, D-145: every question gets the answer of the main line, from the engine and from the gate itself", async () => {
+  // Gate vectors g54 to g79, decision vectors d33 to d35 and link vectors l95 to l97 of the main line. On the 0.10 line they
+  // stand beside the Python tests, and the published corpus is unchanged.
   const dir = new URL("packages/sdk-py/tests/data/", ROOT), st = (o) => JSON.stringify(o, Object.keys(o).sort());
   const mainLine = (names) => readdirSync(dir).filter((f) => names.test(f)).sort().map((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")));
   const gateSays = async (v) => {
@@ -187,11 +187,12 @@ test("D-133: every question gets the answer of the main line, from the engine an
       return r.reason === "presentation_unsigned" ? { verdict: "valid" } : { verdict: "invalid", reason: r.reason };
     } catch (e) { return { verdict: /does not verify/.test(e.message) ? "no_gate" : `raised ${e.message}` }; }
   };
-  const gate = mainLine(/^g(5[4-9]|6\d|7\d)-/), [decision] = mainLine(/^d33-/), wrong = [];
-  assert.equal(gate.length, 21);
+  const gate = mainLine(/^g(5[4-9]|6\d|7\d)-/), decision = mainLine(/^d3\d-/), link = mainLine(/^l9\d-/), wrong = [];
+  assert.deepEqual([gate.length, decision.length, link.length], [26, 3, 3]);
   for (const v of gate) for (const [who, said] of [["the engine", runGateVector(v)], ["the gate", await gateSays(v)]]) if (st(said) !== st(v.expect)) wrong.push(`${v.name}: ${who} says ${st(said)}`);
   assert.deepEqual(wrong, []);
-  assert.equal(st(runDecisionVector(decision)), st(decision.expect), decision.name);
+  for (const v of decision) assert.equal(st(runDecisionVector(v)), st(v.expect), v.name);
+  for (const v of link) assert.equal(st(runLinkVector(v)), st(v.expect), v.name);
   // g47 pins a registrar's last honest status list (D-130). This line does not know the member, so the directory
   // accredits nobody.
   const [pinned] = mainLine(/^g47-/);

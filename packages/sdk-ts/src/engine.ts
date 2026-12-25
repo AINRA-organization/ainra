@@ -856,7 +856,9 @@ function verifyInner(pres: Presentation, anchors: TrustAnchors): void {
   // 9. logged-before-valid: checkpoint sig (root/delegate), credential leaf binding+inclusion, then EVERY hop's
   //    log_leaf binding+inclusion. D-111: for a registrar distrusted with a pinned head, the pin replaces the
   //    checkpoint signature — the presented checkpoint must BE that head — and inclusion is proven against it.
-  if (!pinnedHeadHolds(reg, pres.checkpoint.size, pres.checkpoint.root)) {
+  const pinned = pinnedHeadHolds(reg, pres.checkpoint.size, pres.checkpoint.root);
+  ofRegistrar(pres.checkpoint.origin, registrar); // D-145: under a pin too, where no signature covers the name
+  if (!pinned) {
     if (!verifyCheckpointSig(reg.logRootKey, pres.checkpoint, pres.checkpointSig, pres.now))
       throw new Reject("checkpoint_invalid");
     // Delegate revocation (M4): a checkpoint signed by a revoked delegate is checkpoint_invalid even though the cert
@@ -1590,6 +1592,14 @@ function pinnedHeadHolds(reg: RegistrarInfo, size: number, root: Uint8Array): bo
   throw new Reject("registrar_distrusted");
 }
 
+/** D-145, `Checkpoint::of_registrar`: a registrar has one log, and a checkpoint proves something about that registrar only
+ *  when it is of that log, `ainra-log/<registrar>` to the byte. The registrar signs the name with the rest, so its
+ *  signature says nothing against another one. Up to 0.11.0 nothing here read it, and a passport kept in a second log,
+ *  under a name nobody watches, was valid. */
+function ofRegistrar(origin: string, registrar: string): void {
+  if (origin !== `ainra-log/${registrar}`) throw new Reject("checkpoint_invalid");
+}
+
 // ── Signed registrar directory (mirror ainra-core::directory) ───────────────────────────────────────────────────
 export interface WireDirectoryEntry {
   /** D-044 graduated-distrust cutoff, absent when the registrar is fully trusted. */
@@ -2228,7 +2238,9 @@ function verifyLinkInner(
   if (statusBit(packed, w.status_len, c.statusIdx)) throw new Reject("revoked");
   if (statusBit(packed, w.status_len, c.passportIdx)) throw new Reject("revoked");
   // logged before valid (D-111: a distrusted registrar with a pinned head is proven against that head and no other)
-  if (!pinnedHeadHolds(reg, w.checkpoint.size, cpRoot)) {
+  const pinned = pinnedHeadHolds(reg, w.checkpoint.size, cpRoot);
+  ofRegistrar(w.checkpoint.origin, c.registrar); // D-145, as for a passport
+  if (!pinned) {
     if (!verifyCheckpointSig(reg.logRootKey, { origin: w.checkpoint.origin, rootB64: w.checkpoint.root, size: w.checkpoint.size }, cpSig, now))
       throw new Reject("checkpoint_invalid");
     if (cpSig.mode === "delegate" && revokedDelegates.has(certFingerprintB64(cpSig.cert))) throw new Reject("checkpoint_invalid");
@@ -2571,6 +2583,7 @@ function verifyHeadReceiptInner(r: WireHeadReceipt, anchors: TrustAnchors, revok
   const h = verifyHeadInner(r.statement, gateKey);
   if (!Object.hasOwn(anchors, r.registrar)) throw new Reject("unknown_registrar");
   const reg = anchors[r.registrar];
+  ofRegistrar(r.checkpoint.origin, r.registrar); // D-145: the log of the registrar the receipt names
   if (!verifyCheckpointSig(reg.logRootKey, { origin: r.checkpoint.origin, rootB64: r.checkpoint.root, size: r.checkpoint.size }, cpSig, now))
     throw new Reject("checkpoint_invalid");
   if (cpSig.mode === "delegate" && revokedDelegates.has(certFingerprintB64(cpSig.cert))) throw new Reject("checkpoint_invalid");

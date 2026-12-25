@@ -656,7 +656,7 @@ const REASONS={
   expired:"the validity window has ended", not_yet_valid:"presented before its validity window opens",
   revoked:"revoked in the registrar's signed status list", mandate_revoked:"a mandate in the subtree is revoked",
   chain_widening:"a delegation hop granted more than its parent", chain_expired:"a hop outlived its parent",
-  not_logged:"no Merkle inclusion proof to a signed checkpoint — it cannot prove it was logged", checkpoint_invalid:"the checkpoint signature did not verify",
+  not_logged:"no Merkle inclusion proof to a signed checkpoint — it cannot prove it was logged", checkpoint_invalid:"the checkpoint is not signed for this registrar's own log",
   stale_status:"the revocation material is not authentic or is too old — fails closed", name_malformed:"a name violated the namespace grammar",
   ceiling_exceeded:"a capability exceeds the scope ceiling", unknown_registrar:"the issuer is not in the accredited directory",
   schema_violation:"the passport violated the schema (missing MUST or forbidden field)",

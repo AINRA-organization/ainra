@@ -257,7 +257,7 @@ def verify_head_receipt(anchors: dict, revoked_delegates: list, receipt: dict, g
     """A registrar's receipt for a head: the statement, then that it is logged under a checkpoint the registrar's
     log key signed — the same steps, in the same order, as a link's logged-before-valid check."""
     from ._wire import checkpoint_body, proven_decodes, receipt_ok
-    from .verify import _decode_proof, _verify_delegate_checkpoint
+    from .verify import _decode_proof, _verify_delegate_checkpoint, of_registrar
     try:
         if not receipt_ok(receipt) or not proven_decodes(receipt):
             raise _HeadReject(R.SCHEMA_VIOLATION)
@@ -266,6 +266,8 @@ def verify_head_receipt(anchors: dict, revoked_delegates: list, receipt: dict, g
         if info is None:
             raise _HeadReject(R.UNKNOWN_REGISTRAR)
         cp, cs = receipt["checkpoint"], receipt["checkpoint_sig"]
+        if not of_registrar(cp, receipt["registrar"]):  # D-145: the log of the registrar the receipt names
+            raise _HeadReject(R.CHECKPOINT_INVALID)
         cp_root, proof = b64d(cp["root"]), _decode_proof(receipt["inclusion_proof"])
         try:
             cp_msg = canon_bytes(checkpoint_body(cp))

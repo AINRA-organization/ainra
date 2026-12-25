@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 """D-133: a presentation is read as what it is or refused. ``make shapes`` asks the three gates about signed records too;
 this holds the package alone, with no other tool, to the parts anybody can write, and to the vectors that carry the cases
-another implementation is most likely to get wrong. Those are gate vectors g59 to g74 and decision vector d33 of the main
-line; on the 0.10 line they stand beside this test, and the published corpus is unchanged."""
+another implementation is most likely to get wrong. Those are gate vectors g59 to g79, decision vectors d33 to d35 and
+link vectors l95 to l97 of the main line (the last of each for D-145); on the 0.10 line they stand beside this test, and
+the published corpus is unchanged."""
 
 import asyncio
 import json
@@ -13,7 +14,7 @@ from ainra import AinraGate, PresentationStore, Verifier
 from ainra._b64 import decode as b64d
 from ainra._b64 import encode as b64e
 from ainra._canon import CanonError, canonicalize
-from ainra.conformance import run_decision_vector, run_gate_vector
+from ainra.conformance import run_decision_vector, run_gate_vector, run_link_vector
 from ainra.decision import verify_chain, verify_head_statement
 from ainra.middleware import parse_bundle
 from ainra.presentation import PRIME_PATH, presentation_ref
@@ -34,9 +35,9 @@ def main_line(*names):
 
 class MainLineVectors(unittest.TestCase):
     def test_every_question_gets_the_answer_of_the_main_line(self):
-        gate, decision = main_line("g59", "g6?", "g7?"), main_line("d33")
-        self.assertEqual((len(gate), len(decision)), (16, 1))
-        for run, vectors in ((run_gate_vector, gate), (run_decision_vector, decision)):
+        gate, decision, link = main_line("g59", "g6?", "g7?"), main_line("d3?"), main_line("l9?")
+        self.assertEqual((len(gate), len(decision), len(link)), (21, 3, 3))
+        for run, vectors in ((run_gate_vector, gate), (run_decision_vector, decision), (run_link_vector, link)):
             for v in vectors:
                 with self.subTest(v["name"]):
                     self.assertEqual(run(v), v["expect"])

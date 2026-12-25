@@ -20,6 +20,7 @@ struct ValidCred {
     checkpoint_sig: Vec<u8>,
     leaf_index: u64,
     proof: Vec<[u8; 32]>,
+    log_key: crypto::TestRootSlh,
 }
 
 fn build_valid(seed: u64, nbf: u64, exp: u64, caps: &[&str]) -> ValidCred {
@@ -78,6 +79,7 @@ fn build_valid(seed: u64, nbf: u64, exp: u64, caps: &[&str]) -> ValidCred {
         checkpoint_sig: cp_sig,
         leaf_index,
         proof,
+        log_key: root,
     }
 }
 
@@ -128,6 +130,86 @@ fn p1_sign_then_verify_is_valid() {
             "seed {seed} must verify VALID"
         );
     }
+}
+
+// ── D-145: a registrar has one log, and its name is one string ────────────────────────────────────────────────────
+// The registrar signs a checkpoint under a name chosen here, with a delegate its own log key certified. Whatever the name
+// is, only `ainra-log/<registrar>` proves the passport. Up to 0.11.0 every name did.
+#[test]
+fn a_checkpoint_under_any_other_name_is_refused() {
+    let c = build_valid(7, 1_000, 2_000, &["read:x"]);
+    let mut rng = ChaCha20Rng::seed_from_u64(0xD1_45);
+    let delegate = crypto::TestDelegate::generate(&mut rng);
+    let cert = checkpoint::DelegateCert::issue_test_root(
+        &c.log_key,
+        delegate.public(),
+        vec![checkpoint::SCOPE_CHECKPOINT.to_string()],
+        0,
+        checkpoint::DELEGATE_CERT_MAX_SECS,
+    )
+    .unwrap();
+    let own = "ainra-log/registrar-01";
+    let verdict = |name: &str| {
+        let cp = checkpoint::Checkpoint {
+            origin: name.to_string(),
+            ..c.checkpoint.clone()
+        };
+        let pres = verify::Presentation {
+            claims: &c.claims,
+            issuer_sig: c.issuer_sig.clone(),
+            now: 1_500,
+            chain_keys: Vec::new(),
+            chain_parties: Vec::new(),
+            hop_proofs: Vec::new(),
+            status_list: status::StatusList::from_bits(vec![false; 4]),
+            status_issued_at: 1_500,
+            freshness: status::Freshness::F2,
+            checkpoint_sig: checkpoint::CheckpointSig::Delegate {
+                cert: cert.clone(),
+                sig_ed25519: cp.sign_delegate(&delegate).unwrap(),
+            },
+            checkpoint: cp,
+            leaf_index: c.leaf_index,
+            inclusion_proof: c.proof.clone(),
+            mandate_path: Vec::new(),
+            mandate_proofs: Vec::new(),
+            mandate_revocations: mandate::RevocationSet::default(),
+            revoked_delegates: Default::default(),
+            instance: None,
+            audience: Default::default(),
+        };
+        verify::verify(&pres, &c.anchors)
+    };
+    assert_eq!(verdict(own), Verdict::Valid);
+    // One character changed, left out or added anywhere in the right name, and names that have nothing to do with it.
+    let near = (
+        0..=own.len(),
+        prop::option::of(any::<char>()),
+        any::<bool>(),
+    )
+        .prop_map(move |(at, put, keep)| {
+            let mut s = String::from(&own[..at]);
+            s.extend(put);
+            s.push_str(&own[if keep { at } else { (at + 1).min(own.len()) }..]);
+            s
+        });
+    let any_name = prop_oneof![3 => near, 1 => "\\PC{0,40}"];
+    let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig {
+        failure_persistence: None,
+        ..ProptestConfig::with_cases(400)
+    });
+    runner
+        .run(&any_name, |name| {
+            prop_assume!(name != own);
+            prop_assert_eq!(
+                verdict(&name),
+                Verdict::invalid(Reason::CheckpointInvalid),
+                "{:?}",
+                name
+            );
+            Ok(())
+        })
+        .unwrap();
 }
 
 // A signature-less ActLink for testing `narrow`, which only reads `granted`/`exp`.

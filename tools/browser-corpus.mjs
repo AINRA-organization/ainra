@@ -17,11 +17,11 @@ const read = (dir, only = () => true) => readdirSync(`${ROOT}vectors/${dir}`).fi
   .map((f) => JSON.parse(readFileSync(`${ROOT}vectors/${dir}/${f}`, "utf8")));
 // Every kind of passport vector, four of each kind: `make diff` puts all of them to the same source.
 const some = (f) => /-000[0-3]\.json$/.test(f);
-// On the 0.10 line the published corpus is the one of 0.10.2, and the main line's vectors for D-131 and D-133 (g54 to g74,
-// d33) stand beside the Python tests.
+// On the 0.10 line the published corpus is the one of 0.10.2, and the main line's vectors for D-131, D-133 and D-145 (g54 to
+// g79, d33 to d35, l95 to l97) stand beside the Python tests.
 const beside = (only) => read("../packages/sdk-py/tests/data", (f) => only.test(f));
 const corpora = { runVector: read("v1", some), runGateVector: [...read("v1-gate"), ...beside(/^g(5[4-9]|6|7)/)], runDecisionVector: [...read("v1-decision"), ...beside(/^d/)],
-  runLinkVector: read("v1-link"), runCurrencyVector: read("v1-currency"), runPresentationVector: read("v1-presentation") };
+  runLinkVector: [...read("v1-link"), ...beside(/^l/)], runCurrencyVector: read("v1-currency"), runPresentationVector: read("v1-presentation") };
 
 const node = { exit: process.exit.bind(process) };
 delete globalThis.Buffer;

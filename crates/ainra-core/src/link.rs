@@ -31,7 +31,7 @@
 //!   5. the presented key IS the linked key, used as the link says, and it consented to that (`sig_invalid`)
 //!   6. scope                                    (`ceiling_exceeded`)
 //!   7. status: freshness, then the link's bit, then the passport's bit (`stale_status`, then `revoked`)
-//!   8. logged-before-valid                      (`checkpoint_invalid`, then `not_logged`, then `registrar_distrusted`)
+//!   8. logged-before-valid, in this registrar's own log, D-145 (`checkpoint_invalid`, then `not_logged`, then `registrar_distrusted`)
 
 extern crate alloc;
 use alloc::collections::BTreeSet;
@@ -741,8 +741,11 @@ pub fn verify_link(
     }
 
     // 8. logged before valid — the same machinery, and the same order, as a passport (verify.rs step 9),
-    //    including D-111: a distrusted registrar with a pinned head is proven against that head and no other.
-    if !crate::verify::pinned_head_holds(reg, chk.checkpoint)? {
+    //    including D-111: a distrusted registrar with a pinned head is proven against that head and no other; and
+    //    D-145: in the log of the registrar that made the link, whatever log its key signed.
+    let pinned = crate::verify::pinned_head_holds(reg, chk.checkpoint)?;
+    chk.checkpoint.of_registrar(&c.registrar)?;
+    if !pinned {
         chk.checkpoint
             .verify_sig_mode(&reg.log_root_key, chk.checkpoint_sig, chk.now)?;
         if let checkpoint::CheckpointSig::Delegate { cert, .. } = chk.checkpoint_sig {
@@ -803,6 +806,8 @@ mod tests {
         agent: ed25519_dalek::SigningKey,
         /// A genuine inclusion proof for a DIFFERENT leaf of the same log (index 0, the first filler).
         other_proof: Vec<[u8; 32]>,
+        /// The registrar's own log key, for a registrar that cheats (D-145).
+        log_key: crypto::TestRootSlh,
     }
 
     const REG: &str = "registrar-01";
@@ -892,6 +897,7 @@ mod tests {
             issuer,
             agent,
             other_proof,
+            log_key: root,
         }
     }
     fn build() -> Fx {
@@ -1065,6 +1071,43 @@ mod tests {
             run(&f, 1_500, 1_495, None),
             Err(Reason::RegistrarDistrusted)
         );
+    }
+
+    /// D-145. A link is proven to a log, and that log is the one of the registrar that made the link. WITNESS: up to
+    /// 0.11.0 every refusal below was an attribution.
+    #[test]
+    fn a_link_in_another_log_is_refused_whoever_signed_its_checkpoint() {
+        let mut f = build();
+        let sign = |f: &Fx| checkpoint::CheckpointSig::Root {
+            slh: f.cp.sign_test_root(&f.log_key).unwrap(),
+        };
+        for name in [
+            "x",
+            "",
+            "ainra-log/registrar-02",
+            "ainra-log/registrar-01 ",
+            "log.example/ainra-log/registrar-01",
+        ] {
+            f.cp.origin = name.to_string();
+            f.cp_sig = sign(&f);
+            assert_eq!(
+                run(&f, 1_500, 1_495, None),
+                Err(Reason::CheckpointInvalid),
+                "the log calls itself {name:?}"
+            );
+        }
+        // Under a pinned head (D-111) nobody asks for the signature, and the name is asked all the same.
+        let r = f.anchors.registrars.get_mut(REG).unwrap();
+        r.distrust_from_leaf = Some(f.cp.tree_size);
+        r.distrust_root = Some(f.cp.root);
+        assert_eq!(run(&f, 1_500, 1_495, None), Err(Reason::CheckpointInvalid));
+        f.cp.origin = "ainra-log/registrar-01".to_string();
+        assert!(run(&f, 1_500, 1_495, None).is_ok());
+        // The control: signed again under the log's own name, without a pin.
+        let r = f.anchors.registrars.get_mut(REG).unwrap();
+        (r.distrust_from_leaf, r.distrust_root) = (None, None);
+        f.cp_sig = sign(&f);
+        assert!(run(&f, 1_500, 1_495, None).is_ok());
     }
 
     #[test]

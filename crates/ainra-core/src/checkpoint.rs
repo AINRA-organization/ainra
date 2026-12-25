@@ -12,7 +12,8 @@
 //!
 //! Prime directive "logged-before-valid" (brief §0): a passport is never VALID without a Merkle inclusion proof of
 //! its leaf under a checkpoint whose signature verifies. A bad/absent inclusion → [`Reason::NotLogged`]; a
-//! checkpoint whose signature fails → [`Reason::CheckpointInvalid`]. Both fail closed.
+//! checkpoint whose signature fails, or that is of another log than the registrar's own ([`Checkpoint::of_registrar`],
+//! D-145) → [`Reason::CheckpointInvalid`]. Both fail closed.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -43,6 +44,9 @@ pub struct Checkpoint {
     pub root: [u8; 32],
 }
 
+/// What comes before the registrar's id in the name of its log.
+const LOG_NAME_PREFIX: &str = "ainra-log/";
+
 /// The exact struct that gets canonicalized for signing. Field names/order are frozen (they feed the signature).
 #[derive(Serialize)]
 struct CheckpointSigning<'a> {
@@ -52,6 +56,18 @@ struct CheckpointSigning<'a> {
 }
 
 impl Checkpoint {
+    /// Is this a checkpoint of `registrar`'s own log (D-145)? A registrar has one log, `ainra-log/<registrar>` to the
+    /// byte: the name the monitor, the witnesses and the root's door (D-098) hold it to. Whoever takes a checkpoint as a
+    /// proof about a registrar asks this first, because the signature cannot tell: the registrar signs the name with the
+    /// rest, whatever it says. Up to 0.11.0 no verifier asked, and a passport kept in a second log, under a name nobody
+    /// watches, was valid. Fail closed → `CheckpointInvalid`.
+    pub fn of_registrar(&self, registrar: &str) -> core::result::Result<(), Reason> {
+        match self.origin.strip_prefix(LOG_NAME_PREFIX) {
+            Some(name) if name == registrar => Ok(()),
+            _ => Err(Reason::CheckpointInvalid),
+        }
+    }
+
     /// Canonical signing input for this checkpoint (sorted-key, no-whitespace JSON — same encoder as everything).
     pub fn signing_bytes(&self) -> Result<Vec<u8>> {
         let s = canon::canonicalize(&CheckpointSigning {
@@ -409,6 +425,35 @@ mod tests {
             cert.verify(&root.public(), 1_000, SCOPE_CHECKPOINT),
             Err(Reason::CheckpointInvalid)
         );
+    }
+
+    #[test]
+    fn a_registrar_has_one_log_and_its_name_is_one_string() {
+        let of = |origin: &str, registrar: &str| {
+            Checkpoint {
+                origin: origin.into(),
+                tree_size: 1,
+                root: [0u8; 32],
+            }
+            .of_registrar(registrar)
+            .is_ok()
+        };
+        assert!(of("ainra-log/registrar-07", "registrar-07"));
+        assert!(of("ainra-log/registrar-11", "registrar-11"));
+        for (origin, registrar) in [
+            ("ainra-log/registrar-07", "registrar-08"),
+            ("ainra-log/registrar-070", "registrar-07"),
+            ("ainra-log/registrar-0", "registrar-07"),
+            ("ainra-log/Registrar-07", "registrar-07"),
+            ("ainra-log/registrar-07 ", "registrar-07"),
+            ("log.example/ainra-log/registrar-07", "registrar-07"),
+            ("registrar-07", "registrar-07"),
+            ("ainra-log/", "registrar-07"),
+            ("", "registrar-07"),
+            ("x", "x"),
+        ] {
+            assert!(!of(origin, registrar), "{origin:?} is not {registrar}'s");
+        }
     }
 
     #[test]
