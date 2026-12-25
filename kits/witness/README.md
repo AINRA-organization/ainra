@@ -1,20 +1,20 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# AINRA Witness Kit — a witness quorum you can actually deploy
+# Witness kit: watch a registrar's log
 
-A single witness catching a fork is trust-in-one-operator. AINRA's fork defence is a **quorum of independently-operated
-witnesses** (D-021): a log checkpoint is *certified* only when at least **k** distinct witnesses cosign it, and because
-each honest witness refuses to cosign a checkpoint that forks the head it already cosigned, an equivocating fork can't
-reach quorum unless **k or more** witnesses are adversarial. M6 proved this in-process; this kit runs it **between
-separate processes over HTTP**, so you can put each witness on its own machine.
+A registrar could show two people two different logs. Witnesses are there to prevent that. A witness remembers the last checkpoint
+of the log that it signed, and it refuses to sign one that doesn't continue it. If you relied on one witness, you'd have to trust
+its operator. So a checkpoint only counts as *certified* when at least **k** different witnesses have signed it (D-021), and a
+forked log gets that far only if enough witnesses cheat. With this kit the witnesses are **separate processes that talk over
+HTTP**, so each can run on a machine of its own. There is no independent witness yet, and you could be the first.
 
-## Prove it locally
+## Try it on your machine
 ```sh
 make drill-networked            # 5 witnessd processes on separate ports, k=3
 # → honest head certified (5 cosigns fetched over HTTP); INJECTED FORK refused 5/5 → not certified
 make drill-networked N=7 K=4    # any N >= 3, any 1 <= k <= N
 ```
 
-## Run your own witness (v3 — one binary, one file, one folder)
+## Run your own witness
 ```sh
 bash kits/witness/be-a-witness.sh --operator "Your Institution" --region EU
                                                     # key + memory + the published directory in ~/.ainra-witness

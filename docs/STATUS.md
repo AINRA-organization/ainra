@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # STATUS — AINRA reference implementation
 
-<!-- STATUS-LINE -->The engineering ladder is built and released as signed versions, and the repository is public; the settlers pass closed six of seven arrows (the instance credential ADR-019, graduated distrust D-044, forward-only log D-045, adversarial compliance probes D-046, a deadlined disclosure term, a rollback threshold); what remains is not code but real-world events and the people to run them; logs sealed by the real root: 0.
+<!-- STATUS-LINE -->The code is written, public and released as signed versions. We have closed six of the seven failure modes in docs/SETTLERS.md (with the instance credential ADR-019, graduated distrust D-044, a log that can only grow D-045, compliance probes from outside D-046, a deadline for disclosure and a threshold for rollback). What is left has to happen in the real world and needs people to do it. Logs sealed by the real root: 0.
 
 Honest state of the tree. If it says green, `make` proves it; if it says M6+, the code does not pretend otherwise.
 Prime directive: **nothing fake, ever** (brief §0). Toolchain: Rust 1.96, Node 22 (18+ works), `ml-dsa 0.1.1` /

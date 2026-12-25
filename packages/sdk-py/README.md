@@ -1,19 +1,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# ainra — Python verifier (independent implementation #4)
+# ainra, the Python verifier
 
-A verify-only, offline, fail-closed, zero-telemetry Python implementation of the
-AINRA agent-passport verifier. It is written **independently** from the AINRA
-specification (`docs/AINRA_I_The_Standard.md`, `docs/AINRA_Master_Technical_Specification_v1.md`)
-and the CC0 conformance vectors — **not** transliterated from the Rust core or
-the TypeScript SDK. It joins the conformance differential (`make diff`) beside
-them: core ↔ sdk ↔ **py**, agreeing byte-for-byte on every vector's verdict *and*
-reason. The Node reference CLI is held to them on canonical encoding only.
+With this package you check the passport of an AI agent in Python. The passports come from [AINRA](https://ainra.org/), which
+today is a test network. The check runs offline on your own machine and reports nothing to anyone. If it can't be completed,
+the answer is no.
 
-Why a fourth brain? If an independent reimplementation, built to the same
-spec + vector reference, reaches the same verdict on every vector, that is
-independent confirmation the standard is unambiguous and the reference is
-correct. If it disagreed, we would have found something. It agrees on every
-passport, delta and directory vector in the corpus.
+We wrote this verifier from the AINRA specification (`docs/AINRA_I_The_Standard.md`,
+`docs/AINRA_Master_Technical_Specification_v1.md`) and the CC0 conformance vectors, and didn't translate it from our Rust or
+TypeScript code. On every vector the three give the same verdict *and* the same reason (`make diff`). The Node reference CLI
+is compared with them only on the canonical encoding.
+
+It helps to have another implementation. If a program that was written from the text alone gave a different answer, either the
+text would be unclear or one of the programs would be wrong. So far they agree on every passport, delta and directory vector.
 
 ## Install
 
@@ -22,10 +20,8 @@ pip install ainra                  # from PyPI
 pip install -e packages/sdk-py     # or editable, from a checkout
 ```
 
-Published to PyPI by **trusted publishing** — no API token is involved at any
-point. Each release carries PEP 740 attestations binding the artifact to the
-GitHub Actions workflow that built it, so you can check where it came from
-before you trust it.
+We publish to PyPI by **trusted publishing**, so there is no API token that somebody could steal. Each release has PEP 740
+attestations that name the GitHub Actions workflow it was built by, and you can check them before you use the package.
 
 Requires Python ≥ 3.10 and `cryptography` ≥ 48, which ships Ed25519 and ML-DSA-65. The floor is measured: 46 has
 no ML-DSA module, and 47's wheels refuse ML-DSA-65. SLH-DSA-SHA2-128s, SHA-256, and zlib need no
@@ -70,15 +66,13 @@ an hour later -> stale_status
 forged status -> stale_status
 ```
 
-The verdict event is the M16 shape every AINRA surface emits
-(`docs/PRESENTATION.md`): `status`, `reason`, `name`, `number` (the permanent
+All AINRA programs write the verdict in this form (`docs/PRESENTATION.md`): `status`, `reason`, `name`, `number` (the permanent
 version-less AINRA Number), `tier`, `freshness_age_s`.
 
-## ASGI middleware — gate a route, fail closed
+## Put a gate in front of a route
 
-Framework-agnostic (Starlette, FastAPI, Quart, any ASGI app). Every gated request
-must carry a valid passport or it is denied **403 + `x-ainra-reason`**; on allow,
-the response carries the verdict event in `x-ainra-verdict`.
+This works with any ASGI app, for example Starlette, FastAPI or Quart. A request without a valid passport gets a **403**, and
+`x-ainra-reason` says why. When a request is allowed, the response has the verdict in `x-ainra-verdict`.
 
 ```python
 from ainra import Verifier, ainra_gate
@@ -87,34 +81,34 @@ verifier = Verifier.from_directory(directory, root_ed25519, root_slh)  # None if
 app.add_middleware(ainra_gate(verifier))   # or: AinraGate(app, verifier)
 ```
 
-The bundle is read from the `x-ainra-passport` header (base64url of canonical
-JSON, or raw JSON for local testing), falling back to the JSON body field
-`ainra_passport`. Verification never needs the body, so the header form is
-streaming-safe.
+The gate reads the bundle from the `x-ainra-passport` header (base64url of canonical JSON, or raw JSON for local tests). If
+the header is missing, it looks at the field `ainra_passport` in a JSON body. With the header it doesn't need the body to
+check a passport, so you can stream.
 
 ## What it verifies
 
-The frozen nine-step verify, then step 10 when a running copy's credential is
-presented, first-failure-wins, mapping to the frozen reasons in
-`docs/reasons.json` in the repository (all but `denied_by_policy`, which only a
-gate with its own policy returns; `make reasons-check` fails the build if that
-list and this package's `ainra.reasons.ALL` ever differ): AINRA name grammar; canonical JSON (sorted keys, no spaces,
-rejecting floats / non-ASCII keys / integers beyond 2⁵³); the strict base64url
-decode gateway (D-029 — every external decode is a canonical round-trip, fail
-closed); hybrid **Ed25519 + ML-DSA-65** (both signatures or `alg_downgrade`/`sig_invalid`);
-the exact validity window (`nbf` inclusive, `exp` exclusive — no skew, no grace);
-scope-ceiling and delegation narrowing; revocation-status freshness classes
-(F1 ≤ 30 s · F2 ≤ 5 min · F3 ≤ 24 h, fail closed); logged-before-valid RFC 6962
-inclusion to a signed checkpoint (root **SLH-DSA-SHA2-128s** or a scope-limited,
-in-window, unrevoked delegate); the signed status delta / fresh-head classes; and
-the dual-root-signed directory. Fail closed everywhere; `.verify` never raises.
+There are nine steps, and a tenth when a running copy shows its credential. The first step that fails gives the reason. The
+reasons are in `docs/reasons.json` in the repository, and `make reasons-check` fails the build if that list differs from
+`ainra.reasons.ALL`. The verifier never returns `denied_by_policy`, because only a gate with its own policy does.
+
+- The AINRA name is written the way the rules require.
+- The JSON is canonical: sorted keys, no spaces, no floats, no non-ASCII keys and no integers beyond 2⁵³. Base64url is read
+  strictly too (D-029).
+- Both signatures are right, **Ed25519 and ML-DSA-65**. Otherwise you get `alg_downgrade` or `sig_invalid`.
+- The passport is valid now. `nbf` is included and `exp` isn't, and there is no allowance for clocks that run differently.
+- Permissions stay under their ceiling, and in a delegation chain they only get smaller.
+- The status list is fresh enough for the class you chose: F1 is 30 s, F2 is 5 min and F3 is 24 h.
+- The passport is in the log (RFC 6962), under a checkpoint signed by the root with **SLH-DSA-SHA2-128s** or by a delegate that
+  is allowed to, is still valid and isn't revoked.
+- Status deltas and fresh heads are signed, and both root keys have signed the directory.
+
+`.verify` never raises. If something goes wrong, the answer is no.
 
 ## Never go back to an older directory
 
-Both ceremony roots signed every old directory too, so a signature check alone cannot refuse a replayed one. If you
-refresh the directory, keep a `DirectoryHolder`: it remembers the highest epoch it accepted and refuses anything
-older (`refusal: "rollback"`), and a forged directory claiming a higher epoch is refused as unauthentic without
-raising the floor.
+The two root keys signed every old directory too, so its signatures are still right when somebody replays it. If you refresh
+the directory, keep a `DirectoryHolder`. It remembers the highest epoch it accepted and refuses anything older
+(`refusal: "rollback"`). It also refuses a forged directory with a higher epoch, and keeps its floor where it was.
 
 ```python
 from ainra.directory import DirectoryHolder
@@ -123,49 +117,43 @@ v = holder.verifier(fetched_directory)   # a Verifier, or {"ok": False, "refusal
 save_floor(holder.floor)                 # persisting it across restarts is yours to do
 ```
 
-## Currency mode — a revoked snapshot stops working once you have seen the revocation
+## Currency mode
 
-A status list is a signed snapshot, so by default a genuine pre-revocation one keeps verifying until it is older than
-your freshness class. `Verifier.from_directory(..., currency=True)` requires the registrar's fresh head on every
-bundle, F1-fresh and bound to the exact list presented, and refuses a head older than one it has already seen — the
-same rule as `@ainra/sdk` and the edge gate, held to `vectors/v1-currency`. Keep one verifier per process: the memory
-is the point. A verifier that never sees a newer head cannot know one exists; F1 (30 s) still bounds that.
+A status list is a signed snapshot. By default a real one from before a revocation keeps working until it is older than your
+freshness class. `Verifier.from_directory(..., currency=True)` is
+stricter. Every bundle must have the registrar's fresh head, at most 30 s old (F1) and made for exactly this list, and the
+verifier refuses a head that is older than one it has seen. So once it has seen the revocation, the old list no longer works.
+`@ainra/sdk` and the edge gate follow the same rule and are tested on the same vectors (`vectors/v1-currency`). Keep one
+verifier per process, because it has to remember. If it never sees a newer head, it can't know there is one, and then the 30 s
+are the limit.
 
-## Cryptography — shared primitives, independent logic (state precisely, D-041)
+## Where the cryptography comes from (D-041)
 
-The verification **logic** is independent; the cryptographic **primitives** are
-shared, audited libraries — reimplementing a signature scheme would be less safe,
-not more independent:
+We wrote the **logic** of this verifier independently. The **signature schemes** come from audited libraries, because writing
+our own would be less safe:
 
 | Primitive | Sizes (confirmed) | Source |
 |---|---|---|
 | Ed25519 | 32 B key / 64 B sig | `cryptography` (pyca, wraps OpenSSL 3.5+) |
 | ML-DSA-65 (FIPS 204) | 1952 B key / 3309 B sig | `cryptography` (pyca / OpenSSL 3.5+) |
-| SLH-DSA-SHA2-128s (FIPS 205) | 32 B key / 7856 B sig | OpenSSL `libcrypto` via `ctypes` (EVP raw-public-key verify) — that primitive only |
-| SHA-256 (RFC 6962 prefixes) | — | Python stdlib `hashlib` |
+| SLH-DSA-SHA2-128s (FIPS 205) | 32 B key / 7856 B sig | OpenSSL `libcrypto` via `ctypes` (EVP raw-public-key verify), only for this scheme |
+| SHA-256 (RFC 6962 prefixes) | | Python stdlib `hashlib` |
 
-**The claim, precisely:** *shared cryptographic primitives (pyca `cryptography` /
-OpenSSL 3.5+ for Ed25519 + ML-DSA-65; OpenSSL `libcrypto` via `ctypes` for
-SLH-DSA-SHA2-128s; stdlib for SHA-256), with an independent verification logic —
-the differential exercises the logic, not the primitives.* `cryptography` 49 does
-not yet surface SLH-DSA, so it is reached from the same underlying OpenSSL
-directly; if the OpenSSL SLH-DSA verify path is unavailable, that primitive fails
-**closed** (returns `False`).
+So when `make diff` compares the implementations, it tests the logic and doesn't test these libraries. `cryptography` 49 has no
+SLH-DSA yet, and that is why we call OpenSSL directly for it. If your OpenSSL can't verify SLH-DSA, the check returns `False`.
 
-## Differential — the fourth column
+## How we compare the implementations
 
-`make diff` (or `node tools/diff-harness/run.mjs`) runs the Python verifier over
-the whole corpus and asserts it agrees with the Rust core's recorded verdict on
-every vector, including the `alg-downgrade-*`, `noncanon-*`, `boundary-*`,
-`renewal-*` classes, plus delta and directory:
+`make diff` (or `node tools/diff-harness/run.mjs`) runs this verifier over the whole corpus and compares each answer with the one
+the Rust core gave. These are some of the lines it prints:
 
 ```
-(A) verdict diff  core↔sdk : 1153/1153 agree
+(A) verdict diff  core↔sdk : 1221/1221 agree
 (B) canon 3-way  core↔sdk↔P0 : 10/10 byte-identical
 (C) canon reject core↔sdk : 4/4 both refuse
 (D) delta diff   core↔sdk : 17/17 agree
 (E) directory diff core↔sdk : 9/9 agree
-(F) verdict diff  core↔py : 1153/1153 agree
+(F) verdict diff  core↔py : 1221/1221 agree
 (F) delta diff   core↔py : 17/17 agree
 (F) directory diff core↔py : 9/9 agree
 
@@ -175,7 +163,8 @@ DIFF OK: all implementations agree (core ↔ sdk ↔ P0 ↔ py)
 ## Replaying the test vectors is a different import
 
 `ainra.conformance` holds the corpus runners (`run_vector`, `run_gate_vector`, `run_link_vector`, …). `run_vector`
-believes a vector's own clock, class and status list, so it must never decide trust: use `Verifier` for that (D-075).
+believes the clock, the class and the status list inside the vector, so never use it to decide whether to trust somebody. Use
+`Verifier` for that (D-075).
 Since 0.7.0 the package root no longer exports the fixture-semantics `verify` (0.6.0 kept it, for compatibility).
 
 ## Tests
@@ -184,32 +173,29 @@ Since 0.7.0 the package root no longer exports the fixture-semantics `verify` (0
 cd packages/sdk-py && PYTHONPATH=. python3 -m unittest discover -s tests
 ```
 
-Covers the whole-corpus agreement (every frozen reason reached: the verifier's
-by the passport corpus, the gate's `denied_by_policy` by the gate corpus), the ~5-line
-`Verifier` surface (valid / revoked / verifier-owns-the-clock), the ASGI gate
-(allow on VALID, deny 403 fail-closed on missing/revoked), and the strict
-base64url / canonical-JSON gateways. Zero telemetry, no network.
+The tests run the whole corpus, and every reason comes up in it at least once. They also cover the `Verifier`, the ASGI gate
+and the strict reading of base64url and JSON. They don't use the network.
 
 ## License
 
 Apache-2.0 OR MIT (dual). The conformance vectors are CC0 (`vectors/LICENSE`).
 
-## Build it the documented way
+## Build the verifier from the directory
 
 ```python
 v = Verifier.from_directory(directory, roots["root_ed25519"], roots["root_slh"],
                             audience="https://api.example", freshness="F2")
 ```
 
-`from_directory` authenticates the directory against both ceremony roots and carries the registrar's **status
-key**, its **status URI**, and any **graduated-distrust cutoff** into the verifier — so revocations are
-authenticated (D-020) and a distrusted registrar is refused (D-044).
+`from_directory` checks the directory against both root keys. From it the verifier learns each registrar's **status key** and
+**status URI**, so it can tell a real status list from a forged one (D-020). It also learns from which **point in its log** a
+registrar is no longer trusted (D-044).
 
 The plain `Verifier(anchors, …)` constructor is for anchors you pin yourself. Since 0.5.0 it **fails closed**
 (D-075): give each registrar's anchor its `status_ed25519`, `status_mldsa65` and `status_uri` and revocations are
 authenticated as above; leave them out and every passport is `stale_status`. Through 0.4.x it silently believed the
-bundle's status list in that case. To replay a conformance vector, whose status is an unsigned input by design, say
-so: `Verifier(vec["anchors"], unauthenticated_status=True)` — never for anything that decides access.
+bundle's status list in that case. In a conformance vector the status isn't signed, so
+to replay one you write `Verifier(vec["anchors"], unauthenticated_status=True)`. Never use that to decide who gets in.
 
 ## Verify a running copy (ADR-019)
 
@@ -221,9 +207,9 @@ v = Verifier.from_directory(directory, roots["root_ed25519"], roots["root_slh"],
 v.verify(bundle, now)     # the instance layer is checked automatically when present
 ```
 
-The default empty audience is fail-closed — a service that has not said who it is accepts no instance credential.
+If you leave the audience empty, every instance credential is refused.
 
-Minting lives on the operator's side and takes a signing callback, so no key material enters this package:
+The operator makes these credentials and passes in a function that signs, so this package never sees a key:
 `mint_instance_credential`, `prove_instance_possession` (see "Be the agent" below).
 
 ## Signed requests and send-once (D-062, D-065)
@@ -297,5 +283,4 @@ headers += sign_presentation(method="POST", authority="api.example", path="/orde
   `signature`. It appends to another signer's fields (a signature agent's, D-070) and never overwrites them.
 - A runnable agent, start to finish: [`examples/agent.py`](examples/agent.py). `make python-agent-e2e` runs it
   against the Node gate and the edge gate on the live network.
-- `make sign-diff` holds this signer to the other implementations: what it signs, `ainra-core` and `@ainra/sdk`
-  accept.
+- `make sign-diff` tests that `ainra-core` and `@ainra/sdk` accept what this package signs.

@@ -1,61 +1,65 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# AINRA — the identity layer of the internet for AI agents
+# AINRA, the identity layer of the internet for AI agents
 
 <!-- The repository's owner appears in many links; `tools/org-rename.sh <new-owner>` moves every current repository
      link and leaves the records alone (docs/ORG-MOVE.md).
      The repository is public and the badge resolves; the historical pre-publication audit is docs/_archive/PUBLISH-AUDIT.md. -->
 [![CI](https://github.com/AINRA-organization/ainra/actions/workflows/ci.yml/badge.svg)](https://github.com/AINRA-organization/ainra/actions/workflows/ci.yml)
 
-**Live site:** https://ainra.org/ · **Source & releases:** https://github.com/AINRA-organization/ainra · **[Roadmap](ROADMAP.md)** · **[Governance](GOVERNANCE.md)**
+The live site is https://ainra.org/. The code and the releases are at https://github.com/AINRA-organization/ainra. See also
+the [roadmap](ROADMAP.md) and the [governance](GOVERNANCE.md).
 
-AINRA is a global network for **Web4**, the web in which software acts on people's behalf: one shared root, many
-registrars that issue, anyone who checks. No token, no coin. [What we mean by Web4, and where the word stops](docs/WEB4.md).
-Checking is free. Registrars are companies that sell passports and keep what they earn; the root is paid by the
-registrars, with a flat accreditation fee and at most 10 cents per agent per year, a fee that can only stay or fall,
-and by grants at the start ([who pays, who earns](https://ainra.org/foundation.html#economics)). Nothing is charged
-before the real root exists.
+With AINRA, an AI agent carries a passport. It says who is behind the agent and what it may do, and you can see whether it
+is still trusted. A company buys the passport from a registrar. Anyone can check it on their own machine, in about five
+lines of code and without going online, and we never learn that they did.
 
-**Prove your agent. Check theirs.** Both halves run locally — an agent presents signed facts, whoever receives them
-verifies on their own machine, and nothing reaches us in either direction.
+Registrars issue the passports. Each of them writes what it issues into a public log and can revoke it. One shared root
+stands above them and has four jobs, **accredit, anchor, revoke and log**, and no others. It issues no passports and gives
+no scores. You get facts about an agent, and you decide whether to let that agent in.
 
-**AINRA** does exactly four jobs — **accredit · anchor · revoke · log** — and nothing else. It answers the three
-questions every counterparty asks about an AI agent — *who is behind it, what may it do, is it still trusted right
-now* — with **facts, never scores, never a price, never the decision itself.** Doctrine: **login is ours; the
-decision is the verifier's.** Everything is built so a stranger can verify **offline, in ~5 lines, with the root
-dark**, trusting the **source** — not us.
+Checking is free. Registrars are companies that sell passports and keep what they earn. They pay the root a flat
+accreditation fee and at most 10 cents per agent per year, and that fee can only stay or fall. Grants help at the start
+([who pays, who earns](https://ainra.org/foundation.html#economics)). Nothing is charged before the real root exists.
+**Today AINRA is a test network under a test root.** The real root will be made in a public ceremony that hasn't happened
+yet.
 
-**No install at all?** Two routes, differing in which verifier answers.
-[`examples/verify-in-browser/`](examples/verify-in-browser/) is four static files running the JavaScript verifier —
-open it, change one byte of a signature, watch it refuse. The live site's [**Try it**](https://ainra.org/verify.html#try) panel (`make site SERVE=1` locally) runs
-**`ainra-core` itself**, the Rust verify path compiled to WebAssembly (`make wasm`), so the browser is checking with
-the same code the CLI does — and `make wasm-diff` pushes the whole corpus through that exact artifact in a headless
-browser, requiring agreement on verdict *and* named reason. Nothing is uploaded and no request leaves the page at
-verification time, either way.
+We call the web in which software acts for people **Web4**, and AINRA is made for it. There is no token and no coin.
+[What we mean by Web4, and where the word stops](docs/WEB4.md).
+
+**Try it without installing anything.** There are two ways, and each uses a different verifier. The folder
+[`examples/verify-in-browser/`](examples/verify-in-browser/) has four static files that run the JavaScript verifier. Open
+it, change one byte of a signature and watch it refuse. The [**Verify** page](https://ainra.org/verify.html#try) of the
+site (`make site SERVE=1` runs it locally) uses **`ainra-core` itself**, the Rust verifier compiled to WebAssembly
+(`make wasm`). `make wasm-diff` runs the whole corpus through that same file in a headless browser, and every verdict
+*and* reason must agree. Both ways check the passport inside the page, and nothing is uploaded.
 
 ## Start here
 
-**Install the verifier** — published with provenance you can check before you trust it:
+**Install the verifier.** You can check where the package was built before you use it:
 
 ```sh
 npm i @ainra/sdk        # or: pip install ainra
-npm audit signatures    # Sigstore provenance: proves which workflow built it
+npm audit signatures    # Sigstore provenance: shows which workflow built it
 ```
 
-**Or run it from this repo, no install:**
+**Or run it from a clone of this repository:**
 
 ```sh
-make verify        # verify a valid + a revoked credential with the real verifier, offline. No account, no server, no config.
-make issue-first   # boot a local registrar, issue your first passport, verify it — and keep the registrar for reuse.
+make verify        # the real verifier checks a valid and a revoked passport, offline
+make issue-first   # starts a local registrar, issues your first passport and checks it; the registrar stays for next time
 ```
 
-Measured on a warm toolchain: `make verify` ≈ **1.7 s**, `make issue-first` ≈ **2.2 s** (both far under the 60 s / 5 min
-targets). The first `make issue-first` also builds the Rust tools, which takes about a minute; `make doctor` checks the
-toolchain ([TOOLCHAIN.md](TOOLCHAIN.md)). From there: the [cookbook](docs/quickstarts/) · the [MCP server](docs/quickstarts/mcp.md) (AINRA as native
-agent tools) · the [registrar console](docs/quickstarts/console.md) (`make registrar-console`) · the
-[examples](examples/) · and **[`skills.md`](skills.md)** — an agent onboards itself end to end from that one file.
-Every command prints honest labels (`LOCAL TESTBED` / `STAGING · TEST-ROOT`) and names the next step on failure.
+Measured on a warm toolchain, `make verify` takes about **1.7 s** and `make issue-first` about **2.2 s**. The first
+`make issue-first` also builds the Rust tools, which takes about a minute. `make doctor` checks that you have what you need
+([TOOLCHAIN.md](TOOLCHAIN.md)).
 
-**Or try the check on your own traffic, alone** — beside one route of a service you run, refusing nothing:
+From there you can go to the [cookbook](docs/quickstarts/), the [examples](examples/), the
+[MCP server](docs/quickstarts/mcp.md), which gives an agent AINRA as native tools, or the
+[registrar console](docs/quickstarts/console.md) (`make registrar-console`). An agent can set itself up from one file,
+**[`skills.md`](skills.md)**. The commands say when you are on a test network (`LOCAL TESTBED` or `STAGING · TEST-ROOT`),
+and when one fails it tells you what to do next.
+
+**Or try the check on your own traffic.** It runs beside one route of a service you run and refuses nothing:
 
 ```sh
 make watch UPSTREAM=http://127.0.0.1:3000        # then: node kits/pilot/watch-report.mjs watch.jsonl
@@ -66,50 +70,47 @@ your machine: which signatures the request carried, what the check would have de
 A request's operator is named only when a registrar links its key; `make live-up` runs a local test registrar.
 Details: [watch mode](kits/pilot/README.md#watch-mode).
 
-This repository is the production-track reference implementation.
+This repository is the reference implementation, and we mean to run the production network with it.
 
 ## What to read
 
 | | |
 |---|---|
 | **[The Standard](docs/AINRA_I_The_Standard.md)** | what AINRA is, in public terms |
-| **[IDENTITY.md](docs/IDENTITY.md)** | what *identity* means here, in five parts — and where mesh workload identity ends and this begins |
-| **[Master Technical Specification](docs/AINRA_Master_Technical_Specification_v1.md)** | normative — **it wins conflicts** |
-| **[DECISIONS.md](docs/DECISIONS.md)** | every deliberate deviation, from D-001 on, each with its reasoning |
-| **[STATUS.md](docs/STATUS.md)** | component-by-component state, honestly, including what is unbuilt |
-| **[ARTIFACTS.md](docs/ARTIFACTS.md)** | the public artifact contract · mirroring · reproducibility |
-| **[SETTLERS.md](docs/SETTLERS.md)** | the arrows other projects took, and which of them we walked into anyway |
-| **[PROBES.md](docs/PROBES.md)** · **[DISCLOSURE.md](docs/DISCLOSURE.md)** | proposed accreditation terms: compliance measured from outside, and a 72-hour disclosure deadline with no severity threshold |
-| **[HISTORY.md](docs/HISTORY.md)** | how it was built — the milestone ladder in one page, plans archived beneath it |
+| **[IDENTITY.md](docs/IDENTITY.md)** | what *identity* means here, in five parts, and where the identity of a workload inside a mesh ends and this begins |
+| **[Master Technical Specification](docs/AINRA_Master_Technical_Specification_v1.md)** | the normative text; when two documents disagree, **this one is right** |
+| **[DECISIONS.md](docs/DECISIONS.md)** | every time we chose to do something differently, from D-001 on, and why |
+| **[STATUS.md](docs/STATUS.md)** | the state of each component, including what isn't built |
+| **[ARTIFACTS.md](docs/ARTIFACTS.md)** | the public files, how to mirror them and how to rebuild them |
+| **[SETTLERS.md](docs/SETTLERS.md)** | what went wrong for other projects, and which of those mistakes we made anyway |
+| **[PROBES.md](docs/PROBES.md)** and **[DISCLOSURE.md](docs/DISCLOSURE.md)** | two proposed terms for registrars: we measure them from outside, and they have 72 hours to disclose any incident, however small |
+| **[HISTORY.md](docs/HISTORY.md)** | how it was built, on one page, with the old plans archived under it |
 
-Everything a machine needs is in **[`skills.md`](skills.md)** — an agent onboards itself end to end from that one
-file.
+## What works today
 
-## Honest status
+<!-- STATUS-LINE -->The code is written, public and released as signed versions. We have closed six of the seven failure modes in docs/SETTLERS.md (with the instance credential ADR-019, graduated distrust D-044, a log that can only grow D-045, compliance probes from outside D-046, a deadline for disclosure and a threshold for rollback). What is left has to happen in the real world and needs people to do it. Logs sealed by the real root: 0.
 
-<!-- STATUS-LINE -->The engineering ladder is built and released as signed versions, and the repository is public; the settlers pass closed six of seven arrows (the instance credential ADR-019, graduated distrust D-044, forward-only log D-045, adversarial compliance probes D-046, a deadlined disclosure term, a rollback threshold); what remains is not code but real-world events and the people to run them; logs sealed by the real root: 0.
-
-What remains to *ship the prototype* is **not code** — it is three real-world events (a recorded ceremony, ≥3
-independent external verifiers, a 14-day/3-region revocation soak). The machinery to run those **without us in the
-room** is built and smoke-proven, and the **genesis board** shows exactly how far along we are, unfaked:
+Three things are missing before the prototype is finished, and none of them is code: a recorded ceremony, at least 3
+independent external verifiers, and 14 days of measuring revocation in 3 regions. The tools for all three are built and
+have passed short tests. The **genesis board** shows how far along we are:
 
 ```sh
-make genesis-status   # the honest §29 DoD board — a row is ✅ ONLY when a signature-checked artifact backs it
+make genesis-status   # a row is ✅ ONLY when there is an artifact for it whose signature checks out
 ```
 
-Today that board reads **7/12** — the 7 laptop-provable rows are green; the 5 external rows are ⏳ pending real people
-running the events (see [outreach/](outreach/), [docs/DOD.md](docs/DOD.md), [GENESIS-CHECKLIST.md](GENESIS-CHECKLIST.md)).
+Today that board reads **7/12**. The 7 rows that one laptop can prove are green. The other 5 are ⏳ and wait for people
+to run the events (see [outreach/](outreach/), [docs/DOD.md](docs/DOD.md), [GENESIS-CHECKLIST.md](GENESIS-CHECKLIST.md)).
 
-> Every green mark here has a `make` target behind it that you can run. Logs sealed by the real root: **0** — the
-> Genesis ceremony has not happened yet, and we say so.
+> Every green mark here has a `make` target behind it that you can run. Logs sealed by the real root: **0**, because the
+> Genesis ceremony has not happened yet.
 
-## Clone it and it works
+## Clone it and run every check
 
 ```sh
-make preflight        # from a cold clone: build+test, differential, genesis-local, all kit smokes, S7, license, repro
+make preflight        # builds, runs the tests and drills, and rebuilds every published artifact
 ```
 
-Expected — a stranger sees this board go all-green in one command:
+On a fresh clone the board should end up all green:
 
 ```
 AINRA preflight — clone-and-it-works board          (68 rows; a representative slice)
@@ -129,108 +130,119 @@ AINRA preflight — clone-and-it-works board          (68 rows; a representative
   ALL GREEN — a stranger can clone this repo and every gate passes.
 ```
 
-`make audit` runs the publish gate (S7 + license headers + gitleaks over full history). `make ci` mirrors CI, which
-runs every gate on push (see `.github/workflows/ci.yml`).
+`make audit` runs the checks we need before publishing: the S7 name check, the licence headers, and gitleaks over the
+full history. `make ci` runs the checks that CI runs on every push (see `.github/workflows/ci.yml`).
 
-> **Release-test trap:** `make test` uses `--release` on purpose. A *debug* build stack-overflows one crypto-heavy
-> test (large unoptimized ML-DSA/SLH-DSA stack frames) — not a bug; use `make test` / `make preflight`.
+> **Use `make test` and not a debug build.** `make test` uses `--release` because in a *debug* build one test with a lot of
+> cryptography overflows the stack (the unoptimized ML-DSA and SLH-DSA stack frames are large). That isn't a bug in the code.
 
 ## See it work
 
 ```sh
-make drill            # witness QUORUM catches an injected fork (5 witnesses, k=3, refused 5/5)
-make drill-networked  # the same quorum over HTTP — independently-operated witnesses (kits/witness)
-make ceremony-dry-run # rehearse the 5-of-9 ceremony choreography; a witness recomputes the transcript hash
-make soak-smoke       # measure revocation propagation (p50/95/99) into a signed, tamper-evident report
+make drill            # 5 test witnesses refuse a planted fork of the log (3 are needed to certify it)
+make drill-networked  # the same over HTTP, with 5 separate processes on your machine (kits/witness)
+make ceremony-dry-run # rehearse the 5-of-9 ceremony; a witness computes the transcript hash again
+make soak-smoke       # three verifiers on your machine measure how fast a revocation reaches them (p50/95/99), in a signed report
 make repro            # rebuild every published artifact byte-for-byte from source (1,266 files)
-make verify-mirror MIRROR=<dir>   # any third party byte-verifies a mirror, root dark
-make probe-drill      # measure a registrar from OUTSIDE holding nothing it issued — and catch five dishonest ones
+make verify-mirror MIRROR=<dir>   # check a mirror byte for byte, without contacting the root
+make probe-drill      # measure a registrar from outside, holding nothing it issued; five dishonest ones are caught
 make miri             # undefined behaviour in the byte-handling code (needs nightly + miri)
 ```
 
-## Kits — run the external events yourself (`kits/`)
+## Kits for the outside events (`kits/`)
 
-Each kit is completable by an unattended stranger and self-verifying. Start with the kit's `QUICKSTART`/`DEPLOY`/`RUNBOOK`.
+You can work through each kit without our help, and it checks its own result. Start with the kit's `QUICKSTART`, `DEPLOY`
+or `RUNBOOK`.
 
-| Kit | What a stranger does | Cold-open | Prove the machinery |
+| Kit | What you do | Start here | Test the kit itself |
 |---|---|---|---|
-| [`kits/verifier/`](kits/verifier/) | verify root-dark + reject revoked/forged, then verify a fresh secret-coin-flip challenge → an **execution-bound** attestation certified against a private answer key | [QUICKSTART](kits/verifier/QUICKSTART.md) · `make verify-as-external` | `make verifier-triple-drill` |
-| [`kits/ceremony/`](kits/ceremony/) | rehearse the recorded 5-of-9 ceremony by role; an outsider recomputes the transcript hash | [RUNBOOK](kits/ceremony/RUNBOOK.md) | `make ceremony-dry-run` · `make verify-transcript` |
-| [`kits/soak/`](kits/soak/) | measure revocation p95 from ≥3 regions into a signed report; SLO computed, never asserted | [DEPLOY](kits/soak/DEPLOY.md) | `make soak-smoke` · `make soak-verify` |
-| [`kits/witness/`](kits/witness/) | run independently-operated witnesses over HTTP; a fork can't reach quorum | [WITNESS-CALL](outreach/WITNESS-CALL.md) | `make drill-networked` |
+| [`kits/verifier/`](kits/verifier/) | check a valid, a revoked and a forged passport without the root, then a fresh challenge whose answers only we know, so your signed result shows that you **really ran it** | [QUICKSTART](kits/verifier/QUICKSTART.md), `make verify-as-external` | `make verifier-triple-drill` |
+| [`kits/ceremony/`](kits/ceremony/) | rehearse the 5-of-9 ceremony, each person in a role; somebody from outside computes the transcript hash again | [RUNBOOK](kits/ceremony/RUNBOOK.md) | `make ceremony-dry-run`, `make verify-transcript` |
+| [`kits/soak/`](kits/soak/) | measure from at least 3 regions how long a revocation takes (p95); the signed report works out from the data whether the target was met | [DEPLOY](kits/soak/DEPLOY.md) | `make soak-smoke`, `make soak-verify` |
+| [`kits/witness/`](kits/witness/) | run a witness of your own over HTTP; when enough independent people do, a forked log can't get certified | [WITNESS-CALL](outreach/WITNESS-CALL.md) | `make drill-networked` |
 
-Collected evidence rolls up into one honest picture — `make genesis-status`. The materials for recruiting the people
-those three events need are in **[outreach/](outreach/)**; the schedule for actually asking them — with two public
-kill-gates and every re-dating on the record — is **[campaign/](campaign/)** (`make campaign-status`).
+`make genesis-status` shows the evidence we have collected. In **[outreach/](outreach/)** you'll find what we send to the
+people we need, and in **[campaign/](campaign/)** the plan for asking them, with two public checkpoints
+([GATES.md](campaign/GATES.md), `make campaign-status`).
 
 ## Website
 
-The public front door lives in [`site/`](site/) — the landing (with the founding-table call to get involved), the
-Standard, verify and claim walkthroughs, foundations, and the honest [status page](site/status.html). Plain HTML/CSS,
-**no framework, no analytics** (no CDN, no web fonts, no external scripts or images, zero telemetry — deliberate for a
-neutral root). Build + serve locally:
+The pages of ainra.org are in [`site/`](site/). They are plain HTML and CSS with a little JavaScript, with **no framework
+and no analytics**, and the fonts are our own copies. The pages load nothing from other sites, except one video on the docs
+page when you press play. [What works today](https://ainra.org/foundation.html) is on the Foundation page. To build the
+site and serve it locally:
 
 ```sh
-make site SERVE=1     # refreshes the derived downloads from canonical sources, serves at http://127.0.0.1:8088
+make site SERVE=1     # serves it at http://127.0.0.1:8088
 ```
 
-Deploy: `bash tools/export-site.sh` (the owner's step) rebuilds `site/` and pushes it to a separate static-site
-repository, which the host deploys to https://ainra.org/. Pushing this repository does not change the live site.
+`bash tools/export-site.sh` rebuilds `site/` and pushes it to a separate repository, which the host deploys to
+https://ainra.org/. A maintainer runs it. Pushing this repository does not change the live site.
 
 ## Architecture
 
 ```
-                      the STANDARD + CC0 conformance vectors (vectors/)  ── anyone builds against these
+            the Standard and the CC0 conformance vectors (vectors/): anyone can build against these
                                           │
-  crates/ainra-core  ── the pure verify/issue library (N7: no I/O, no clock) ── the nine-step verify (a tenth for a running copy's credential), 22 reasons
-        │  hybrid Ed25519 + ML-DSA-65 (both-or-invalid) · RFC 6962 Merkle · Token Status List
+  crates/ainra-core     the pure library that verifies and issues (N7: no I/O, no clock). Nine steps, a tenth for a
+        │               running copy's credential, 22 reasons. Ed25519 and ML-DSA-65 (both or invalid),
+        │               RFC 6962 Merkle tree, Token Status List.
         ▼
-  crates/ainra-adapter ── the ONE place external bytes become core verify types, and the canonical verdict event.
-        │  Pure, fail-closed. Every Rust consumer goes through it; `make one-decode-path` fails the build if a
-        │  second parser appears anywhere else (L5).
-        ├──▶ crates/ainra-wasm ── that same path compiled to WebAssembly for the browser. A thin binding: no
-        │      parsing, no network, no clock. `make wasm-diff` = the full corpus, in a headless browser.
+  crates/ainra-adapter  the ONE place where bytes from outside become verify types, and where the verdict event is
+        │               written. Every Rust program goes through it; `make one-decode-path` fails the build if a
+        │               second parser appears anywhere else (L5).
+        ├──▶ crates/ainra-wasm  the same path compiled to WebAssembly for the browser. It doesn't parse, has no
+        │                       network and no clock. `make wasm-diff` runs the full corpus in a headless browser.
         ▼
-  crates/ainra-ceremony (FROST 5-of-9 + SLH-DSA dual root, signing side, NEVER in verify)
-  services/ainra-services (logd · statusd · witnessd + k-of-N quorum · registrar-box)
+  crates/ainra-ceremony   FROST 5-of-9 and SLH-DSA, the two keys of the root. For signing, NEVER used to verify.
+  services/ainra-services logd, statusd, witnessd with its k-of-N quorum, and registrar-box
         │
         ▼
-  packages/sdk-ts (@ainra/sdk — independent verify mirror #2 + the 5-line Verifier) · packages/middleware (the gate)
-  apps/cli-node (P0 — differential impl #3)
+  packages/sdk-ts      @ainra/sdk, the second independent verifier, with the 5-line Verifier
+  packages/middleware  the gate in front of a web service
+  apps/cli-node        the Node CLI (P0)
         │
         ▼
-  make genesis-local — the whole world on one laptop  ·  make repro / make verify-mirror — reproducible + mirrorable
+  make genesis-local                 runs all of it on one laptop
+  make repro, make verify-mirror     rebuild it and check a mirror
 ```
 
-The verify path is **RFCs + FIPS + OSI-licensed deps only** — no vendor, no bespoke crypto. Four independent
-implementations exist: `ainra-core`, the TypeScript SDK and the Python SDK give the same verdict and the same named
-reason on every one of the **1221** passport vectors (`make diff`), the Node CLI (P0) matches their canonical encoding
-byte for byte, and the same core compiled to WebAssembly agrees again in a browser.
+The verify path uses **only RFCs, FIPS standards and dependencies with an OSI licence**. We wrote no cryptography of our
+own. Four independent implementations exist: `ainra-core`, the TypeScript SDK and the Python SDK give the same verdict and
+the same reason on every one of the **1221** passport vectors (`make diff`), and the Node CLI (P0) matches their canonical
+encoding byte for byte. The core compiled to WebAssembly gives the same answers in a browser.
 
-**Validity (ADR-017):** the *identity* — the lineage and its AINRA Number — is permanent; the *credential* defaults
-to **366 days** and renews invisibly (ACME-style at T−30 d, overlap issuance, a logged REISSUE whose `prev_leaf`
-makes renewals walkable through the log as one unbroken chain). Long credentials are safe here **because revocation
-fails closed: in under 60 seconds at the strict setting, within five minutes by default** — short certificates are
-what you need when it doesn't. There is no grace period anywhere: expiry is expiry.
+**How long a passport lasts (ADR-017).** An agent keeps its *identity*, that is its lineage and its AINRA Number, for good.
+The *credential* is valid for **366 days** unless you choose otherwise, and `ainra renew` issues the next one before it
+runs out. The log entry of each new passport points to the one before (`prev_leaf`), so you can follow the whole line back.
+A year is a long time for a key that might be stolen, so a passport can be revoked, and a verifier whose status list is too
+old **refuses**: after 30 seconds at the strict setting and after five minutes by default. An expired passport is refused
+at once, without a grace period.
 
-## Prime directives (brief §0)
+## Rules we don't break
 
-Nothing fake ever · no real company names (registrars `registrar-NN`, operators `acme`/`globex`/`operator-NN`; the
-S7 linter enforces it) · **zero telemetry** in shipped components (`ainra-core` makes no network calls; any traction
-metric is opt-in, count-only, in the kit layer only) · only audited crypto libraries · **both signatures or invalid**
-· **logged-before-valid** · fail closed everywhere.
+- Nothing here is faked. If something is simulated, it says so.
+- We use no real company names. Registrars are `registrar-NN`, operators are `acme`, `globex` or `operator-NN`, and the S7
+  linter checks it.
+- What we ship has **no telemetry**. `ainra-core` makes no network calls. A kit may count its own use, but only if you turn
+  that on, and then it only counts.
+- We use only audited cryptographic libraries.
+- A passport needs **both signatures**, and it has to be **in the log before it is valid**.
+- When a check can't be completed, the answer is no.
 
 ## Contributing & security
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) — how to build, the gates your PR must pass, and the **DCO** sign-off (not a CLA).
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant.
-- [SECURITY.md](SECURITY.md) — how to report; our **fail-closed** posture; we adversarially review every milestone.
-- **Contact:** [info@ainra.org](mailto:info@ainra.org). For a security problem, use the private advisory in
-  SECURITY.md instead.
+- [CONTRIBUTING.md](CONTRIBUTING.md) says how to build, which checks your PR must pass, and how to sign off your commits
+  (we use the **DCO**, so there is no CLA).
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) is the Contributor Covenant.
+- [SECURITY.md](SECURITY.md) says how to report a security problem and what we have fixed so far.
+- **Contact:** [info@ainra.org](mailto:info@ainra.org). For a security problem, please use the private advisory
+  in SECURITY.md.
 
 ## Licensing
 
 Source **code** is dual-licensed **Apache-2.0 OR MIT** ([LICENSE-APACHE](LICENSE-APACHE), [LICENSE-MIT](LICENSE-MIT)).
-The **conformance vectors** and other CC0-marked data artifacts are public domain **CC0** ([LICENSE-CC0](LICENSE-CC0))
-— the shared test corpus is ownable by no one. Every third-party dependency + its license is inventoried in
-[THIRD-PARTY.md](THIRD-PARTY.md): all OSI-permissive, no forced copyleft, verify path = RFC/FIPS + OSI only.
+The **conformance vectors** and other CC0-marked data artifacts are in the public domain under **CC0**
+([LICENSE-CC0](LICENSE-CC0)), so nobody owns the shared tests. [THIRD-PARTY.md](THIRD-PARTY.md) lists every dependency with
+its licence. You can use all of them under a
+permissive licence.

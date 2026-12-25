@@ -1,34 +1,30 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# AINRA External Verifier Kit
+# Verifier kit: check AINRA yourself
 
 > **`@ainra/sdk` is published.** `npm i @ainra/sdk` installs the latest release from the public registry, with a
-> Sigstore provenance attestation built on a GitHub-hosted runner — so you can verify where it was built
-> before you trust it: `npm audit signatures`. The in-repo route (`git clone` + `make verifier-kit-smoke`)
-> still works and still needs no registry, if you would rather read the source you are running.
+> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` shows you where it was built. If you'd
+> rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no registry.
 
-Become **independent verifier #N**. In under 10 minutes, on your own machine, you prove — using **only the published
-`@ainra/sdk`** — that AINRA's core promise holds: a genuine agent passport verifies with the **root offline**, a
-revoked one is rejected, and a *forged* all-clear status can't un-revoke it. Then you verify a **fresh challenge
-corpus** the maintainer minted for you, and emit a **signed attestation** we can count as evidence **without trusting
-your word** — and, critically, **that a party who never ran a verifier cannot fabricate**.
+We need people from outside who check our work, and this kit is for them. It takes less than 10 minutes on your own machine and
+uses **only the published `@ainra/sdk`**. First you see that a real passport is valid while the **root is offline**, that a
+revoked one is refused, and that a *forged* status list can't bring it back. Then you check a **fresh set of passports** that
+the maintainer made for you and send us a **signed result**. Only we know the right answers to that set, so your result shows
+that somebody **really ran a verifier**.
 
-This kit imports nothing but `@ainra/sdk` (its public `Verifier`) and Node built-ins. No internal AINRA crates, no
-network calls (when run against local artifacts), **no telemetry**.
+The kit uses only `@ainra/sdk` (its public `Verifier`) and what comes with Node. It makes no network calls when you run it on
+local files, and it has **no telemetry**.
 
-## Same afternoon: the conformance programme
+## If you wrote a verifier of your own
 
-If you're wrapping your own AINRA verifier (not just running `@ainra/sdk`), the challenge attestation here is the same
-motion as **self-attesting conformance**. The [conformance programme](../../docs/conformance/PROGRAMME.md) publishes the
-full corpus + a language-agnostic runner: point it at your implementation, get a signed, re-runnable report, and anyone
-can re-check it — *no root certifies anyone*. Running conformance and returning a challenge attestation is a single
-documented afternoon: same signing mechanism (`ssh-keygen -Y`), same "trust the re-run, not a badge" principle. Start
-with `make conformance` and `tools/conformance/CONTRACT.md`.
+Then you can also test it with our [conformance programme](../../docs/conformance/PROGRAMME.md). It has the full corpus and a
+runner that works with any language. You connect the runner to your program and get a report that you sign (`ssh-keygen -Y`) and
+that anyone can run again. We don't certify anybody. Both together take about an afternoon. Start with `make conformance` and
+`tools/conformance/CONTRACT.md`.
 
-## Why a "challenge corpus" (and not just a nonce)
+## Why we send you fresh passports
 
-The three sample checks below run against a **static, published** corpus whose correct verdicts are public. So an
-attestation that merely reports them proves *agreement*, not *execution*: anyone who knows the public answers could
-assert them without running anything. (An earlier version of this kit over-claimed here — see `DECISIONS.md` D-024.)
+The three sample checks below use **published** files, and the right answers are public too. Anybody could write those answers
+down without running anything. (An earlier version of this kit claimed more than that; see `DECISIONS.md` D-024.)
 
 To make the attestation actually require verification, the maintainer hands you a **fresh challenge corpus**: `K`
 bundles whose revocation state is a **secret coin flip**, minted just for your challenge and **never published**. You

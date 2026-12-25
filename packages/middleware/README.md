@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # @ainra/middleware
 
-A fail-closed gate for requests made by AI agents. Five lines in front of your handler, and a request gets through
-only if it carried a valid [AINRA](https://ainra.org/) passport.
+This package puts a gate in front of a web service that AI agents use. It takes about five lines of code, and after that a
+request only gets through if it carries a valid [AINRA](https://ainra.org/) passport. Today AINRA is a test network.
 
-**Offline. Fail-closed. Zero telemetry.** The check is local — no account with us, no per-request call, nothing that
-can be down. A request with no passport, a revoked one, or one whose status cannot be freshly confirmed is refused
-with a machine-readable reason.
+The check runs inside your own server. You need no account with us, and the gate calls nobody while it checks a request. It
+refuses a request that has no passport or a revoked one, and also when it can't tell from a fresh list whether the passport is
+revoked. The answer always has a reason that a program can read.
 
 ```sh
 npm install @ainra/middleware
@@ -32,8 +32,8 @@ app.post("/agent/order", (req, res) => {
 The passport arrives in the `x-ainra-passport` header (raw JSON or base64url of it). Only when there is no such header
 does the gate look in `body.ainra_passport`.
 
-**In production, send the bundle once** (M36, D-065). A full bundle is ~60 KB — over every common header limit —
-so a running copy posts it once and names it by digest after that:
+**In production, send the bundle once** (M36, D-065). A full bundle is about 60 KB, and common
+servers don't accept a header of that size. So a running copy posts it once and after that sends only its digest:
 
 ```ts
 import { ainraGate, ainraPrime, createPresentationStore, PRIME_PATH, Verifier } from "@ainra/middleware";
@@ -72,14 +72,14 @@ Put no body parser behind it, for there is nothing left to read: the route that 
 **What is signed** is the method, the host, the path with its query, the passport header, the time and the body. Other
 headers are not. Somebody on the way can change a cookie and the request still passes, so do not decide by one.
 
-Each request then carries `x-ainra-passport: <ref>`, `x-ainra-pop` and the RFC 9421 signature — ~11 KB in total,
-no line over 8 KB. A gate that does not hold the named bundle answers **428** `presentation_unknown`: send it again.
-Only bundles that verify VALID are stored, and every request re-verifies what it names.
-On refusal the gate answers **403** with `{ error, reason }`. Every response — allowed or refused — carries
-`x-ainra-verdict`, the canonical verdict event.
+Each request then carries `x-ainra-passport: <ref>`, `x-ainra-pop` and the RFC 9421 signature. That is about 11 KB in total,
+with no line over 8 KB. If the gate doesn't have the bundle, it answers **428** `presentation_unknown`, and the agent sends it
+again. The gate keeps only bundles that are VALID, and it checks the bundle again for every request that names it.
+When it refuses, it answers **403** with `{ error, reason }`. Every response, allowed or refused, has the verdict in
+`x-ainra-verdict`.
 
-Options: `header` (default `x-ainra-passport`), `now` (your clock, for tests and fixed demo windows), and `onDeny`
-for logging. It never receives secrets and never throws.
+Options: `header` (default `x-ainra-passport`), `now` (your clock, for tests and demos), and `onDeny` for
+logging, which never receives secrets.
 
 ## Answers that stay open
 
@@ -113,7 +113,7 @@ Without `streams` nothing changes: new requests are refused, and an answer alrea
 
 ## Any other framework
 
-`checkRequest` is the same decision without the Connect shape — hand it the bundle, get a result:
+`checkRequest` makes the same decision without Connect. You give it the bundle and get a result:
 
 ```js
 import { checkRequest } from "@ainra/middleware";
@@ -123,28 +123,26 @@ if (!result.allow) return new Response(result.reason, { status: 403 });
 ```
 
 It accepts a decoded object or the base64url-of-JSON string a header carries, and returns
-`{ allow, reason?, verdict, event }`. Anything that is not a bundle verifying `valid` — including a parse failure —
-comes back `allow: false`.
+`{ allow, reason?, verdict, event }`. If the bundle isn't `valid`, or can't even be parsed, you get
+`allow: false`.
 
-## What "fail-closed" costs you
+## When the status list is too old
 
-Nothing on the happy path, and it is the whole point on the unhappy one. When status freshness cannot be
-established this gate refuses, rather than admitting the request and logging a warning. That is the behaviour you
-want on the day a key is stolen, and it is the behaviour that becomes impossible to add later, once something
-depends on the lenient path.
+If the gate can't get a fresh status list, it refuses requests. It doesn't let them in with a warning in the log. Plan for that,
+because it also turns away good agents when your source of the list is down for too long. We chose this because otherwise a
+stolen key would work again as soon as somebody blocks the list.
 
 ## Underneath
 
-Verification is [`@ainra/sdk`](https://www.npmjs.com/package/@ainra/sdk) — one of the three implementations that
-agree on all 1221 conformance vectors, on verdict and reason. This package adds only the request plumbing: header decoding, the 403, the
-verdict event, and `req.ainra`.
+[`@ainra/sdk`](https://www.npmjs.com/package/@ainra/sdk) does the verifying. It is one of the three implementations that agree
+on all 1221 conformance vectors, on verdict and reason. This package adds what a web service needs around it: it reads the
+header, keeps the bundles, checks the request signature, answers with the 403 and fills `req.ainra`.
 
 Licensed Apache-2.0 OR MIT.
 
 ## Gating a running copy (ADR-019)
 
-The gate accepts an instance credential wherever it accepts a passport — build the `Verifier` with your audience
-and nothing else changes:
+The gate also accepts the credential of a running copy. You only have to build the `Verifier` with your audience:
 
 ```js
 const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh, "F2", false,
@@ -152,15 +150,15 @@ const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.
 app.use("/agent", ainraGate(verifier));
 ```
 
-Refusals arrive with their own reason, so a 403 tells the caller what to fix:
+The reason in the 403 tells the caller what to fix:
 
 | reason | what the caller should do |
 |---|---|
-| `instance_expired` | mint a fresh credential — the passport is fine |
+| `instance_expired` | mint a fresh credential; the passport is fine |
 | `instance_scope_exceeds` | the copy asked for more than its passport holds |
 | `instance_sig_invalid` | not minted by that passport's control key, or bound to another passport |
 | `instance_pop_invalid` | wrong audience, stale timestamp, or no proof of possession |
-| `revoked` | the **passport** is revoked — every live copy under it is dead |
+| `revoked` | the **passport** is revoked, and no copy under it is accepted any more |
 
 The verdict event gains `instance_iid` and `instance_exp` (both `null` for a plain passport), so an operator
-watching the log sees short expiries and can spot a long one. Proven by `make instance-gate`.
+who watches the log can see how long each credential lasts. `make instance-gate` tests all of this.

@@ -1,100 +1,100 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Contributing to AINRA
 
-AINRA is a **neutral root**: the bar is high and the rules are mechanical, on purpose. Thank you for helping.
+Thank you for helping. Many people will have to rely on AINRA's root, so we are strict about what goes in, and most of the
+rules below are checked by a program.
 
-## Ground rules (non-negotiable — the MTS wins conflicts)
-- **Nothing fake, ever.** No stubbed verdicts, no asserted-not-measured numbers, no "TODO: real crypto".
-- **Fail closed.** Any ambiguity resolves to reject. A gate that 500s or allows-on-error is a bug.
-- **Both signatures or invalid · logged-before-valid.** Don't weaken these.
-- **No bespoke crypto.** Use the audited libraries already vendored; algorithm changes go through an ADR + DECISIONS.
-- **No third-party names anywhere** (code, fixtures, docs) — registrars are `registrar-NN`, operators `acme` /
-  `globex` / `operator-NN`. The S7 linter enforces it.
-- **Zero telemetry in shipped components** (`ainra-core`, the SDKs). Any traction metric is opt-in, count-only, and
-  lives only in the kit/tutorial layer (see the kit READMEs).
+## Ground rules
+
+These are fixed. If one of them seems to conflict with the Master Technical Specification (MTS), the MTS is right.
+- **Nothing is faked.** Don't stub a verdict, don't write down a number you haven't measured, and don't leave a
+  "TODO: real crypto".
+- **When in doubt, refuse.** If something is ambiguous, the answer is no. A gate that answers 500, or lets a request in after
+  an error, has a bug.
+- **A passport needs both signatures, and it must be in the log before it is valid.** Don't weaken either.
+- **No cryptography of our own.** Use the audited libraries we already have. To change an algorithm you need an ADR and an
+  entry in DECISIONS.
+- **No third-party names anywhere** in code, fixtures or docs. Registrars are `registrar-NN`, and operators are
+  `acme`, `globex` or `operator-NN`. The S7 linter checks it.
+- **No telemetry in what we ship** (`ainra-core`, the SDKs). A kit or tutorial may count its use if the user turns that on,
+  and then it only counts (see the READMEs of the kits).
 - **Never weaken a test to make it pass.** Fix the code, or open an issue explaining why the test is wrong.
-- Every deliberate deviation from the spec is logged in `docs/DECISIONS.md` (continue the `D-0xx` sequence).
+- If you deviate from the specification on purpose, write it down in `docs/DECISIONS.md` (continue the `D-0xx` sequence).
 
 ## Build & gates (what your PR must pass)
 Requires Rust `1.96` (pinned in `rust-toolchain.toml`) and Node 18+.
 
 ```sh
-make preflight      # the one-command board a reviewer expects green: build+test · diff · genesis-local · kit smokes · S7 · license · repro
-make audit          # the publish gate: S7 (incl. commit messages) · license headers · gitleaks over full history
-make ci             # fmt · clippy -D warnings · test (release) · vectors · diff · sdk-test · S7 · license · N7 · fuzz
+make preflight      # the board a reviewer wants to see green
+make audit          # S7 (commit messages too), license headers, gitleaks over the full history
+make ci             # what CI runs: format, lints, tests, vectors, the differential, S7, licenses, N7, fuzzing
 ```
-CI (`.github/workflows/ci.yml`) runs all gates on every push/PR, including `make repro`, `make verify-mirror`,
-`make check-freeze`, and the end-to-end integration. **`make test` uses `--release` deliberately** — a debug build
-stack-overflows one crypto-heavy test.
+CI (`.github/workflows/ci.yml`) runs these checks on every push and every PR, together with `make repro`,
+`make verify-mirror`, `make check-freeze` and the end-to-end tests. **`make test` uses `--release` on purpose,** because in a
+debug build one test with a lot of cryptography overflows the stack.
 
-- Touching `ainra-core`? It stays **pure** (no `std::net`/`std::fs`/clock/env — the N7 gate checks this).
-- Changing the verify path or a reason string? That is a **frozen contract** (D-004) — it needs an ADR + regenerated
-  vectors + the differential still passing, and almost certainly a DECISIONS entry.
-- Editing a normative doc (`AINRA_I_The_Standard`, the MTS, `DESIGN.md`)? They are **frozen** (`make check-freeze`);
-  update `docs/FREEZE.sha256` with `make freeze` in the same PR and explain why in the description.
+- If you change `ainra-core`, keep it **pure**. It uses no `std::net`, no `std::fs`, no clock and no environment, and the N7
+  gate checks that.
+- The verify path and the reason strings are a **frozen contract** (D-004). To change them you need an ADR and new vectors,
+  the differential must still pass, and you will almost certainly need an entry in DECISIONS.
+- The normative documents (`AINRA_I_The_Standard`, the MTS, `DESIGN.md`) are **frozen** (`make check-freeze`). If you have to
+  change one, update `docs/FREEZE.sha256` with `make freeze` in the same PR and say why in its description.
 
-## The conformance-first rule (verify-logic PRs)
+## If your PR touches the verify logic
 
-Four independent implementations — the Rust core, the TypeScript SDK, the reference CLI, and the Python verifier —
-must agree **byte-for-byte on every vector, on verdict *and* reason**. That agreement is the product; a PR that
-touches verify logic is judged against it first:
+There are four independent implementations. The Rust core, the TypeScript SDK and the Python verifier must agree on the
+verdict *and* the reason for **every vector**, and the reference CLI must encode the same JSON to the same bytes. People rely
+on AINRA because these programs agree, so we look at that first:
 
-1. **`make diff` stays green.** All four columns, the full corpus (`1221` passport + `17` delta + `9` directory).
-   A disagreement is not a "flaky test" — it is either a bug in your change or a real ambiguity in the Standard, and
-   both outcomes need writing down before the PR moves.
-2. **A gate that checks one place a claim is made does not check the claim.** Every public fact — a version, a
-   count, a capability — has ONE source of truth, is asserted in N places, and is verified by a gate that scans all
-   N, including **generated output and the sources it is generated from**. `make claims-check` enforces this; the
-   registry is [`docs/CLAIMS.md`](docs/CLAIMS.md).
+1. **`make diff` stays green** over the full corpus (`1221` passport + `17` delta + `9` directory). If two programs disagree,
+   either your change has a bug or the Standard is ambiguous. Write down which of the two it is before the PR goes on.
+2. **Check a claim everywhere it is made.** A public fact, such as a version or a count, has ONE source of truth and usually
+   stands in several places. The gate has to look at all of them, including **generated files and what they are generated
+   from**. `make claims-check` does this, and the list is in [`docs/CLAIMS.md`](docs/CLAIMS.md).
 
-   This rule is written down because the same defect landed three times: `reasons-check` compared three of four
-   implementations and missed a reason that had been absent from the Python SDK's closed set for a milestone; a
-   witness-gap gate read the built page while the edit that mattered went to the include it is generated from, so
-   it passed while the deployed footer said the opposite; and an RFC-adapter line was corrected in one file and
-   survived in a second. Asserting an existing claim somewhere new **fails the build until you register it** — and
-   registering it is what makes you confirm it is true in the new place.
+   We made this mistake three times. `reasons-check` compared three of the four implementations, and so a reason was missing
+   from the Python SDK for a whole milestone. Another gate read the built page, but the edit had gone into the include that the
+   page is made from, so it passed while the footer on the live site said the opposite. And a line about an RFC adapter was
+   corrected in one file and stayed wrong in a second. If you repeat a claim in a new place, **the build fails until you
+   register it**, and before you do that, make sure it is true there.
 
-3. **The corpus proves verdicts on bytes; it does not prove who decides.** `make diff` shows every
-   implementation reaching the same verdict, with the same named reason, on the same bytes. It cannot show that
-   they agree about **who supplies a value, what a default constructor trusts, or what happens when a caller omits
-   an argument** — that is API shape and default policy, and `make policy-parity` covers it
+3. **The corpus can't test everything.** `make diff` shows that the implementations give the same verdict and the same reason
+   on the same bytes. It can't show that they agree about **who supplies a value, what a default constructor trusts, or what
+   happens when a caller leaves out an argument.** `make policy-parity` checks that
    ([`docs/POLICY-PARITY.md`](docs/POLICY-PARITY.md)).
 
-   Three defects have lived in exactly that gap and passed the differential every time: the Python SDK taking the
-   **audience** off the bundle instead of the verifier's identity; the Python SDK letting the **presenter choose
-   the freshness class**, so an hour-stale status was accepted at `F3`; and the Python SDK **requiring
-   `act_chain`** where the Rust core marks it optional, which rejected the bundle shipped in our own verifier kit.
-   If your change touches a constructor, a default, or who sources a field, it belongs in the parity harness.
+   The differential passed three faults of this kind, all in the Python SDK. It took the **audience** from the bundle and not
+   from the verifier. It let the **presenter choose the freshness class**, so a status that was an hour old passed as `F3`.
+   And it **required `act_chain`**, which is optional in the Rust core, and so it refused the bundle in our own verifier kit.
+   If you change a constructor, a default or where a field comes from, add it to the parity harness.
 
-4. **Any corpus delta is explained in the PR body.** If your change adds, removes, or alters vectors, say which and
-   why in plain words: what behaviour is now pinned that was not pinned before. Silent corpus edits are the one
-   thing a reviewer will always reject — the corpus is the contract.
-5. **New behaviour arrives with a vector, not just a unit test.** A unit test protects one implementation; a vector
-   protects all four, forever.
-6. **`make conformance` stays green both ways** — the three in-repo verdict implementations pass clean over the same
-   corpus hash, *and* the deliberately sabotaged adapter is still caught with named divergences. A conformance tool
-   that cannot fail is theatre; if your change makes the broken adapter pass, the runner is what broke.
+4. **Explain every change to the corpus in the PR.** Say which vectors you add, remove or change, and what they now test that
+   nothing tested before. A reviewer will always reject a change to the corpus that the PR doesn't mention.
+5. **New behaviour needs a vector as well as a unit test.** A unit test protects one implementation, and a vector protects
+   all that run the corpus.
+6. **`make conformance` stays green.** Our three verifiers pass over the same corpus, *and* the runner still catches the adapter
+   that we broke on purpose and names what it got wrong. If your change makes the broken adapter pass, you have broken the
+   runner.
 
-Adding vectors deliberately? Generate, never hand-write: `cargo run -p ainra-vector-gen -- --out vectors/v1 …`,
-then `make diff`. Proposing a spec change? The MTS is the constitution — open a spec-question issue first, land the
-ADR in `docs/DECISIONS.md`, then the code.
+To add vectors, generate them with `cargo run -p ainra-vector-gen -- --out vectors/v1 …` and then run `make diff`. Never write
+one by hand. If you want to change the specification, open a spec-question issue first. The ADR goes into
+`docs/DECISIONS.md`, and the code comes after that.
 
 ## A check that has never passed does not exist
 
-**Every check you add must be shown to fail, and shown to pass, before it counts.** Not "the code looks right" —
-run it both ways and paste both outputs.
+**Before a check counts, show that it can fail and that it can pass.** Run it both ways and paste both outputs into the PR.
 
-This is not a style preference. In one milestone (M26) we found three checks in this repository that had never
-once done their job, and each looked healthy from a distance:
+In one milestone (M26) we found three checks in this repository that had never once done their job, although each of them
+looked fine:
 
-| Check | What it appeared to be | What it actually was |
+| Check | What we thought it did | What it really did |
 |---|---|---|
-| `scorecard` | a published OpenSSF score | referenced `ossf/scorecard-action@v2`, a tag that does not exist — it had never resolved, so the score was never published |
-| `clusterfuzzlite` | continuous fuzzing on the parsers | failed at *build* (`rustc 1.91 is not supported`) on every run — it had never fuzzed a single input |
-| `cargo-audit` | advisories gated | short-circuited on an "unmaintained" notice, hiding a real timing side-channel in a **direct dependency of the verify path** |
+| `scorecard` | published an OpenSSF score | it used `ossf/scorecard-action@v2`, a tag that does not exist, so no score was ever published |
+| `clusterfuzzlite` | fuzzed the parsers all the time | it failed at the *build* (`rustc 1.91 is not supported`) on every run and never fuzzed a single input |
+| `cargo-audit` | stopped us on security advisories | it gave up at an "unmaintained" notice, hiding a real timing side-channel in a **direct dependency of the verify path** |
 
-A red job reads as "the check found something". Two of those three meant "the check never ran". That failure mode
-is worse than having no check, because it buys false confidence and trains people to route around the red.
+When a job is red, people think the check found something. In two of these three cases the check had never run. That is worse
+than having no check, because everybody feels safe and learns to ignore the red.
 
 ### Worked example: a check that passed while checking nothing
 
@@ -106,41 +106,40 @@ if (sdk.verifyHybrid(pk, msg, sig) !== "ok") bad("rejected a genuine signature")
 if (sdk.verifyHybrid(pk, msg, tampered) === "ok") bad("accepted a flipped bit");    // WRONG, and silent
 ```
 
-`verifyHybrid` returns **`null`** on success — `HybridResult = null | "alg_downgrade" | "sig_invalid"`. There is
-no `"ok"`. So the first line reported every genuine signature as rejected (loud, and caught), and the second line
-compared against a value that can never occur, so it reported **"3/3 flipped-bit refused" while testing nothing**
-(silent, and nearly missed).
+`verifyHybrid` returns **`null`** when all is well (`HybridResult = null | "alg_downgrade" | "sig_invalid"`), so there is no
+`"ok"`. The first line therefore reported every genuine signature as rejected, and we saw that at once. The second line
+compared with a value that never occurs. It reported **"3/3 flipped-bit refused" while testing nothing**, and we nearly
+missed it.
 
-The loud half is not the lesson. The silent half is: a negative control that cannot fire is indistinguishable
-from one that passes.
+So when you write a negative control, make sure it can go off. If it can't, it looks just like one that passes.
 
 ### What this means for your PR
 
-- Add a **negative control** the same day you add the check — usually an env-gated corruption, as in
-  `NEGATIVE_CONTROL=1 node tools/interop-verify.mjs` or `make wasm-diff-negative`. Prove it exits non-zero.
-- **Paste both runs** in the PR: the failing one and the passing one.
-- If a check cannot be made to fail on demand, say so explicitly rather than leaving it looking green.
+- Add a **negative control** together with the check. Usually that is an environment variable that spoils the input, as in
+  `NEGATIVE_CONTROL=1 node tools/interop-verify.mjs` or `make wasm-diff-negative`. Show that it exits
+  non-zero.
+- **Paste both runs** into the PR, the failing one and the passing one.
+- If you can't make a check fail on demand, say so in the PR.
 - A gate that skips when its tooling is missing must **say so in the board output** (`[SKIP]` with the reason).
-  Silence is indistinguishable from success.
+  Otherwise people take it for a pass.
 
-## Developer Certificate of Origin (DCO — not a CLA)
-We use the **DCO**, not a contributor licence agreement. You keep your copyright; you certify you have the right to
-submit the contribution under the project's licences (Apache-2.0 OR MIT for code; CC0 for vectors). Sign off every
-commit:
+## Developer Certificate of Origin (DCO)
+There is no contributor licence agreement (CLA). You keep your copyright, and with the **DCO** you certify that you have the
+right to contribute under our licences (Apache-2.0 OR MIT for code, CC0 for vectors). Sign off every commit:
 
 ```sh
 git commit -s -m "your message"     # adds a "Signed-off-by: Your Name <you@example.com>" trailer
 ```
 
-By signing off you agree to the DCO (https://developercertificate.org/). PRs whose commits are not signed off will be
-asked to amend.
+By signing off you agree to the DCO (https://developercertificate.org/). If your commits aren't signed off, we'll
+ask you to amend them.
 
 ## Style
 - Rust: `cargo fmt` + `clippy -D warnings`; match the surrounding code's comment density and naming.
 - Every source file carries the SPDX header `SPDX-License-Identifier: Apache-2.0 OR MIT` (data artifacts that are CC0
   use `CC0-1.0`); `make ci` checks headers.
-- Keep security-critical bespoke code minimal (the two-maintainer rule / ≤1 kLoC budget, N11) — prefer composing the
-  audited primitives.
+- Keep security-critical bespoke code minimal (two maintainers, at most 1,000 lines, N11), and use the audited
+  libraries where you can.
 
 ## Reporting security issues
-Do **not** open a public issue for a vulnerability. See [SECURITY.md](SECURITY.md).
+Please don't open a public issue for a vulnerability. [SECURITY.md](SECURITY.md) says how to report it.

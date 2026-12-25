@@ -1,20 +1,19 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# Personhood kit — a human behind the agent, as an AINRA principal proof
+# Personhood kit: showing that a human is behind an agent
 
-**Registrar-side.** The root issues nothing and sees none of this (D-066).
+This kit is for registrars. The root issues no passports and sees none of this (D-066).
 
-Some registries already answer one question well: *is a unique, verified human behind this wallet?* This kit turns
-that answer into something an AINRA registrar accepts, the `principal_proof` in a passport's authority block. It
-adds what those registries lack:
+Some registries can already tell you whether a unique, verified human is behind a wallet. This kit turns their answer into the
+`principal_proof` that an AINRA registrar puts into a passport. A passport gives you some things those registries don't:
 
 - the passport **expires**;
 - it **can be revoked** with one bit;
 - it names its **operator and capabilities**;
 - it **verifies offline**.
 
-The first configured registry is the AgentBook contract on World Chain. It has no revoke, no unregister and no
-expiry: a wallet stays human-backed forever once registered. Registries are configuration (a chain, a contract, a
-`lookup(address) → uint256` view), so a registrar can add its own.
+The first configured registry is the AgentBook contract on World Chain. A wallet
+that is registered there stays registered, because the contract has no way to revoke or remove it and no expiry. A registrar can
+add another registry in the configuration (a chain, a contract and a `lookup(address) → uint256` view).
 
 ## The chain of evidence
 
@@ -55,7 +54,7 @@ AINRA_PRINCIPAL_CHECKER="node kits/personhood/personhood.mjs check-stdin" regist
 ```
 
 An A1 request then carries the agent's own key with its proof of possession (`holder_key`, `holder_pop`) and
-`principal_evidence: {message, signature}` — the binding the wallet signed. The registrar sends `{registrar, holder,
+`principal_evidence: {message, signature}`, which is the binding the wallet signed. The registrar sends `{registrar, holder,
 evidence}` to `check-stdin` and issues only on `{"ok":true,"principal_proof":…}`, writing the kit's digest into the
 passport. Without a checker configured, A1 is refused by name, never issued under another class.
 

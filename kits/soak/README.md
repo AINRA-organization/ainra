@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# AINRA Soak Harness — revocation propagation, measured
+# Soak kit: how fast does a revocation spread?
 
-The §29 exit bar includes *revocation p95 < 60 s across three regions for 14 days*. This is the **instrument** that
-measures it — and it never asserts a number: every latency is the **real wall-clock time** from a revocation to when
-a **root-dark** verifier at a given vantage point first sees the passport as `INVALID(revoked)`. Measurements go into
-an **append-only, hash-chained** log; the live page and the **signed** `soak-report.json` are rendered from that log;
-the SLO verdict is **computed from the data** and **fails closed** if missed.
+Before the real root can start, we have to show that 95 out of 100 revocations arrive in under 60 seconds, across three regions
+and for 14 days (§29). This kit measures that. It revokes a passport and takes the **real time** until a verifier in each place
+first answers `INVALID(revoked)`. The verifiers don't contact the root. Every measurement goes into a **log that can only be
+added to**, and the live page and the **signed** `soak-report.json` are made from that log. The report also works out from the
+data whether the target was met, and if it can't, the answer is no.
 
-## Prove the instrument works (≈ minutes)
+## Try it in a few minutes
 ```sh
 make soak-smoke            # from the repo root: real registrar, ~20 issue/revoke cycles, 3 vantage points
 ```
-You'll see the measured p95, a `PASS`/`BREACH` verdict, and an independent verification of the log + report against a
-**pinned** SLO and challenge (see below):
+You'll see the measured p95 and `PASS` or `BREACH`. After that a separate program checks the log and the report against a target
+and a challenge that **it sets itself** (see below):
 ```
 measured p95 = 0.0XXs (SLO < 60s) · misses 0 · → PASS
   ✓ report + log soak-start carry the challenge we issued (this run is ours, not fabricated)
@@ -20,8 +20,8 @@ measured p95 = 0.0XXs (SLO < 60s) · misses 0 · → PASS
   ✓ soak-report signature covers the whole body
   ✓ SLO verdict recomputed against OUR pinned target → PASS
 ```
-The smoke's vantage points all poll one registrar on `localhost`, so the numbers are real **single-host** latency
-(milliseconds) — it proves the *mechanism*, not a WAN latency. `make soak-smoke` recommends a ~10-minute run; pass a
+Here the three verifiers and the registrar all run on **one machine**, so you'll see milliseconds. This shows that the kit works.
+It says nothing about how long a revocation takes across a real network. `make soak-smoke` recommends a ~10-minute run; pass a
 larger cycle count (`make soak-smoke CYCLES=2000`) or use `--duration-sec` directly for longer.
 
 ## Run a real 3-region, 14-day soak
@@ -29,7 +29,7 @@ The instrument is `kits/soak/soak.mjs`. Run **one process per region**, each poi
 (or that region's mirror), so each vantage point measures what it actually observes from where it is:
 
 ```sh
-# in region eu-west, us-east, ap-south — same command, different --vantages label + --out.
+# in region eu-west, us-east, ap-south: the same command with another --vantages label and --out
 # NONCE is a single-use challenge the party collecting evidence pins out of band; it binds this run's log + report.
 node kits/soak/soak.mjs \
   --registrar https://registrar.example \

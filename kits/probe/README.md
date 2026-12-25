@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # AINRA compliance probe
 
-Measure a registrar's accreditation invariants **from outside, holding nothing it issued you.** The term this
-implements is [`docs/PROBES.md`](../../docs/PROBES.md); the reasoning is [D-046](../../docs/DECISIONS.md).
+With this kit you check from outside whether a registrar keeps the rules it was accredited under. You need nothing from the
+registrar for that. [`docs/PROBES.md`](../../docs/PROBES.md) has the rules, and [D-046](../../docs/DECISIONS.md) says why we do
+it this way.
 
 ```bash
 npm install                       # links @ainra/sdk from the repo
@@ -10,24 +11,23 @@ node probe.mjs --registrar https://registrar.example \
                --directory directory.json --roots roots.json --now $(date +%s)
 ```
 
-`directory.json` and `roots.json` are the root-signed directory and the ceremony root keys — the same two files any
-verifier holds. Nothing else is needed, and in particular **no credential from the registrar being measured**. Exit
-code 0 = COMPLIANT, 1 = NON-COMPLIANT or INVALID-RUN. `probe-report.json` carries every check, the measured revocation
-latency, and the skip reasons.
+`directory.json` and `roots.json` are the directory that the root signed and the root's keys. Every verifier has these
+two files. You need nothing else, and above all **no credential from the registrar you are measuring**. Exit code 0 means
+COMPLIANT, and 1 means NON-COMPLIANT or INVALID-RUN. `probe-report.json` has the result of every check, how long the revocation
+took, and why a check was skipped.
 
 | Flag | Default | |
 |---|---|---|
-| `--slo-revocation-sec` | 60 | the SLO the run is scored against |
+| `--slo-revocation-sec` | 60 | how many seconds a revocation may take |
 | `--poll-ms` | 200 | how often to re-present while waiting for the revocation |
-| `--timeout-sec` | 240 | give up waiting; a miss is recorded as a miss |
+| `--timeout-sec` | 240 | when to stop waiting; the report then says that the revocation never arrived |
 | `--out` | `out` | where `probe-report.json` is written |
 
 ## Read this before you run it against something you operate
 
-**P0 is not a formality.** The probe sends an unauthenticated write and requires a refusal. If the write succeeds the
-run is **VOID** — reported as `INVALID-RUN`, not as a failure — because a probe with effective write access is the
-operator measuring itself, which is the self-report this whole kit replaces. Do not pass it a token. Do not "helpfully"
-allowlist it.
+**The first check, P0, tries to write without permission.** The registrar has to refuse. If the write goes through, the run is
+**VOID** and is reported as `INVALID-RUN`, because then the probe has write access, and it looks as if the operator is measuring
+itself. So don't give the probe a token, and don't put it on an allowlist.
 
 **Do not mark the probe.** No reserved operator name, no header, no account flag, no cache exemption. A registrar that
 can tell the probe from a customer will eventually treat it differently, and then the measurement is worth nothing. The

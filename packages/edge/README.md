@@ -1,13 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# @ainra/edge — the AINRA gate at the edge
+# @ainra/edge, the AINRA gate at the edge
 
-Most traffic gets decided at the CDN edge, so this gate runs there. It is a function from a standard `Request` to
-a decision. It uses web-standard APIs only (`Request`, `Response`, `URL`, `atob`, WebAssembly: no Node `Buffer`, no
+This gate checks the passports of AI agents at the CDN edge, before a request reaches your server. You give it a standard
+`Request` and it gives you a decision. Today AINRA is a test network. It uses web-standard APIs only (`Request`, `Response`, `URL`, `atob`, WebAssembly: no Node `Buffer`, no
 filesystem), so the same file runs in a Worker, in Deno and in Node's fetch server.
 
-**The engine is `ainra-core` itself,** compiled to WebAssembly. It's the Rust verify path that generates the
-conformance corpus, not a re-implementation. The package has no verification logic of its own. It holds only what
-the core can't, because the core has no state:
+**The engine is `ainra-core` itself,** compiled to WebAssembly. This is the same Rust code that generates the conformance corpus, and the package adds no
+verification logic to it. It only keeps what the core can't, because the core has no state:
 
 - **The send-once store** (D-065): bundles sent to `/.well-known/ainra-presentation`, verified in full and named
   by digest.
@@ -35,13 +34,13 @@ export default {
 };
 ```
 
-## Trust is the verifier's
+## You decide what to trust
 
 - **The directory must verify against both ceremony roots** (FROST Ed25519 and SLH-DSA), once, when the gate is
   created. If it doesn't, the gate refuses to exist.
 - **The freshness class is the gate's** (default `F2`, five minutes, the same as `@ainra/sdk`).
 - **Revoked delegates come from the trusted directory.**
-- **The status list is the registrar's or it is nothing.** The gate checks the registrar's signature over the list,
+- **The registrar must have signed the status list.** The gate checks the registrar's signature over the list,
   its length, its issue time and its URI, under the status key the directory publishes, before it reads a bit of it.
   Anything else is `stale_status`. Before D-072 this gate didn't check that signature; it has never been published
   in that state.
@@ -49,8 +48,8 @@ export default {
 A presenter can't loosen any of these (D-068, D-072).
 
 **`currency: true`** (D-021) goes further: every request must carry the registrar's fresh head, F1-fresh and bound
-to its status list, and the gate refuses a head older than one it has seen — so a genuine pre-revocation snapshot
-stops working the moment the gate sees the revocation. A bundle primed once carries the head it was primed with,
+to its status list, and the gate refuses a head that is older than one it has seen. So a real list from before a
+revocation stops working as soon as the gate has seen the revocation. A bundle primed once carries the head it was primed with,
 so under currency it is usable only while that head is fresh (30 s). Held to `vectors/v1-currency`.
 
 ## Answers that stay open
@@ -97,7 +96,7 @@ import { runGateVector } from "@ainra/edge/conformance";
   bundle checked an hour later is `stale_status` under the gate's `F2`. Only verified bundles are stored.
 - **`make edge-runtimes`:** the same checks under Deno, Bun, Node and inside the workerd runtime itself (the WASM
   loaded as a compiled module, like a deployed worker). A runtime that isn't installed is reported SKIPPED, except
-  with `REQUIRE_ALL_RUNTIMES=1` — how CI runs it, with Deno and Bun pinned — where a missing runtime is red.
+  with `REQUIRE_ALL_RUNTIMES=1`, where a missing runtime is red. Our CI uses that, with Deno and Bun pinned.
 - **`make edge-e2e`:** the whole journey against the live registrar, served by this gate:
   - the agent's own key, a passport, an instance credential;
   - send-once 201;

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Roadmap
 
-Short and truthful. What shipped, what is left, and the exact conditions under which "left" becomes "done".
-Counts here are read from the intake registries (`evidence/`, `witnesses/`), not asserted.
+This page lists what we have shipped and what is left, and says when we may call each of those things done. The counts come
+from the files in `evidence/` and `witnesses/`.
 
 ## Shipped
 
@@ -31,59 +31,55 @@ Counts here are read from the intake registries (`evidence/`, `witnesses/`), not
 | Trust scaffolding | Security policy, contribution + conformance-first rules, governance, and self-verifying intake pipelines | `SECURITY.md` · `CONTRIBUTING.md` · `GOVERNANCE.md` · `evidence/README.md` |
 | **Settlers pass** | Six of seven documented industry failure modes closed before we could walk into them: the instance credential (**ADR-019**), graduated distrust keyed on log position (**D-044**), a log that may never come back shorter (**D-045**), compliance measured adversarially from outside (**D-046**), a 72-hour disclosure term with no severity threshold, and rollback thresholds agreed before any root roll | [`docs/SETTLERS.md`](docs/SETTLERS.md) · [`docs/PROBES.md`](docs/PROBES.md) · [`docs/DISCLOSURE.md`](docs/DISCLOSURE.md) · [`docs/genesis-day/ROLLBACK.md`](docs/genesis-day/ROLLBACK.md) |
 
-Four independent implementations of the verify path exist; the three written in Rust, TypeScript and Python
-agree on all **1221** conformance vectors, on the verdict *and* the named reason, and the fourth — a Node
-reference CLI — agrees byte-for-byte on canonical encoding. The same core compiled to WebAssembly agrees again
-in a browser; every artifact rebuilds byte-for-byte from tagged source; a stranger's cold
-clone passes the full 18-row board (`docs/releases/stranger-test-2026-07-31.md`).
+There are four independent implementations of the verifier. The ones in Rust, TypeScript and Python agree on all **1221**
+conformance vectors, on the verdict *and* the reason. The fourth, a Node reference CLI, agrees with them byte for byte on the
+canonical encoding. The Rust core compiled to WebAssembly gives the same answers in a browser. You can rebuild the published
+corpus byte for byte from the tagged source. On 31 July 2026 a fresh clone passed the whole board, which had 18 rows then
+(`docs/releases/stranger-test-2026-07-31.md`).
 
-## The three real-world rows (the only work that moves the DoD)
+## The three things that are left
 
-These are **events, not code**. The machinery for all three is built and rehearsed; none is done until the real
-event happens, and nothing on this repository claims otherwise. Production log entries sealed under a real root: **0**.
+The Definition of Done (`docs/DOD.md`) waits for three events in the real world. The tools for all three are built and
+rehearsed, but none of them counts as done until it has happened. Production log entries sealed under a real root: **0**.
 
-| Row | Flip condition | Current | How it flips |
+| Event | Done when | Today | How we get there |
 |---|---|---|---|
-| **Independent verifiers** | ≥3 distinct valid attestations | **0 / 3** | strangers submit `evidence/verifier/<id>.json` (CI checks the public half); the maintainer confirms execution against the private answer key; `make genesis-status` counts. `evidence/README.md` |
-| **Recorded ceremony** | a recorded FROST 5-of-9 ceremony with independent custodians | **not held** | custodians recruited → ceremony day run from `docs/genesis-day/RUNBOOK.md`; the declaration renders only when the transcript is real |
-| **14-day / 3-region soak** | ≥14 days, ≥3 regions, signed reports, p95 < 60s | **not started** | operator starts the instruments on the 3-host platform; the clock does not pause (`outreach/ready/SOAK-REALITY-CHECK.md`) |
+| **Independent verifiers** | ≥3 distinct valid attestations | **0 / 3** | people from outside send in `evidence/verifier/<id>.json`, and CI checks the public half; the maintainer compares it with the private answer key; `make genesis-status` counts it. `evidence/README.md` |
+| **Recorded ceremony** | a recorded FROST 5-of-9 ceremony with independent custodians | **not held** | we find the custodians and hold the ceremony as `docs/genesis-day/RUNBOOK.md` says; the declaration can only be produced from a real transcript |
+| **14-day / 3-region soak** | ≥14 days, ≥3 regions, signed reports, p95 < 60s | **not started** | the operator starts the measurement on three hosts, and the 14 days then run without a pause (`outreach/ready/SOAK-REALITY-CHECK.md`) |
 
-One further item is open from the settlers pass, and it is not code:
+One more thing is open:
 
-- **Witnesses.** Zero operators today, which blocks the split-view guarantee, the witness-anchored half of D-045, and
-  any future root roll ([`docs/genesis-day/ROLLBACK.md`](docs/genesis-day/ROLLBACK.md)).
+- **Witnesses.** There are zero operators today. Without them nobody would notice a registrar that shows two people two
+  different logs, half of D-045 is missing, and we can't replace the root key
+  ([`docs/genesis-day/ROLLBACK.md`](docs/genesis-day/ROLLBACK.md)).
 
-The other item that list once held — the instance-credential rung, without which a 366-day passport was also the
-runtime credential — is built: a running copy carries a credential of minutes to an hour, bound to one audience and
-to its own key, and signs each request with it (ADR-019, D-047, D-049, D-062).
+The credential for running copies used to be on this list too, and it is built now. Before, every copy of an agent had to
+carry the 366-day passport itself. Now each copy carries a credential that lasts from minutes to an hour, is meant for one
+service and is bound to a key of its own, and it signs each request with that key (ADR-019, D-047, D-049, D-062).
 
-Witness candidacies (a prerequisite for the ceremony's witness quorum): **0** in `witnesses/candidates.json`.
-Candidacies are candidate-not-production and confer no standing until the charter process constitutes them.
+The ceremony needs a quorum of witnesses. Witness candidacies so far: **0** in `witnesses/candidates.json`. A candidate isn't a
+production witness yet, and becomes one only through the process in the charter.
 
-Every one of those numbers moves only when a stranger decides to spend an afternoon on this, so the asking got
-the same treatment the engineering did: [`campaign/`](campaign/) holds the ordered sequence of asks, the
-templates, and two public kill-gates — **K1** (demand evidence) and **K4** (three independent attestations) — in
-[`campaign/GATES.md`](campaign/GATES.md), with every gate reading on the record. Gates are bars, not deadlines.
-`make campaign-status` reads the counts above from their registries rather than restating them, and
-`node tools/campaign.mjs check` fails the build if this file's numbers ever drift from what the registries hold.
+These numbers only change when people from outside spend an afternoon on AINRA. How we ask them is in
+[`campaign/`](campaign/): the steps, the templates, and two public checkpoints in [`campaign/GATES.md`](campaign/GATES.md),
+**K1** (do people need this?) and **K4** (have three outside parties checked us?). Neither has a deadline, and every reading is
+kept there. `make campaign-status` shows the counts, and `node tools/campaign.mjs check` fails the build when a number on this
+page differs from the files.
 
 ## The order changed (PLAN-M47, 26 October 2026)
 
-The recorded ceremony now comes **after the first design partner**, not before: a root is worth creating once
-something real depends on it. Nothing about the three real-world rows changes: their flip conditions, the public
-gates, and the Definition of Done stay exactly as above. What comes first instead is AINRA Link (D-078), which ties
-the credentials agents already carry to an accountable operator and a revocation anyone can check, plus signed
-decision records and online verification (D-079). The path to a recognised neutral home is in
+The recorded ceremony now comes **after the first design partner**, because it makes sense to create a root once somebody
+depends on it. The three events above, their conditions, the public checkpoints and the Definition of Done all stay the same.
+First we work on AINRA Link (D-078), which ties the credentials that agents already carry to an operator who answers for them
+and to a revocation that anyone can check. Signed decision records and online verification (D-079) also come first. The path to a recognised neutral home is in
 [`docs/GOVERNANCE-PATH.md`](docs/GOVERNANCE-PATH.md).
 
 ## After genesis
 
-The root becomes what its charter describes: a member-governed federation with custodians holding threshold keys and
-independent witnesses cosigning the log — see `GOVERNANCE.md`. From there the plan is Anchor → Endure → **Disappear**,
-and *disappear* means **become unnecessary**, not vanish. The goal is not an ecosystem that depends on us; it is one
-that no longer needs us — that is how you know the job was done. This is a relay race, not a solo marathon: you take
-the baton, run your section, hand it off, and somebody else carries it on. What that looks like from outside is
-verification as boring as the clock — everywhere, invisible, with a public record behind it. The standard is built to
-outlive whoever is carrying it; a managed-migration clause is written for the day a legitimate successor emerges.
+The root then becomes what its charter describes, a federation that its members run. Custodians hold shares of its keys and
+independent witnesses sign the log (see `GOVERNANCE.md`). In the end the network should run without the people who started it,
+and checking an agent should be as ordinary as looking at a clock. If people one day choose a better successor, the charter
+has a clause for moving everybody there in good order.
 
-_This file is updated when a count changes or a version ships — not before._
+_We update this file when a count changes or a version ships._
