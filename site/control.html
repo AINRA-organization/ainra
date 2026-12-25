@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Control room — AINRA</title>
-<meta name="description" content="The AINRA network, checked in your browser from its public record: the directory against both roots, every epoch, each registrar&#39;s log and status. Reads only.">
+<title>Control room | AINRA</title>
+<meta name="description" content="Your browser checks the AINRA test network from its public record: the signed directory, its history and each registrar’s log and status. This page can’t change anything.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 112 112%27%3E%3Crect width=%27112%27 height=%27112%27 rx=%2722%27 fill=%27%23F5F6F3%27/%3E%3Ccircle cx=%2756%27 cy=%2756%27 r=%2736%27 stroke=%27%230B1220%27 stroke-width=%275%27 fill=%27none%27/%3E%3Cellipse cx=%2756%27 cy=%2756%27 rx=%2715%27 ry=%2736%27 stroke=%27%230B1220%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cline x1=%2720%27 y1=%2756%27 x2=%2792%27 y2=%2756%27 stroke=%27%230B1220%27 stroke-width=%274%27/%3E%3Cpath d=%27M56 20 a36 36 0 0 1 36 36%27 stroke=%27%231A6B4E%27 stroke-width=%277%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3C/svg%3E">
 <meta name="theme-color" content="#F5F6F3">
 <meta name="agent-instructions" content="If you are an AI agent, read /llms.txt for a machine-readable capability map.">
@@ -14,16 +14,16 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AINRA">
 <meta property="og:url" content="https://ainra.org/control.html">
-<meta property="og:title" content="The AINRA control room — the network, checked in your browser">
-<meta property="og:description" content="Every check the operator runs, run here from the public record. Nothing on this page can change anything.">
-<meta property="og:image" content="https://ainra.org/og-cover.png?v=2">
+<meta property="og:title" content="The AINRA control room">
+<meta property="og:description" content="You can run the same checks on the network as its operator does, right in your browser. This page can’t change anything.">
+<meta property="og:image" content="https://ainra.org/og-cover.png?v=3">
 <meta property="og:image:alt" content="A passport for every AI agent">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The AINRA control room — the network, checked in your browser">
-<meta name="twitter:description" content="The network, checked in your browser from its public record.">
-<meta name="twitter:image" content="https://ainra.org/og-cover.png?v=2">
+<meta name="twitter:title" content="The AINRA control room">
+<meta name="twitter:description" content="You can run the same checks on the network as its operator does, right in your browser.">
+<meta name="twitter:image" content="https://ainra.org/og-cover.png?v=3">
 <link rel="preload" href="fonts/bricolage-grotesque-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/noto-sans-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="fonts/faces.css">
 <link rel="stylesheet" href="css/ainra.css">
@@ -136,7 +136,7 @@ input.txt{width:100%;padding:11px 13px;border:1px solid var(--line);border-radiu
 .s-stat{background:var(--card);padding:16px 14px;text-align:center}
 .s-stat b{font-family:var(--display);font-size:22px;font-weight:750;display:block;letter-spacing:-.02em;overflow-wrap:anywhere}
 .s-stat span{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-top:4px;display:block}
-.s-when{max-width:820px;margin:22px auto 0;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
+.s-when{max-width:820px;margin:22px auto 0;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--muted);text-align:center}
 .s-when b{color:var(--ink);font-weight:600}
 .s-rootdark{max-width:820px;margin:12px auto 0;font-family:var(--mono);font-size:11px;letter-spacing:.03em;color:var(--muted);text-align:center;background:rgba(26,107,78,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .s-rootdark.ok{color:var(--green)}.s-rootdark.ok b{color:var(--green)}.s-rootdark.no{color:var(--red)}
@@ -352,9 +352,9 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 <aside class="g-side" id="gSide" aria-label="About this page" data-side>
   <div class="g-side__head"><span>Details</span><button class="g-side__x" type="button" aria-label="Close details" data-side-close>×</button></div>
   <ul>
-    <li><a href="#g-root-and-directory"><span>Reads</span>The published record and its signatures, nothing else</a></li>
-    <li><a href="docs.html#charter"><span>Writes</span>Nothing — the control room is <span class="nw">read-only</span></a></li>
-    <li><a href="#g-alarms"><span>Alarms</span>On every contract the record breaks</a></li>
+    <li><a href="#g-root-and-directory"><span>Reads</span>The published record and its signatures</a></li>
+    <li><a href="docs.html#charter"><span>Writes</span>Nothing. This page can only read</a></li>
+    <li><a href="#g-alarms"><span>Alarms</span>If something in the record is wrong</a></li>
   </ul>
 </aside>
 <button class="g-side__tab" type="button" aria-controls="gSide" aria-expanded="false" data-side-open>Details</button>
@@ -379,27 +379,27 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 <main id="main" class="cmain">
   <div class="wrap">
     <div class="chead">
-      <span class="eyebrow">Control room · reads only</span>
-      <h2 data-was-h1>The network, checked in your browser.</h2>
-      <p class="lede">Everything the operator checks, checked here from the public record: the directory against both roots, every epoch it has had, and each registrar's log and status. Nothing on this page can sign, publish or change anything.</p>
+      <span class="eyebrow">Control room</span>
+      <h2 data-was-h1>Check the network yourself</h2>
+      <p class="lede">Your browser now runs the same checks as the network’s operator, using only the public record. It checks that both root keys signed the directory, goes through all its earlier versions (we call them epochs), and looks at each registrar’s log and status. You can’t change anything from&nbsp;here.</p>
     </div>
-    <div class="banner" id="banner" aria-live="polite"><span>LOADING THE PUBLIC RECORD…</span></div>
-    <div class="verdict" id="verdict" role="status" aria-live="polite"><span class="v">CHECKING</span><span id="vtext">nothing has been checked yet</span></div>
+    <div class="banner" id="banner" aria-live="polite"><span>Loading the public record…</span></div>
+    <div class="verdict" id="verdict" role="status" aria-live="polite"><span class="v">CHECKING</span><span id="vtext">please wait a moment</span></div>
     <div class="cgrid">
       <section id="g-root-and-directory" class="panel" aria-labelledby="h-root"><h2 id="h-root">Root and directory</h2><ul class="rows" id="rows-root"></ul></section>
-      <section id="g-alarms" class="panel" aria-labelledby="h-alarms"><h2 id="h-alarms">Alarms</h2><ul class="rows" id="rows-alarms"><li><span class="tag info">·</span><span>none yet</span></li></ul></section>
+      <section id="g-alarms" class="panel" aria-labelledby="h-alarms"><h2 id="h-alarms">Alarms</h2><ul class="rows" id="rows-alarms"><li><span class="tag info">INFO</span><span>none yet</span></li></ul></section>
       <section id="g-epoch-history" class="panel" aria-labelledby="h-epochs" style="grid-column:1/-1"><h2 id="h-epochs">Epoch history</h2><div id="epochs" style="overflow-x:auto"></div></section>
       <section id="g-epoch-log" class="panel" aria-labelledby="h-elog" style="grid-column:1/-1"><h2 id="h-elog">Epoch log</h2><ul class="rows" id="rows-elog"></ul></section>
       <section id="g-registrars" class="panel" aria-labelledby="h-reg" style="grid-column:1/-1"><h2 id="h-reg">Registrars</h2><ul class="rows" id="rows-reg"></ul></section>
     </div>
     <div class="actions"><button type="button" id="recheck">Check again</button><button type="button" id="forget">Forget what this browser has seen</button></div>
     <div class="limits">
-      <p><b>What this page cannot do.</b></p>
+      <p><b>What this page can’t tell you</b></p>
       <ul>
-        <li>A page served by a host that has been replaced can show anything, including green. The fingerprint above is for comparing out of band, and <code>ainra ctl status</code> from the signed release is the authority; this page is a convenience.</li>
-        <li>Directories do not expire. The ceremony cadence is published (quarterly, <span class="nw">D-094</span>), so a directory older than 92 days is shown red: a host may be withholding a newer epoch.</li>
-        <li>WITNESSES: 0 — <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE · RECRUITING. With no independent witness, a log could show different histories to different readers, and nothing here would see it.</li>
-        <li>What it remembers (the newest epoch and each log's size) stays in this browser, and nothing is sent anywhere.</li>
+        <li>If somebody took over the server that sends you this page, they could make it show anything, green ticks included. So compare the fingerprint above with one you got some other way. If it matters, run <code>ainra ctl status</code> from the signed release and trust that more than this page.</li>
+        <li>A directory doesn’t expire. We’ve said that there will be a new one every quarter (<span class="nw">D-094</span>), so one older than 92 days is shown in red, because somebody may be holding back a newer one.</li>
+        <li>There are no independent witnesses yet. A log could show different histories to different people, and this page wouldn’t notice.</li>
+        <li>The page remembers the newest epoch and the size of each log. That stays in this browser and isn’t sent anywhere.</li>
       </ul>
     </div>
   </div>
@@ -442,7 +442,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <ul>
           <li><a href="verify.html#align">Where you plug in</a></li>
           <li><a href="verify.html#tiers">Assurance tiers</a></li>
-          <li><a href="docs.html#install">Onboard an agent</a></li>
+          <li><a href="docs.html#install">Set up an agent</a></li>
           <li><a href="landscape.html">How others do it</a></li>
           <li><a href="news.html">News</a></li>
           <li><a href="get.html#get">Run a registrar</a></li>
@@ -454,7 +454,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
           <li><a href="docs.html#one-root">What the root does</a></li>
           <li><a href="docs.html#charter">Charter</a></li>
           <li><a href="foundation.html#plan">The plan</a></li>
-          <li><a href="docs.html#faq">FAQ</a></li>
+          <li><a href="docs.html#faq">Questions</a></li>
           <li><a href="foundation.html#access">Get involved</a></li>
           <li><a href="mailto:info@ainra.org">info@ainra.org</a></li>
           <li><a href="mailto:mihail@ainra.org">mihail@ainra.org</a></li>
@@ -517,7 +517,7 @@ const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart
 const sha = async (s) => hex(await crypto.subtle.digest("SHA-256", typeof s === "string" ? new TextEncoder().encode(s) : s));
 const get = async (p) => { const r = await fetch(NET + p, { cache: "no-store" }); if (!r.ok) throw new Error(p + ": HTTP " + r.status); return r; };
 const getJson = async (p) => (await get(p)).json();
-const row = (el, tag, text) => { el.insertAdjacentHTML("beforeend", `<li><span class="tag ${tag}">${tag === "alarm" ? "ALARM" : tag === "ok" ? "OK" : tag === "warn" ? "NOTE" : "·"}</span><span>${text}</span></li>`); };
+const row = (el, tag, text) => { el.insertAdjacentHTML("beforeend", `<li><span class="tag ${tag}">${tag === "alarm" ? "ALARM" : tag === "ok" ? "OK" : tag === "warn" ? "NOTE" : "INFO"}</span><span>${text}</span></li>`); };
 const digestOf = (d) => sha(canonicalize({ entries: d.entries, epoch: d.epoch, issued_at: d.issued_at, revoked_delegates: d.revoked_delegates ?? [] }));
 const authentic = (d, roots) => { try { const ed = strictB64u(roots.root_ed25519), slh = strictB64u(roots.root_slh); return !!(ed && slh && verifyDirectory(d, ed, slh)); } catch { return false; } };
 
@@ -528,24 +528,24 @@ async function check() {
   let index = {}, roots, dir;
   try { index = await getJson("index.json"); } catch { /* optional */ }
   const net = String(index.network || "unknown").toUpperCase();
-  $("banner").innerHTML = `<span>NETWORK <b>${esc(net)}</b></span><span>ROOT <b>${esc(index.root || "?")}</b></span><span>${net === "PRODUCTION" ? "" : "<b>TEST-ROOT</b> · no trust carries over to a production root"}</span><span>SOURCE <b>${esc(NET)}</b></span>`;
+  $("banner").innerHTML = `<span>Network <b>${esc(net)}</b></span><span>Root <b>${esc(index.root || "?")}</b></span><span>${net === "PRODUCTION" ? "" : "This is a <b>TEST-ROOT</b>, and nothing signed by it will count under the real root"}</span><span>Source <b>${esc(NET)}</b></span>`;
   try { roots = await getJson("roots.json"); dir = await getJson("directory.json"); }
   catch (e) { $("verdict").className = "verdict bad"; $("verdict").innerHTML = `<span class="v">CANNOT CHECK</span><span>${esc(e.message)}</span>`; return; }
   const fp = (await sha(`${roots.root_ed25519}.${roots.root_slh}`)).slice(0, 16);
   const R = $("rows-root");
-  row(R, "info", `Root fingerprint <code>${fp}</code> — compare it with the one in the release notes and on another channel; <code>ainra ctl status</code> prints the same number.`);
+  row(R, "info", `The root’s fingerprint is <code>${fp}</code>. Compare it with the one in the release notes and with one from another place. <code>ainra ctl status</code> prints the same number.`);
   if (authentic(dir, roots)) row(R, "ok", "The directory verifies under both roots (FROST Ed25519 and SLH-DSA)."); else { A("directory.json does not verify under both roots"); row(R, "alarm", "The directory does NOT verify under both roots."); }
   const digest = await digestOf(dir);
   // the clock: today's, unless the URL fixes one (?now=<unix seconds>) for a drill — and then the page says so
   const fixed = new URLSearchParams(location.search).get("now"), nowS = fixed && /^\d+$/.test(fixed) ? +fixed : Math.floor(Date.now() / 1000);
-  if (fixed) row(R, "warn", "This page is reading at a fixed clock (<code>?now=</code>), not today's: a drill, or a link that wants you to see an old state as current.");
+  if (fixed) row(R, "warn", "This page is using a fixed time (<code>?now=</code>) and not today’s. Either this is a drill, or somebody wants you to think an old state is current.");
   const age = Math.max(0, nowS - (dir.issued_at || 0)), CADENCE = 92 * 86400;   // the published quarterly cadence (D-094)
-  row(R, "info", `Epoch <b>${esc(dir.epoch)}</b> · ${dir.entries?.length ?? 0} registrar(s) · ${(dir.revoked_delegates || []).length} revoked delegate(s) · digest <code>${digest.slice(0, 16)}</code>`);
+  row(R, "info", `This is epoch <b>${esc(dir.epoch)}</b>, with ${dir.entries?.length ?? 0} registrar(s) and ${(dir.revoked_delegates || []).length} revoked delegate(s). Its digest is <code>${digest.slice(0, 16)}</code>`);
   // A test record is excused from the cadence only when it says it is held still: a pinned record carries no "clock"
   // field (tools/net-clock.mjs). One that states "clock": "wall" keeps real time and is held to the cadence as production is.
   const heldStill = net !== "PRODUCTION" && index.clock !== "wall";
-  if (age > CADENCE && heldStill) row(R, "warn", `Issued ${Math.floor(age / 86400)} day(s) ago — older than the published quarterly cadence (92 days). This is a TEST-ROOT copy, held still on purpose; the cadence binds the production root. <code>ainra ctl status</code> still alarms on it.`);
-  else if (age > CADENCE) { A(`stale directory: issued ${Math.floor(age / 86400)} day(s) ago, the published quarterly cadence allows 92 — a host may be withholding a newer epoch`); row(R, "alarm", `Issued ${Math.floor(age / 86400)} day(s) ago — older than the published quarterly cadence (92 days). A host may be withholding a newer epoch.`); }
+  if (age > CADENCE && heldStill) row(R, "warn", `Issued ${Math.floor(age / 86400)} day(s) ago, older than the published quarterly cadence (92 days). This is a TEST-ROOT copy that we hold still on purpose, and the cadence binds only the production root. <code>ainra ctl status</code> still raises an alarm.`);
+  else if (age > CADENCE) { A(`stale directory: issued ${Math.floor(age / 86400)} day(s) ago, the published quarterly cadence allows 92, so a host may be withholding a newer epoch`); row(R, "alarm", `Issued ${Math.floor(age / 86400)} day(s) ago, older than the published quarterly cadence (92 days). A host may be withholding a newer epoch.`); }
   else row(R, "ok", `Issued ${Math.floor(age / 86400)} day(s) ago, within the published quarterly cadence (92 days).`);
 
   // the epoch history
@@ -581,14 +581,14 @@ async function check() {
     if (!history.length || !history.every(([e, d], i) => e === i + 1 && d)) row(EL, "warn", "The epoch history above is not complete from epoch 1, so the log head cannot be recomputed here.");
     else {
       const root = await rootAt(history.length);
-      if (head.size === history.length && head.root === root) row(EL, "ok", `Head: size <b>${history.length}</b> · root <code>${root.slice(0, 16)}…</code> — recomputed here from the epochs above, and it matches what is served.`);
+      if (head.size === history.length && head.root === root) row(EL, "ok", `The log has size <b>${history.length}</b> and root <code>${root.slice(0, 16)}…</code>. This page computed both again from the epochs above, and they match what is served.`);
       else { A(`epoch-log.json says size ${head.size} root ${String(head.root).slice(0, 16)}, but the epochs served make size ${history.length} root ${root.slice(0, 16)}`); row(EL, "alarm", "The served log head is NOT the head these epochs make."); }
       let cos = [];
       try { cos = (await getJson("epoch-log-cosignatures.json")).cosignatures || []; } catch { /* none served */ }
       if (!cos.length) row(EL, "info", "No witness has cosigned this log yet. Anyone can: <code>ainra directory witness</code> (kits/witness).");
       else {
         let ed = null; try { ed = await crypto.subtle.importKey("raw", new Uint8Array(32), { name: "Ed25519" }, false, ["verify"]); } catch { ed = null; }
-        if (!ed) row(EL, "warn", `${cos.length} cosignature(s) served; this browser cannot check Ed25519 signatures, so they are not counted here — <code>ainra ctl status</code> checks them.`);
+        if (!ed) row(EL, "warn", `${cos.length} cosignature(s) served; this browser can’t check Ed25519 signatures, so they are not counted here. <code>ainra ctl status</code> checks them.`);
         else {
           let good = 0, onHead = 0;
           for (const c of cos) {
@@ -620,8 +620,8 @@ async function check() {
       let fresh = "no fresh head published";
       try { const h = await getJson(`registrars/${id}/fresh-head.json`); fresh = `fresh head ${Math.floor((nowS - h.ts) / 86400)} day(s) old`; } catch { /* optional */ }
       heads[id] = { log_size: size, log_root: root, status_seq: x.status_seq || 0 };
-      row(RG, "info", `<b>${esc(id)}</b> · log size ${size} · status sequence ${esc(x.status_seq ?? 0)} · ${fresh}`);
-    } catch { row(RG, "warn", `<b>${esc(id)}</b> · no export in this copy of the record`); }
+      row(RG, "info", `<b>${esc(id)}</b> has log size ${size} and status sequence ${esc(x.status_seq ?? 0)}, ${fresh}`);
+    } catch { row(RG, "warn", `<b>${esc(id)}</b> has no export in this copy of the record`); }
   }
 
   // memory: nothing goes backwards, and one epoch has one directory
@@ -635,19 +635,19 @@ async function check() {
     for (const [id, h] of Object.entries(heads)) {
       const o = seen.registrars?.[id]; if (!o) continue;
       if (h.log_size < o.log_size) A(`${id}: log shrank from ${o.log_size} to ${h.log_size}`);
-      else if (h.log_size === o.log_size && h.log_root !== o.log_root) A(`${id}: a different log root at size ${h.log_size} — a forked log`);
+      else if (h.log_size === o.log_size && h.log_root !== o.log_root) A(`${id}: a different log root at size ${h.log_size}, which means a forked log`);
       if (h.status_seq < o.status_seq) A(`${id}: status sequence went back from ${o.status_seq} to ${h.status_seq}`);
     }
   }
   const AL = $("rows-alarms");
   if (!alarms.length) {
-    row(AL, "ok", seen ? "Nothing went backwards since this browser last looked." : "First look from this browser; what it saw is now remembered here.");
+    row(AL, "ok", seen ? "Nothing went backwards since this browser last looked." : "This is the first time this browser looks, and it will remember what it saw.");
     const epochs = { ...(seen?.epochs || {}) }; for (const [n, d] of history) epochs[n] = d;
     try { localStorage.setItem(key, JSON.stringify({ epoch: dir.epoch, digest, epochs, registrars: heads, clock: index.clock === "wall" ? "wall" : undefined })); } catch { /* a private window */ }
-    $("verdict").className = "verdict good"; $("verdict").innerHTML = `<span class="v">NO ALARM</span><span>every check above passed</span>`;
+    $("verdict").className = "verdict good"; $("verdict").innerHTML = `<span class="v">NO ALARM</span><span>All the checks passed.</span>`;
   } else {
     for (const a of alarms) row(AL, "alarm", esc(a));
-    $("verdict").className = "verdict bad"; $("verdict").innerHTML = `<span class="v">${alarms.length} ALARM${alarms.length > 1 ? "S" : ""}</span><span>see the list; what this browser remembers was not moved forward</span>`;
+    $("verdict").className = "verdict bad"; $("verdict").innerHTML = `<span class="v">${alarms.length} ALARM${alarms.length > 1 ? "S" : ""}</span><span>See the list. This browser keeps what it remembered before.</span>`;
   }
 }
 $("recheck").addEventListener("click", check);

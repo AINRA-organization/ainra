@@ -147,13 +147,13 @@ footer.g-foot{background:transparent;border-top:1px solid var(--line);margin-top
 .g-foot__cols ul{list-style:none;margin:0;padding:0}
 .g-foot__cols li a{display:inline-block;padding:3px 0;font-size:16px;line-height:22.6px;color:var(--ink);text-decoration:none;overflow-wrap:break-word}
 .g-foot__cols li a:hover{text-decoration:underline;text-underline-offset:3px}
-.g-foot__status{margin:72px auto 0;padding:20px 30px 0;max-width:1440px;border-top:0;display:flex;flex-direction:column;gap:6px;font-family:var(--sans);font-size:13px;letter-spacing:0;line-height:20px;color:#666}
-.g-foot__status .live{font-size:inherit!important;color:var(--ink)}
+.status.g-foot__status{margin:72px auto 0;padding:20px 30px 0;max-width:1440px;border-top:0;display:flex;flex-direction:column;gap:6px;font-family:var(--sans);font-size:13px;letter-spacing:0;line-height:20px;color:#666}
+.status.g-foot__status .live{font-size:inherit!important;color:var(--ink)}
 .g-foot__status a{color:var(--ink)}
-.g-foot__status .rclock{font-family:inherit;font-size:inherit;letter-spacing:0;color:inherit}
+.status.g-foot__status .rclock,.status.g-foot__status .rclock span{font-family:inherit;font-size:inherit;letter-spacing:0;color:inherit}
 .g-foot__status .openbadge{margin-top:10px;font-family:var(--sans);font-size:12px;text-transform:none;letter-spacing:0}
 @media (max-width:1000px){.g-foot__in{grid-template-columns:1fr;row-gap:48px}.g-foot__cols{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:36px}}
-@media (max-width:700px){footer.g-foot{padding:56px 0 40px}.g-foot__in,.g-foot__status{padding-left:16px;padding-right:16px}.g-foot__cols li a{padding:8px 0}}
+@media (max-width:700px){footer.g-foot{padding:56px 0 40px}.g-foot__in,.g-foot__status{padding-left:16px!important;padding-right:16px!important}.g-foot__cols li a{padding:8px 0}}
 .gi-hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:32px;align-items:end}
 .gi-hero .gi-sub{grid-column:1 / -1}
 .gi-hero .g-side{position:relative;right:auto;bottom:auto;z-index:auto;width:auto;max-width:none;box-shadow:none;align-self:end;margin-top:clamp(44px,6vw,92px)}

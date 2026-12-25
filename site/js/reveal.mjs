@@ -144,7 +144,7 @@ for (const v of $$("[data-vid]")) {
   b.addEventListener("click", () => {
     const f = document.createElement("iframe");
     f.src = "https://www.youtube-nocookie.com/embed/ZlHlpMpu8ug?rel=0&playsinline=1&autoplay=1";
-    f.title = "A national security emergency — Wyatt Tessari L’Allié, AI Governance and Safety Canada";
+    f.title = "A national security emergency, a talk by Wyatt Tessari L’Allié, AI Governance and Safety Canada";
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     f.referrerPolicy = "strict-origin-when-cross-origin"; f.allowFullscreen = true;
     v.append(f); v.classList.add("is-on"); f.focus();

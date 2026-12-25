@@ -1,6 +1,6 @@
-# AINRA — the neutral root of AI-agent identity
+# AINRA, the identity layer of the internet for AI agents
 User-agent: *
 Allow: /
 
-# Canonical host is https://ainra.org — update when the permanent domain is acquired.
+# Canonical host is https://ainra.org
 Sitemap: https://ainra.org/sitemap.xml

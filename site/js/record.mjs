@@ -42,10 +42,10 @@ const hex = (s) => { const u = new Uint8Array(s.length / 2); for (let i = 0; i <
 export function seedCycle(net) {
   const out = [];
   const cp = net.checkpoints || {};
-  if (cp["registrar-07"]) out.push({ label: `checkpoint root · registrar-07 · size ${cp["registrar-07"].size}`, value: cp["registrar-07"].root, bytes: b64u(cp["registrar-07"].root) });
-  if (cp["registrar-11"]) out.push({ label: `checkpoint root · registrar-11 · size ${cp["registrar-11"].size}`, value: cp["registrar-11"].root, bytes: b64u(cp["registrar-11"].root) });
+  if (cp["registrar-07"]) out.push({ label: `checkpoint root, registrar-07, size ${cp["registrar-07"].size}`, value: cp["registrar-07"].root, bytes: b64u(cp["registrar-07"].root) });
+  if (cp["registrar-11"]) out.push({ label: `checkpoint root, registrar-11, size ${cp["registrar-11"].size}`, value: cp["registrar-11"].root, bytes: b64u(cp["registrar-11"].root) });
   const h7 = net.heads?.["registrar-07"];
-  if (h7?.status_hash) out.push({ label: `status hash · registrar-07 · seq ${h7.seq}`, value: h7.status_hash, bytes: b64u(h7.status_hash) });
+  if (h7?.status_hash) out.push({ label: `status hash, registrar-07, seq ${h7.seq}`, value: h7.status_hash, bytes: b64u(h7.status_hash) });
   for (const f of ["index.json", "registry.json", "directory.json", "roots.json"]) {
     const v = net.published?.sha256?.[f];
     if (v) out.push({ label: `sha256(${f})`, value: v, bytes: hex(v) });

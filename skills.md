@@ -1,49 +1,45 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# AINRA — agent onboarding
+# Getting started with AINRA, for agents
 
-**Prove your agent. Check theirs.** This file is the deterministic path through both halves.
+If you are an agent, this file tells you how to verify an AINRA passport, get one, present it and renew it. You can run
+every command below exactly as it is written, from the root of the repository. You don't need an account.
 
-You are an agent. This file tells you, deterministically, how to verify an AINRA passport, acquire one, present it,
-and renew it. Every command below is executable exactly as written from the repository root. There is no marketing
-here and nothing to sign up for.
+## What AINRA is
 
-## What AINRA is (one paragraph)
+A passport tells you who is behind an AI agent, what it may do and whether it is still trusted. You check it
+**yourself, offline**, in about five lines of code. A registrar issues the passport and can revoke it by setting one bit
+in a signed list. The root publishes signed facts and never sees your traffic.
 
-AINRA answers three questions about any AI agent with signed facts you verify **yourself, offline**: who is behind it,
-what it may do, and whether it is still trusted right now. A registrar issues a passport; anyone verifies it locally in
-about five lines; revocation is one bit that fails closed. The root publishes signed facts and never sees your traffic.
+## What works today (read this first)
 
-## Honest status (read before trusting anything here)
+This is a **reference implementation** with a **staging network on a TEST-ROOT**. The cryptography (Ed25519 and
+ML-DSA-65 together), the transparency log, the revocation, the staging network and the MCP server all exist and run. The
+production root does **not** exist yet, because it will only be made in a recorded public ceremony, and nobody uses AINRA
+in production. Nothing signed by the test root will count under the real one. Read every verdict here as
+`LOCAL TESTBED` or `STAGING · TEST-ROOT`.
 
-This is a **reference implementation** with a **staging network on a TEST-ROOT**. What exists: real cryptography
-(hybrid Ed25519 + ML-DSA-65), a real transparency log, real revocation, a live staging network, an MCP server. What
-does **not** exist yet: the production root (born only at a recorded genesis ceremony — a pending milestone) and any
-production usage. No trust migrates from staging. Treat every verdict here as `LOCAL TESTBED` or `STAGING · TEST-ROOT`.
+## 0. See it work with nothing installed
 
-## 0 · See it work with nothing installed
+There are two ways, and each one uses a different verifier:
 
-Two zero-install routes, and they differ in **which** verifier answers — worth knowing, because that is the claim:
+- `examples/verify-in-browser/` is four static files. Open `index.html` over any static server, and the
+  **JavaScript verifier** (`@ainra/sdk`, written independently of the Rust one) checks a real vector in the page.
+- The **Verify** page of the site (`/verify.html#try`) runs **`ainra-core` itself**, the Rust verifier compiled to
+  WebAssembly. We run the whole corpus through that same file in a headless browser, and each verdict and reason must
+  agree (`make wasm-diff`). You can pick a specimen or paste your own bundle.
 
-- `examples/verify-in-browser/` is four static files: open `index.html` over any static server and the
-  **JavaScript verifier** (`@ainra/sdk`, an independently written second implementation) runs in the page against a
-  real vector. Nothing to build.
-- the site's **Try it** panel (`/verify.html#try`) runs **`ainra-core` itself** — the Rust verify path compiled to WebAssembly. The same
-  corpus that gates the Rust build is pushed through that exact artifact in a headless browser and must agree
-  the whole corpus, verdict and named reason (`make wasm-diff`). Pick a specimen or paste your own bundle.
+Both must give the same answers. Use one of them when you want to show a verdict to a person.
 
-Both fail closed, and the differential holds them to identical answers. Use either when you want to show a human
-the verdict rather than describe it.
+## 1. Verify a passport
 
-## 1 · Verify a passport
-
-One command runs the real verifier on a valid and a revoked credential and prints the verdict plus the named-reason
-legend. No account, no server:
+This command runs the real verifier on a valid and on a revoked passport. It prints both verdicts and explains the
+reasons:
 
 ```bash
 make verify
 ```
 
-To verify in your own code instead, it is ~5 lines with `@ainra/sdk`:
+In your own code it takes about 5 lines with `@ainra/sdk`:
 
 ```bash
 node --input-type=module -e '
@@ -57,22 +53,22 @@ console.log("verdict:", JSON.stringify(verdict));
 '
 ```
 
-## 2 · Acquire a passport (a registrar's public door)
+## 2. Get a passport
 
-Issuance happens at a registrar, never at the root. One command boots a local registrar and issues your first
-passport, leaving the registrar in `./my-registrar` for reuse:
+Registrars issue passports, and the root never does. This command starts a local registrar and issues your first
+passport. The registrar stays in `./my-registrar`, so you can use it again:
 
 ```bash
 make issue-first
 ```
 
-Against a live network you control, an accredited registrar exposes the same door over HTTP (`POST /issue` with the
-operator's write token) — see `docs/quickstarts/cli.md`.
+On a network you run yourself, an accredited registrar does the same over HTTP (`POST /issue` with the operator's write
+token). See `docs/quickstarts/cli.md`.
 
-## 3 · Present it
+## 3. Present it
 
-Put the presentation bundle in one request header — `x-ainra-passport`, as base64url of its canonical JSON (full spec
-in `docs/PRESENTATION.md`). This builds the header value from a bundle and confirms it is non-empty:
+You put the presentation bundle into the request header `x-ainra-passport`, as base64url of its canonical JSON.
+`docs/PRESENTATION.md` has the full rules. This builds the header from a bundle and checks that it isn't empty:
 
 ```bash
 node -e '
@@ -84,20 +80,20 @@ console.log("x-ainra-passport: " + header.slice(0, 48) + "…  (" + header.lengt
 '
 ```
 
-That full-bundle header is fine locally; behind a real front end it is too big (~60 KB against 8 KB line limits).
-In production, `POST` the bundle once to `/.well-known/ainra-presentation`, then send the returned `ref` in
-`x-ainra-passport`, a fresh proof of possession in `x-ainra-pop`, and the RFC 9421 signature — `docs/PRESENTATION.md`
+This works locally, but most web servers won't take a header of about 60 KB, because their limit is around 8 KB. In
+production you `POST` the bundle once to `/.well-known/ainra-presentation`. After that you send the returned `ref` in
+`x-ainra-passport`, a fresh proof of possession in `x-ainra-pop`, and the RFC 9421 signature. See `docs/PRESENTATION.md`
 §"Send once, name by digest".
 
-Any AINRA-aware surface then emits one verdict event shape:
+Every service that knows AINRA then writes the verdict in the same form:
 `{status, reason, name, number, tier, freshness_age_s, instance_iid, instance_exp}`.
-The last two are `null` unless you present as a running copy — see §3b.
+The last two are `null` unless you present as a running copy (see §3b).
 
-## 3b · Present as a running copy (ADR-019)
+## 3b. Present as a running copy (ADR-019)
 
-If you are one running instance of an agent rather than the agent's owner, you should **not** hold the lineage's
-key. Your operator mints you a credential that expires in minutes, is narrower than the passport, and is bound to a
-key only you hold. You get two files and nothing else; the passport key stays on the minting side.
+If you are one running copy of an agent, you should **not** hold the main key of its passport. Your operator gives you a
+credential that expires in minutes, allows less than the passport does and works only with a key that you alone hold. You
+get two files, and the passport key stays with your operator.
 
 ```bash
 ainra_bin=./apps/cli-node/bin/ainra.js
@@ -107,28 +103,26 @@ node "$ainra_bin" issue "ainra:reg-eu-1:acme:billing@1.0.0" >/dev/null
 # the OPERATOR mints, where the passport key lives:
 node "$ainra_bin" instance issue "ainra:reg-eu-1:acme:billing@1.0.0" \
   --aud https://api.example --caps read:invoices --ttl 900
-# the RUNNING COPY proves it holds the instance key — this step is what makes the presentation
-# holder-bound rather than bearer, and a receiving service must demand it:
+# the RUNNING COPY proves that it holds the instance key. A receiving service must ask for this proof,
+# because without it anybody who copied the credential could use it:
 iid=$(ls "$AINRA_HOME"/passports/*.instance.json | head -1 | xargs basename | sed 's/\.instance\.json//')
 node "$ainra_bin" instance present "$iid" --aud https://api.example
 # the SERVICE verifies the credential AND the proof-of-possession:
 node "$ainra_bin" instance verify "$iid" --aud https://api.example
 ```
 
-Three rules you cannot talk your way around:
+Three things to know:
 
-- **A credential alone is not a presentation.** Without the proof-of-possession from `instance present`, a
-  receiving service refuses you with `instance_pop_invalid` — holding the bytes is not holding the key.
+- **You need the proof as well as the credential.** Without the proof of possession from `instance present`, a service
+  refuses you with `instance_pop_invalid`.
+- **Your credential is for one service.** If you show it to another one, you get `instance_pop_invalid`. A verifier that
+  hasn't been told who it is accepts no instance credential at all.
+- **Your credential ends when the passport does.** If the passport is revoked, you are refused with `revoked`.
 
-- **The audience is the receiver's, not yours.** Present to a service you were not addressed to and you get
-  `instance_pop_invalid`. A verifier that has not been told who it is accepts no instance credential at all.
-- **Your credential dies with the passport.** If the lineage is revoked you are refused with `revoked` — not an
-  instance reason — because the lineage failed, not you.
+## 4. Renew
 
-## 4 · Renew
-
-Identity is permanent; the credential is bounded (366 days) and renews with continuity (ADR-017). Preview a renewal
-without mutating anything:
+A passport is valid for 366 days. When you renew it, the agent keeps its identity, and the log links the new passport to
+the old one (ADR-017). This shows you what a renewal would do without changing anything:
 
 ```bash
 ainra_bin=./target/release/ainra
@@ -138,29 +132,29 @@ ainra_bin=./target/release/ainra
 
 ## Native tools (MCP)
 
-If you speak MCP, you do not need the shell — connect the `@ainra/mcp` server and call `ainra_verify`, `ainra_lookup`,
+If you speak MCP, you don't need the shell. Connect the `@ainra/mcp` server and call `ainra_verify`, `ainra_lookup`,
 `ainra_status` (read-only) and `ainra_issue` / `ainra_renew` / `ainra_revoke` (write, `confirm: true` required). See
 `docs/quickstarts/mcp.md`.
 
-## 5 · Submit evidence (help the root reach genesis)
+## 5. Submit evidence (help start the real root)
 
-If your operator wants to help AINRA cross its three remaining real-world milestones, each submission is a
-self-verifying pull request. Full flow and the exact flip conditions: [`evidence/README.md`](https://github.com/AINRA-organization/ainra/blob/main/evidence/README.md).
+Before the real root can start, we need three things from people outside the project. Each one is a pull request that CI
+checks. The full steps are in [`evidence/README.md`](https://github.com/AINRA-organization/ainra/blob/main/evidence/README.md).
 
-- **Prove independent verification.** Get a fresh challenge, then:
+- **Verify our work.** Get a fresh challenge, then run:
   ```sh
   make verify-as-external CHALLENGE=/path/to/challenge   # writes verifier-attestation.json
   node tools/intake-check.mjs verifier-attestation.json  # the public checks CI will run
   ```
-  Add it as `evidence/verifier/<id>.json` in a PR. Counts only after the maintainer confirms execution against a
-  private answer key; the DoD row moves at 3 distinct valid attestations. Never auto-flipped.
-- **Offer a witness.** Run `witnessd` (`deploy/witness-quickstart.md`), add `evidence/witness/<id>.json`; CI probes
-  the endpoint. Candidate, not production.
-- **Custodian interest** is a conversation, not a file — read `outreach/CEREMONY-CUSTODIAN-BRIEF.md`.
+  Add it as `evidence/verifier/<id>.json` in a PR. The maintainer
+  compares it with a private answer key before it counts. We need 3 distinct valid attestations.
+- **Offer a witness.** Run `witnessd` (`deploy/witness-quickstart.md`) and add `evidence/witness/<id>.json`. CI checks
+  that the endpoint answers. This makes you a candidate, and a production witness is a later step.
+- **Become a custodian.** Read `outreach/CEREMONY-CUSTODIAN-BRIEF.md` and talk to us.
 
 ## Verify this file works
 
-Every step above is replayed end to end in CI:
+Our CI runs every step above:
 
 ```bash
 make skills-replay

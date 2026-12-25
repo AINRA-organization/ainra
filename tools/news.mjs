@@ -80,7 +80,7 @@ export function feed(news) {
   return `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>AINRA news</title>
-  <subtitle>Releases, rules, security and the network. Few entries, each linked to its proof.</subtitle>
+  <subtitle>What has changed at AINRA, including what went wrong.</subtitle>
   <link href="${ORIGIN}news.xml" rel="self"/>
   <link href="${ORIGIN}news.html"/>
   <id>${ORIGIN}news.html</id>
@@ -92,7 +92,7 @@ ${E.map((e) => `  <entry>
     <id>${ORIGIN}news.html#n-${esc(e.id)}</id>
     <updated>${esc(e.date)}T12:00:00Z</updated>
     <category term="${esc(e.kind)}"/>${e.major ? '\n    <category term="major"/>' : ""}
-    <content type="html">${esc(e.body.map((p) => `<p>${esc(p)}</p>`).join("") + `<p>${e.proof.map((l) => `<a href="${esc(/^https:/.test(l.href) ? l.href : ORIGIN + l.href)}">${esc(l.label)}</a>`).join(" · ")}</p>`)}</content>
+    <content type="html">${esc(e.body.map((p) => `<p>${esc(p)}</p>`).join("") + `<p>${e.proof.map((l) => `<a href="${esc(/^https:/.test(l.href) ? l.href : ORIGIN + l.href)}">${esc(l.label)}</a>`).join(", ")}</p>`)}</content>
   </entry>`).join("\n")}
 </feed>
 `;

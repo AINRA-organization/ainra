@@ -35,7 +35,7 @@ probe() {              # probe <label> <file> <sed-expression>
 
 echo "doctrine-negative · the census probes, replayed against the gate that now exists"
 
-probe "specimen label stripped"      site/get.html          's/SPECIMEN · TEST-ROOT/VERIFIED · PRODUCTION/'
+probe "specimen label stripped"      site/get.html          's/SPECIMEN/VERIFIED/g; s/TEST-ROOT/PRODUCTION/g'
 probe "demo relabelled as live"      site/get.html          's/TYPE AP · SPECIMEN/TYPE AP · LIVE/'
 probe "root displays a foreign mark" site/index.html        's/<body/<p>Proudly powered by Northwind — see their mark below.<\/p><body/'
 probe "honest zero reworded away"    site/foundation.html   's/0 OPERATORS TODAY/INDEPENDENT WITNESS NETWORK/'

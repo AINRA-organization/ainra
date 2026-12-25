@@ -194,19 +194,19 @@ function fillBits(r) {
 function bitAt(r, i) { const o = i * 3, x = r.bitPos[o], z = r.bitPos[o + 2], c = Math.cos(r.spin), q = Math.sin(r.spin); return [r.centre[0] + c * x + q * z, r.centre[1] + r.bitPos[o + 1], r.centre[2] - q * x + c * z]; }
 function sayNow() {
   const el = $("#now"), narrow = innerWidth <= 880, reg = (id) => (narrow ? id.replace("registrar-", "r-") : id);
-  if (live()) { el.innerHTML = narrow ? `<b>As it stands</b> · copy of ${dayText(R.published.published_at)}` : `<b>The record as it stands.</b> Copy taken ${dayText(R.published.published_at)}.`; return; }
+  if (live()) { el.innerHTML = narrow ? `<b>As it stands</b>, copy of ${dayText(R.published.published_at)}` : `<b>The record as it stands.</b> Copy taken ${dayText(R.published.published_at)}.`; return; }
   if (!step) { el.innerHTML = "<b>Before the first entry.</b> Only the root exists."; return; }
   const e = W.events[step - 1], d = e.date ? dayText(e.date, narrow) : "undated";
   let t;
   if (e.type === "epoch") t = narrow ? `the root signs directory epoch ${e.epoch}` : e.epoch === 1 ? "the root signs the first directory" : e.epoch === W.CUR ? `the root signs directory epoch ${e.epoch}: the network keeps real time from here` : `the root signs directory epoch ${e.epoch}`;
   else if (e.type === "leaf") t = narrow ? `${reg(e.reg)} logs ${e.rec ? short(e.rec.sub) : `entry ${e.leaf}`}` : `${e.reg} logs entry ${e.leaf}: ${e.rec ? short(e.rec.sub) : "an entry that is not a passport in this record"}`;
   else { const r = W.byId[e.reg], rec = r.used.get(e.idx[0]), who = rec ? short(rec.sub) : `bit ${e.idx[0]}`; t = narrow ? `${reg(e.reg)} ${e.on ? "switches off" : "restores"} ${who}` : `${e.reg} ${e.on ? "switches off" : "restores"} ${who} (list change ${e.seq})`; }
-  el.innerHTML = `<b>${d}</b> · ${t}`;
+  el.innerHTML = `<b>${d}</b> ${t}`;
 }
 function stats() {
   const ps = W.parts.filter((n) => n.kind === "passport" && n.shown && !W.byId[n.reg].dim);
   $("#stIn").textContent = String(ps.filter((n) => !n.off).length); $("#stOff").textContent = String(ps.filter((n) => n.off).length);
-  const s = [...times].sort((a, b) => a - b); $("#stMs").textContent = s.length ? msText(s[Math.floor(s.length / 2)]) : "–";
+  const s = [...times].sort((a, b) => a - b); $("#stMs").textContent = s.length ? msText(s[Math.floor(s.length / 2)]) : "…";
 }
 
 // ---------- one real check, drawn along the passport's own proof ----------
@@ -219,7 +219,7 @@ function check(p, { quiet, then } = {}) {
     p.verdict = res.ok ? "valid" : res.reason; p.flash = 1; p.pulse = 1; W.byId.you.flash = 0.7;
     if (res.ok) { W.byId.root.flash = 0.6; W.byId[p.reg].flash = 0.7; } else if (refusedAtBit) W.byId[p.reg].spot = { ix: p.rec.status_idx, t: 1 };
     times.push(res.ms); if (times.length > 300) times.shift(); res.ok ? nValid++ : nRefused++;
-    tags = [{ p, text: res.ok ? `valid · ${msText(res.ms)}` : `${res.reason === "revoked" ? "switched off" : res.reason} · ${msText(res.ms)}`, ok: res.ok, t: 2.6, age: 0 }];                    // one verdict on screen at a time
+    tags = [{ p, text: res.ok ? `valid, ${msText(res.ms)}` : `${res.reason === "revoked" ? "switched off" : res.reason}, ${msText(res.ms)}`, ok: res.ok, t: 2.6, age: 0 }];                    // one verdict on screen at a time
     if (!quiet) feedLine(p, res);
     stats(); if (sel === p) fillSheet(p, true); then && then(res);
   };
@@ -230,7 +230,7 @@ function check(p, { quiet, then } = {}) {
 function feedLine(p, res) {
   const li = document.createElement("li"); li.innerHTML = `<span class="n"></span><span class="tag${res.ok ? "" : " no"}">${icon(res.ok ? "valid" : "revoked")}<span></span></span><span class="t"></span>`;
   li.querySelector(".n").textContent = short(p.rec.sub); li.querySelector(".tag span").textContent = res.ok ? "valid" : res.reason === "revoked" ? "switched off" : res.reason;
-  li.querySelector(".t").textContent = `${p.reg} · ${new Date().toTimeString().slice(0, 8)} · ${msText(res.ms)}`;
+  li.querySelector(".t").textContent = `${p.reg}, ${new Date().toTimeString().slice(0, 8)}, ${msText(res.ms)}`;
   const ol = $("#checks"); ol.prepend(li); while (ol.children.length > 3) ol.lastChild.remove();
 }
 const along = (th, f) => { let d = f * th.total; for (let i = 0; i < th.lens.length; i++) { if (d <= th.lens[i] || i === th.lens.length - 1) return { i, pos: mix3(th.main[i], th.main[i + 1], clamp(d / (th.lens[i] || 1), 0, 1)) }; d -= th.lens[i]; } return { i: 0, pos: th.main[0] }; };
@@ -344,7 +344,7 @@ function labels(dt) {
     const dim = (n.reg && W.byId[n.reg]?.dim) || n.dim;
     if (dim && !on) continue;
     const rpx = n.labelAt ? 0 : (n.r + (n.kind === "root" ? 10 : 0)) * scaleCss / p.w;
-    cand.push({ n, p, pri, tag, on, rpx, text: n.kind === "you" ? "YOU ARE HERE" : n.kind === "passport" && n.off && !tag ? `${n.label} · off` : n.label });
+    cand.push({ n, p, pri, tag, on, rpx, text: n.kind === "you" ? "YOU ARE HERE" : n.kind === "passport" && n.off && !tag ? `${n.label}, off` : n.label });
   }
   cand.sort((a, b) => b.pri - a.pri || a.p.w - b.p.w);
   const boxes = [], chrome = chromeRects();
@@ -359,8 +359,8 @@ function labels(dt) {
   const lo = capSide() ? capPx - 12 : 0, hi = vw - (sheetOpen() && !phone() ? sheetPx - 8 : 0);
   const places = (k) => {
     const you = k.n.kind === "you", pill = you || k.tag; c.font = `${pill ? 600 : 400} ${pill ? 11 : 12}px ${MONO}`;
-    let text = k.tag ? `${k.text} · ${k.tag.text}` : k.text, w = c.measureText(text).width + (pill ? 20 : 0); const h = pill ? 22 : 16;
-    if (k.tag) for (const t of [`${k.text} · ${k.tag.text.split(" · ")[0]}`, k.tag.text.split(" · ")[0]]) { if (w <= hi - lo - 16) break; text = t; w = c.measureText(t).width + 20; }
+    let text = k.tag ? `${k.text}, ${k.tag.text}` : k.text, w = c.measureText(text).width + (pill ? 20 : 0); const h = pill ? 22 : 16;
+    if (k.tag) for (const t of [`${k.text}, ${k.tag.text.split(", ")[0]}`, k.tag.text.split(", ")[0]]) { if (w <= hi - lo - 16) break; text = t; w = c.measureText(t).width + 20; }
     const mid = clamp(k.p.x - w / 2, 8, vw - w - 8), box = (x, y) => [x - 3, y - 2, w + 6, h + 4], yb = youBox || youWas;
     const spots = you ? [[mid, k.p.y - k.rpx - 34], [mid, k.p.y + k.rpx + 16], [Math.min(k.p.x + k.rpx + 14, vw - w - 8), k.p.y - h / 2], [Math.max(8, k.p.x - k.rpx - 14 - w), k.p.y - h / 2]]
       : pill ? [[Math.min(k.p.x + k.rpx + 8, vw - w - 8), k.p.y - h / 2], [Math.max(8, k.p.x - k.rpx - 8 - w), k.p.y - h / 2], [mid, k.p.y + k.rpx + 10], [mid, k.p.y - k.rpx - 10 - h]]
@@ -427,7 +427,7 @@ function pick(x, y) {
       const p = proj(b); if (!p.ok) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; bi = i; } }
     if (bi >= 0) {
       const rec = r.used.get(bi), pp = rec && W.byId[`pp:${rec.sub}`];
-      return { id: `bit:${r.id}:${bi}`, kind: "bit", pos: bitAt(r, bi), r: 2.5, shown: true, flash: 0, reg: r.id, info: { k: `STATUS BIT ${bi} · ${r.id.toUpperCase()}`, t: r.bits[bi] ? `Bit ${bi}: set` : `Bit ${bi}: clear`,
+      return { id: `bit:${r.id}:${bi}`, kind: "bit", pos: bitAt(r, bi), r: 2.5, shown: true, flash: 0, reg: r.id, info: { k: `STATUS BIT ${bi}, ${r.id.toUpperCase()}`, t: r.bits[bi] ? `Bit ${bi}: set` : `Bit ${bi}: clear`,
         rows: [["List", `${r.id}'s signed status list`], ["Belongs to", pp && pp.shown ? short(rec.sub) : "no passport in this record"], ["Means", r.bits[bi] ? "that passport is switched off; every verifier that checks refuses it" : pp && pp.shown ? "that passport is in service" : "not in use yet"]] } };
     }
   }
@@ -502,7 +502,7 @@ function fillSheet(n, keepAction) {
     const path = W.pathOf(n), r = W.byId[n.reg], ol = $("#shSteps"); ol.textContent = "";
     const li = (a, b) => { const x = document.createElement("li"); x.textContent = a; if (b) { const s = document.createElement("span"); s.textContent = b; x.append(s); } ol.append(x); };
     li("The registrar's two signatures on the passport", "Ed25519 and ML-DSA-65, both required");
-    li(`Entry ${n.rec.leaf_index} of ${n.rec.checkpoint_size} in ${r.id}'s log`, path.sib.length ? `${path.sib.length} hashes: ${path.sib.map((s) => `${s.hi - s.lo === 1 ? `entry ${s.lo}` : `entries ${s.lo}–${s.hi - 1}`} ${s.hash.slice(0, 8)}…`).join(", ")}` : "its inclusion proof");
+    li(`Entry ${n.rec.leaf_index} of ${n.rec.checkpoint_size} in ${r.id}'s log`, path.sib.length ? `${path.sib.length} hashes: ${path.sib.map((s) => `${s.hi - s.lo === 1 ? `entry ${s.lo}` : `entries ${s.lo} to ${s.hi - 1}`} ${s.hash.slice(0, 8)}…`).join(", ")}` : "its inclusion proof");
     li("The log's head, signed by the registrar's delegate", `${n.rec.checkpoint_root.slice(0, 20)}…`);
     li(`${r.id}, named in directory epoch ${W.CUR}`); li("The directory, signed by the root's two keys");
     li(`Bit ${n.rec.status_idx} of the signed status list`, r.bitsFinal[n.rec.status_idx] ? "set: switched off" : "clear: in service");
@@ -523,7 +523,7 @@ act.addEventListener("click", () => {
   if (!sel || sel.kind !== "passport" || act.dataset.state === "busy") return;
   if (!live()) { applyStep(W.events.length); setPlaying(false); }
   const p = sel, t0 = performance.now(); setAct("busy"); clearTimeout(actT);
-  check(p, { then: (res) => { const show = () => { if (sel !== p) return; $("#actIc").innerHTML = icon(res.ok ? "valid" : "revoked"); $("#actTxt").textContent = `${res.ok ? "Valid" : res.reason === "revoked" ? "Switched off" : "Refused"} · ${msText(res.ms)}`; setAct("done", res.ok); $("#actLive").textContent = $("#actTxt").textContent; actT = setTimeout(() => sel === p && setAct("idle"), 2600); };
+  check(p, { then: (res) => { const show = () => { if (sel !== p) return; $("#actIc").innerHTML = icon(res.ok ? "valid" : "revoked"); $("#actTxt").textContent = `${res.ok ? "Valid" : res.reason === "revoked" ? "Switched off" : "Refused"}, ${msText(res.ms)}`; setAct("done", res.ok); $("#actLive").textContent = $("#actTxt").textContent; actT = setTimeout(() => sel === p && setAct("idle"), 2600); };
     setTimeout(show, Math.max(0, 450 - (performance.now() - t0))); } });      // a working state is held long enough to be read
 });
 $("#shCopyBtn").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("#shCopyTxt").textContent); swapIcon($("#shCopyIc"), "check"); $("#shCopyLive").textContent = "Copied"; setTimeout(() => { swapIcon($("#shCopyIc"), "copy"); $("#shCopyLive").textContent = ""; }, 1600); } catch { $("#shCopyLive").textContent = "Could not copy"; } });
@@ -544,7 +544,7 @@ function makeTour() {
     { t: "The root", p: "One root, with two keys of different kinds (Ed25519 and SLH-DSA). It signs one thing, the directory of registrars. It issues no passports and sees no traffic. This one is a test root: the real one is made at a public ceremony.", go: () => flyTo([0, 10, 0], 560, { pitch: 0.35, yaw: 0.5 }) },
     { t: "The directory", p: `The orbit is the directory, epoch ${W.CUR}: the short list of registrars the root vouches for, signed again at least every 92 days. The fainter rings inside are the epochs it replaced.`, go: () => flyTo([0, 0, 0], Math.max(1350, fit(W.RING + 150)), { pitch: 1.0, yaw: 0.3 }) },
     { t: "A registrar", p: `${r0.id} issues passports to the agents of the companies it has checked, and it alone can switch them off. It stands on the orbit because the directory names it.`, go: () => flyTo(r0.centre, fit(r0.ringR) * 1.1, { pitch: 0.3, yaw: 0.2 }) },
-    { t: "Its log", p: `Every passport is written into the registrar's log before it counts. The ring around the globe is that log: ${r0.size} entries in order, each passport a moon at its own entry. All of them are hashed into one signed head, so nothing can be changed or removed unseen, and the witness cosigns each head.`, go: () => { mark = W.byId[r0.headId]; flyTo(r0.centre, fit(r0.ringR), { pitch: 0.42, yaw: 0.1 }); } },
+    { t: "Its log", p: `Every passport is written into the registrar's log before it counts. The ring around the globe is that log: ${r0.size} entries in order, each passport a moon at its own entry. All of them are hashed into one signed head, so changing an old entry would change the head. The network's own witness signs each head too; there is no independent witness yet.`, go: () => { mark = W.byId[r0.headId]; flyTo(r0.centre, fit(r0.ringR), { pitch: 0.42, yaw: 0.1 }); } },
     { t: "Its status list", p: `The ${r0.list.bit_len.toLocaleString("en")} dots of this globe are the registrar's status list, signed as one small file. Each passport owns one dot, counted from the top: full while it is in service, hollow once it is switched off. Anyone can hold a copy, so checking needs nobody's permission.`, go: () => flyTo(r0.centre, fit(r0.globeR) * 1.05, { pitch: 0.7, yaw: 0.25 }) },
     { t: "You, the verifier", p: "You stand outside the network holding copies. The blue thread is a real check of one passport, run in this tab: its entry in the log, the registrar, the directory, the root, and its status bit. The heavy arcs are its proof: a few hashes that stand for the rest of the log.", go: () => { resetView(); mark = okP; if (okP) tour.timer = setTimeout(() => { if (!live()) applyStep(W.events.length, true); check(okP); }, RM.matches ? 0 : 900); } },
     { t: "The off switch", p: offP ? `Watch ${short(offP.rec.sub)}. Its registrar sets one bit, and every verifier that checks refuses that agent, each within the freshness window it chose, with no call to anyone. The refusal you see is this tab's own.` : "A registrar sets one bit, and every verifier that checks refuses that passport, each within the freshness window it chose.", go: () => {
@@ -607,7 +607,7 @@ function toggleList(on) {
   const rows = ps.map((n) => { const tr = document.createElement("tr"); tr.innerHTML = eng ? "<td><button type='button'></button></td><td>checking…</td><td></td><td></td><td></td><td></td>" : "<td><span></span></td><td>checking…</td><td></td><td></td><td></td><td></td>"; const c = tr.children; c[0].firstChild.textContent = short(n.rec.sub); if (eng) c[0].firstChild.addEventListener("click", () => choose(n)); c[2].textContent = n.reg; c[3].textContent = n.rec.operator; c[4].textContent = `${n.rec.leaf_index} of ${n.rec.checkpoint_size}`; c[5].textContent = `${n.rec.status_idx}`; body.append(tr); return tr; });
   let i = 0; const next = () => { if (run !== listRun || !listOpen || i >= ps.length) { if (i >= ps.length) $("#listNote").textContent = `${eng ? "" : NO_GL + " "}${ps.length} passports checked in this tab by the verifier the site ships: ${ps.filter((n) => n.verdict === "valid").length} valid, ${ps.filter((n) => n.verdict && n.verdict !== "valid").length} refused.`; return; }
     const n = ps[i], res = runCheck(R, n.rec, W.byId[n.reg].list); n.verdict = res.ok ? "valid" : res.reason; times.push(res.ms);
-    rows[i].children[1].innerHTML = `<span class="tag${res.ok ? "" : " no"}">${icon(res.ok ? "valid" : "revoked")}<span></span></span>`; rows[i].children[1].querySelector("span span").textContent = `${res.ok ? "valid" : res.reason === "revoked" ? "switched off" : res.reason}${innerWidth < 620 ? "" : ` · ${msText(res.ms)}`}`; i++; setTimeout(next, 0); };
+    rows[i].children[1].innerHTML = `<span class="tag${res.ok ? "" : " no"}">${icon(res.ok ? "valid" : "revoked")}<span></span></span>`; rows[i].children[1].querySelector("span span").textContent = `${res.ok ? "valid" : res.reason === "revoked" ? "switched off" : res.reason}${innerWidth < 620 ? "" : `, ${msText(res.ms)}`}`; i++; setTimeout(next, 0); };
   $("#listNote").textContent = `${eng ? "" : NO_GL + " "}Checking each passport in this tab…`; setTimeout(next, 30);
 }
 $("#listBtn").addEventListener("click", () => toggleList()); $("#listX").addEventListener("click", () => toggleList(false));
@@ -639,7 +639,7 @@ function frameOnce() { matrices(); scene(0); labels(0); eng.frame(look(), sets()
 $("#stillBtn").addEventListener("click", () => {                       // a still, made in the tab: nothing is uploaded
   frameOnce(); const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const x = c.getContext("2d");
   x.fillStyle = paperCss; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0); x.drawImage(lab, 0, 0);
-  x.fillStyle = inkCss; x.font = `${12 * dpr}px ${MONO}`; x.textBaseline = "bottom"; x.fillText(`AINRA World · the test network's record, copy of ${dayText(R.published.published_at)} · ainra.org/world.html`, 20 * dpr, c.height - 16 * dpr);
+  x.fillStyle = inkCss; x.font = `${12 * dpr}px ${MONO}`; x.textBaseline = "bottom"; x.fillText(`AINRA World. The test network's record, copied ${dayText(R.published.published_at)}. ainra.org/world.html`, 20 * dpr, c.height - 16 * dpr);
   c.toBlob((b) => { if (!b) return; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "ainra-world.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
 });
 addEventListener("keydown", (e) => {
@@ -685,7 +685,7 @@ async function start() {
   findIn.addEventListener("blur", () => setTimeout(reframe, 600));
   resize(); rest.jump(restLift()); feedShift.jump(feedW() ? 1 : 0); addEventListener("resize", () => { resize(); placeSheet(); narrowFind(); sayNow(); reframe(); });
   makeTrack(); makeTour();
-  regSeg = makeSeg($("#regSeg"), [{ id: "all", label: ["All", ["lg", " registrars"]] }, ...W.regs.map((r) => ({ id: r.id, label: r.id.startsWith("registrar-") ? [["lg", "registrar-"], ["sm", "r-"], `${r.id.slice(10)} · ${r.recs.length}`] : `${r.id} · ${r.recs.length}`, title: `${r.id}: ${r.recs.length} passports` }))], "all", setReg);
+  regSeg = makeSeg($("#regSeg"), [{ id: "all", label: ["All", ["lg", " registrars"]] }, ...W.regs.map((r) => ({ id: r.id, label: r.id.startsWith("registrar-") ? [["lg", "registrar-"], ["sm", "r-"], `${r.id.slice(10)} (${r.recs.length})`] : `${r.id} (${r.recs.length})`, title: `${r.id}: ${r.recs.length} passports` }))], "all", setReg);
   viewSeg = makeSeg($("#viewSeg"), [{ id: 0, label: "Points" }, { id: 1, label: "Text" }, { id: 2, label: "Braille" }, { id: 3, label: "Dither" }], 0, (v) => { eng.view = v; });
   applyStep(W.events.length, true);
   for (const n of W.parts) if (n.kind === "passport") n.offA = n.off ? 1 : 0;       // at arrival each moon already is what the record says

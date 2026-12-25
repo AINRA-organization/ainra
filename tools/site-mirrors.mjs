@@ -41,12 +41,12 @@ export const headingTexts = (html) =>
     .matchAll(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi)].map((m) => decode(strip(m[1])).trim()).filter(Boolean);
 
 const banner = (title, page) =>
-  `<!-- Generated markdown mirror of ${page} — do not edit; regenerate with \`make site\` (tools/site-mirrors.mjs). -->\n# ${title}\n\n`;
+  `<!-- Generated markdown mirror of ${page}, do not edit; regenerate with \`make site\` (tools/site-mirrors.mjs). -->\n# ${title}\n\n`;
 
 export const PAGES = [
-  { html: "verify.html", md: "verify.md", title: "AINRA — Verify" },
-  { html: "foundations.html", md: "foundations.md", title: "AINRA — Foundations" },
-  { html: "foundation.html", md: "status.md", title: "AINRA — Foundation & status" },
+  { html: "verify.html", md: "verify.md", title: "Verify an AINRA passport" },
+  { html: "foundations.html", md: "foundations.md", title: "The AINRA charter" },
+  { html: "foundation.html", md: "status.md", title: "What works at AINRA today" },
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

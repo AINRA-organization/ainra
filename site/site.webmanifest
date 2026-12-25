@@ -1,7 +1,7 @@
 {
-  "name": "AINRA — the neutral root of AI-agent identity",
+  "name": "AINRA, a passport for every AI agent",
   "short_name": "AINRA",
-  "description": "A passport for every AI agent. An open standard, held by no one, that anyone can verify.",
+  "description": "A passport for every AI agent. Anyone can check one on their own computer for free.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

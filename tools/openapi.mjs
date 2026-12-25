@@ -19,7 +19,7 @@ const CONTRACT = {
     version: "1",
     description:
       "The public, cacheable, CORS-enabled READ surface a verifier/mirror/explorer consumes. No auth, no writes. " +
-      "There is NO verification endpoint here — verification is LOCAL: fetch these signed facts and check them yourself " +
+      "There is NO verification endpoint here, because verification is LOCAL. Fetch these signed facts and check them yourself " +
       "with @ainra/sdk (~5 lines). Responses carry X-AINRA-Network and X-AINRA-Root banner headers.",
   },
   servers: [{ url: "http://127.0.0.1:8091", description: "local staging (make stage-all)" }],
@@ -37,12 +37,12 @@ const CONTRACT = {
 const DOOR = {
   openapi: "3.1.0",
   info: {
-    title: "AINRA registrar — public door + read API",
+    title: "AINRA registrar: public door and read API",
     version: "1",
     description:
       "A registrar-box's HTTP surface. READ endpoints are open. The PUBLIC DEMO DOOR (POST /demo/issue, /demo/renew, " +
       "/demo/revoke, /demo/link, /demo/link/revoke) " +
-      "needs no token, is rate-limited, staging/TEST-ROOT only, and mints/revokes only a low-tier specimen — so a " +
+      "needs no token, is rate-limited, staging/TEST-ROOT only, and mints/revokes only a low-tier specimen, so a " +
       "stranger completes the whole lifecycle safely. Operator writes (/issue,/renew,/revoke) require a bearer token " +
       "(see the console spec). There is NO verify REST API: GET /present returns the signed bundle and you verify it LOCALLY.",
   },
@@ -54,9 +54,9 @@ const DOOR = {
     "/record": { get: { summary: "The stored issued record for a subject.", parameters: [{ name: "sub", in: "query", required: true, schema: { type: "string" } }], responses: { 200: { description: "OK" }, 404: { description: "unknown subject" } } } },
     "/export": okGet("Full record export at ?now=."),
     "/status-list": okGet("Current signed status list segment at ?now=."),
-    "/links": okGet("The whole link index with inclusion proofs (D-078) — fetched whole; there is no lookup by key."),
-    "/decision-heads": okGet("Every logged decision head (D-081), each with its inclusion proof under one checkpoint — fetched whole."),
-    "/decision-head": { post: { summary: "Log a gate's signed decision head (D-081). Open: the statement authenticates itself. A gate's head never goes backwards here. Answers a receipt — the statement, its leaf and an inclusion proof under a signed checkpoint.", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["statement", "gate_key"], properties: { statement: { type: "string", description: "the canonical head statement line, exactly as the gate signed it" }, gate_key: { type: "string", description: "the gate's Ed25519 public key, base64url" } } } } } }, responses: { 200: { description: "HeadReceipt" }, 400: { description: "not a canonical statement signed by that key / a head below or replacing one already logged" }, 429: { description: "rate limited" } } } },
+    "/links": okGet("The whole link index with inclusion proofs (D-078). It is always fetched whole, and there is no lookup by key."),
+    "/decision-heads": okGet("Every logged decision head (D-081), each with its inclusion proof under one checkpoint. It is always fetched whole."),
+    "/decision-head": { post: { summary: "Log a gate's signed decision head (D-081). Open: the statement authenticates itself. A gate's head never goes backwards here. Answers with a receipt: the statement, its leaf and an inclusion proof under a signed checkpoint.", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["statement", "gate_key"], properties: { statement: { type: "string", description: "the canonical head statement line, exactly as the gate signed it" }, gate_key: { type: "string", description: "the gate's Ed25519 public key, base64url" } } } } } }, responses: { 200: { description: "HeadReceipt" }, 400: { description: "not a canonical statement signed by that key / a head below or replacing one already logged" }, 429: { description: "rate limited" } } } },
     "/demo/issue": { post: { summary: "PUBLIC DOOR: mint a low-tier specimen:demo credential (no auth, rate-limited, staging only).", responses: { 200: { description: "IssuedRecord" }, 403: { description: "not staging" }, 429: { description: "rate limited" } } } },
     "/demo/link": { post: { summary: "PUBLIC DOOR: link a key the visitor's agent holds to a demo specimen (no auth, rate-limited, staging only). The key's own signature over the consent bytes is required, as on /link.", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["passport", "key", "pop", "nbf", "exp"], properties: { passport: { type: "string" }, alg: { type: "string", enum: ["Ed25519", "ES256K", "ES256"], default: "Ed25519" }, key: { type: "string", description: "the public key, base64url: 32-byte Ed25519, or the 33-byte compressed secp256k1 point for ES256K" }, pop: { type: "string", description: "the key's 64-byte signature over the link consent bytes, in its own algorithm (ES256K: r || s, low-S), base64url" }, scope: { type: "array", items: { type: "string" } }, nbf: { type: "integer" }, exp: { type: "integer" } } } } } }, responses: { 200: { description: "LinkRecord" }, 400: { description: "bad spec / proof of control fails" }, 403: { description: "not a demo specimen / not staging / an issuer link (D-110: this door links keys only)" }, 429: { description: "rate limited" } } } },
     "/demo/link/revoke": { post: { summary: "PUBLIC DOOR: revoke a link to a demo specimen (no auth, rate-limited, staging only).", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["thumbprint", "kind"], properties: { thumbprint: { type: "string" }, kind: { type: "string", enum: ["link", "operator", "compromise"] }, suspect_since: { type: "integer" }, now: { type: "integer" } } } } } }, responses: { 200: { description: "LinkRevocation" }, 403: { description: "not a link to a demo specimen / not staging" }, 429: { description: "rate limited" } } } },
@@ -68,12 +68,12 @@ const DOOR = {
 const CONSOLE = {
   openapi: "3.1.0",
   info: {
-    title: "AINRA registrar console — operator write API",
+    title: "AINRA registrar console: operator write API",
     version: "1",
     description:
       "The operator-facing write API behind the open console (GET /console). Every write requires Authorization: " +
       "Bearer <operator token> and is rate-limited. This is the confirm-required write path an agent's request flows " +
-      "through with a human approval click. The root has no console and no write API — issuance lives in the registrar.",
+      "through with a human approval click. The root has no console and no write API, because only registrars issue passports.",
   },
   servers: [{ url: "http://127.0.0.1:4907", description: "local staging registrar (make stage-all)" }],
   paths: {

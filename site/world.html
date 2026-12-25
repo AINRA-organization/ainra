@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>AINRA World — the test network, live</title>
-<meta name="description" content="Every part of the AINRA test network, from its published record: the root, the directory, the registrars, their logs and status lists, the witness and every passport. Each check runs in your browser, and you can watch the proof it follows.">
+<title>AINRA World, a map of the test network</title>
+<meta name="description" content="A map of the AINRA test network that you can turn and zoom, drawn from its published record. Your browser checks every passport on it, and you can watch how each check is done.">
 <link rel="canonical" href="https://ainra.org/world.html">
-<meta property="og:title" content="AINRA World — the test network, live">
+<meta property="og:title" content="AINRA World, a map of the test network">
 <meta property="og:url" content="https://ainra.org/world.html">
 <meta property="og:image" content="https://ainra.org/og-cover.png">
 <link rel="icon" href="favicon.ico">
@@ -54,7 +54,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)window.ainraCarrie
 
 <header class="top">
   <a class="brand" href="index.html"><svg viewBox="0 0 112 112" aria-hidden="true"><use href="#mark"/></svg><span>AINRA</span></a>
-  <span class="crumb">World · the test network</span>
+  <span class="crumb">World, the test network</span>
   <div class="top__r">
     <div class="find">
       <span class="find__ic" data-icon="search"></span><input id="find" type="search" placeholder="Find a passport" aria-label="Find a passport" autocomplete="off" spellcheck="false">
@@ -69,22 +69,22 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)window.ainraCarrie
 <nav class="seg" id="regSeg" aria-label="Show one registrar"></nav>
 
 <section class="about" id="about" aria-label="About this world" hidden><div class="about__in">
-  <h2>The test network, as its record states&nbsp;it</h2>
-  <p><b>Every part comes from the record.</b> The root, its directory, the registrars and every passport are the ones the test network published. Each globe of dots is a registrar's signed status list, one dot per bit, 4,096 each, counted from the top. A passport's dot is full while it is in service and hollow once its registrar has switched it off; the small grey dots are bits not in use.</p>
-  <p><b>The ring around each globe is that registrar's log,</b> its entries in order. Each passport is a moon at its own entry; a hollow moon is switched off. All entries are hashed into one signed head, and a passport's proof is a few hashes that stand for the rest of the log.</p>
-  <p><b>You are the verifier.</b> This tab holds the directory, checked against the root's two keys. Each blue thread is a real check of one passport, run here by the verifier the site ships. It contacts nobody while it checks.</p>
-  <p><b>The timeline replays the record in its own order,</b> with the dates the record carries. Until 23 November 2026 the test network kept a fixed test date, so its early entries share two days in April.</p>
-  <p><b>Drawn by us:</b> where things sit and how they travel (the registrars along the orbit, the entries around each globe), the light, and the turning. It holds still when you choose something.</p>
+  <h2>What you see&nbsp;here</h2>
+  <p><b>Everything here comes from the public record</b> of the test network. Each globe of dots is the signed status list of one registrar. It has 4,096 dots, one for each bit, counted from the top. A passport’s dot is full while the passport is in service and hollow once its registrar has switched it off. The small grey dots aren’t in use yet.</p>
+  <p><b>The ring around each globe is that registrar’s log,</b> with its entries in order. Each passport is a moon next to its entry, and a hollow moon has been switched off. All the entries are hashed into one signed head. To prove that a passport is in the log, you need only a few hashes.</p>
+  <p><b>You are the verifier.</b> Your browser has loaded the directory and checked it against the root’s two keys. Each blue thread is a real check of one passport, done here in this tab without contacting anybody.</p>
+  <p><b>The timeline replays the record</b> with the dates that are in it. Until 23 November 2026 the test network kept a fixed test date, so its early entries share two days in April.</p>
+  <p><b>We made up the picture itself:</b> where things sit, how they move and the light on them. The map holds still when you choose something.</p>
   <p class="about__links"><a href="https://github.com/AINRA-organization/ainra/blob/main/kits/witness/README.md">Run a witness</a><a href="https://github.com/AINRA-organization/ainra/blob/main/kits/registrar/README.md">Become a registrar</a><a href="net/registry.json">The record itself</a></p>
   <div class="about__view"><span>Draw it as</span><div class="seg seg--view" id="viewSeg" role="group" aria-label="How the world is drawn"></div><button class="btn" id="stillBtn" type="button">Save a still</button></div>
-  <p class="about__keys">Drag to turn · scroll or pinch to zoom · click any part · <kbd>←</kbd><kbd>→</kbd> turn · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>0</kbd> reset · <kbd>Space</kbd> replay · <kbd>L</kbd> list</p>
+  <p class="about__keys">Drag to turn, scroll or pinch to zoom, and click any part to read about it. On a keyboard, <kbd>←</kbd> and <kbd>→</kbd> turn the map, <kbd>+</kbd> and <kbd>−</kbd> zoom, <kbd>0</kbd> resets the view, <kbd>Space</kbd> replays the record and <kbd>L</kbd> opens the list.</p>
 </div></section>
 
 <aside class="feed closed" id="feed" aria-label="Checks in this tab">
   <dl class="stats" id="stats">
-    <div><dt>In service</dt><dd id="stIn">–</dd></div>
-    <div><dt>Switched off</dt><dd id="stOff">–</dd></div>
-    <div><dt>One check</dt><dd id="stMs">–</dd></div>
+    <div><dt>In service</dt><dd id="stIn">…</dd></div>
+    <div><dt>Switched off</dt><dd id="stOff">…</dd></div>
+    <div><dt>One check</dt><dd id="stMs">…</dd></div>
   </dl>
   <div class="feed__h"><span>Checks in this tab</span><button class="link" id="feedToggle" type="button" aria-expanded="false">Show the checks</button></div>
   <ol id="checks" aria-live="off"></ol>

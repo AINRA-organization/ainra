@@ -37,10 +37,10 @@ function toWire(rec, R) {
 
 async function boot() {
   if (!$("#scan")) return;
-  if (!CONTRACT) return down("This reads a live AINRA network. Start one — <code>make stage-all</code> — then reload, or pass <code>?net=&lt;contract-url&gt;</code>.");
+  if (!CONTRACT) return down("This part reads a running AINRA network. Start one with <code>make stage-all</code> and reload, or pass <code>?net=&lt;contract-url&gt;</code>.");
   let res;
   try { res = await sharedJSON(CONTRACT + "/registry.json"); REG = res.json; }   // shared with the page's other readers
-  catch (e) { return down(`Record unavailable — ${why(e, `<code>${CONTRACT}</code>`)}. Run <code>make stage-all</code>, or check the URL you passed to <code>?net=</code>.`); }
+  catch (e) { return down(`We can’t read the record: ${why(e, `<code>${CONTRACT}</code>`)}. Run <code>make stage-all</code>, or check the address you gave in <code>?net=</code>.`); }
   // Each passport of the record is verified at the record's own time, on either clock: a pinned record's fixed
   // instant, or the moment a network that keeps real time published this record (it states `"clock": "wall"`). The
   // status lists in the record were signed for that time, so it is the one time at which the record can be read whole.
@@ -56,7 +56,7 @@ async function boot() {
     const el = $("#s-when");
     if (el) {
       if (/^https?:/i.test(CONTRACT)) {
-        el.innerHTML = "<b>Live</b> — this network is answering right now";
+        el.innerHTML = "<b>Live.</b> This network is answering right now.";
         el.hidden = false;
       } else {
         let iso = null;
@@ -65,7 +65,7 @@ async function boot() {
         if (!iso && REG.clock === "wall" && NOW > 0) iso = new Date(NOW * 1000).toISOString();
         if (iso) {
           const days = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 86400000));
-          el.innerHTML = `<b>Published record</b> — taken from the network on ${iso.slice(0, 10)}` +
+          el.innerHTML = `This record was taken from the network on ${iso.slice(0, 10)}` +
             (days > 0 ? ` (${days} day${days === 1 ? "" : "s"} ago)` : " (today)");
           el.hidden = false;
         } // else: a pinned, unstamped copy: say nothing rather than infer a date
@@ -74,11 +74,11 @@ async function boot() {
   }
 
   $("#s-root").textContent = root.split(":")[0].toUpperCase(); // the TYPE (GENESIS / TEST-ROOT); the full fingerprint is in the note below
-  $("#s-regs").textContent = REG.totals?.registrars ?? "—";
-  $("#s-issued").textContent = REG.totals?.issued ?? "—";
-  $("#s-revoked").textContent = REG.totals?.revoked ?? "—";
+  $("#s-regs").textContent = REG.totals?.registrars ?? "?";
+  $("#s-issued").textContent = REG.totals?.issued ?? "?";
+  $("#s-revoked").textContent = REG.totals?.revoked ?? "?";
   let h = 0; for (const R of REG.registrars || []) for (const e of R.records || []) { const c = e.record?.checkpoint_size || 0; if (c > h) h = c; }
-  $("#s-height").textContent = h || "—";
+  $("#s-height").textContent = h || "?";
 
   // root-dark chain: is the published directory dual-root-signed by the published root?
   try {
@@ -87,8 +87,8 @@ async function boot() {
     if (DIR && ROOTS?.root_ed25519) {
       const acc = verifyDirectory(DIR, dec(ROOTS.root_ed25519), dec(ROOTS.root_slh));
       const rd = $("#s-rootdark"); rd.hidden = false;
-      rd.innerHTML = acc ? `✓ the directory is dual-root-signed by <b>${root}</b> — every record below chains to it root-dark`
-                         : `the published directory is not verifiable against the published root`;
+      rd.innerHTML = acc ? `✓ The directory carries both signatures of the root <b>${root}</b>, and every record below leads back to it.`
+                         : `The published directory does not verify against the published root.`;
       rd.className = "s-rootdark " + (acc ? "ok" : "no");
     }
   } catch {}
@@ -102,8 +102,8 @@ async function boot() {
   if (su && ROWS.length) {
     su.hidden = false; su.className = "s-rootdark " + (lg ? "" : "ok");
     su.innerHTML = lg
-      ? `suite mix — <b>${hy}</b> hybrid (Ed25519 + ML-DSA-65) · <b>${lg}</b> legacy Ed25519-only, which fails closed by default during migration`
-      : `cryptographic suite — every live record is <b>hybrid Ed25519 + ML-DSA-65</b> (post-quantum) · <b>0</b> legacy stragglers`;
+      ? `<b>${hy}</b> of these passports have both signatures (Ed25519 and ML-DSA-65). <b>${lg}</b> older ones have only Ed25519, and by default a verifier refuses them.`
+      : `Every passport here is signed twice, with <b>Ed25519 and ML-DSA-65</b> (post-quantum).`;
   }
   // Witness diversity — self-declared, from live data: how many independent operators (and regions) cosign the log.
   // A checkpoint is certified only when a relying-party quorum of these witnesses agrees; a fork needs the quorum to
@@ -116,9 +116,9 @@ async function boot() {
     // one wording site-wide: independent witnesses are counted apart from the network operator's own (which catches a
     // fork today but is not independent), so this line and the "WITNESSES 0" lines never read as two different numbers
     const own = W.filter((w) => /\bAINRA\b/i.test(w.operator || "")).length, indep = W.length - own;
-    wel.innerHTML = `independent witnesses — <b>${indep}</b>` + (own ? ` · ${own} run by the network's own operator` : "") +
-      (regions.length ? ` · ${regions.map((r) => `<em>${r}</em>`).join(" · ")}` : "") +
-      ` · self-declared, verified by no one — a fork must out-collude the relying party's quorum`;
+    wel.innerHTML = `Independent witnesses: <b>${indep}</b>` + (own ? `, and ${own} that the network’s own operator runs` : "") +
+      (regions.length ? `. They give their place as ${regions.map((r) => `<em>${r}</em>`).join(", ")}` : "") +
+      `. This is what the witnesses say about themselves, and nobody has checked it.`;
   }
 
   render(ROWS);
@@ -140,7 +140,7 @@ function render(rows, searching = false) {
   for (const { rec, R } of shown) {
     const wrap = document.createElement("div"); wrap.className = "s-item";
     const row = document.createElement("div"); row.className = "s-row";
-    row.innerHTML = `<div class="s-main"><div class="s-name">${rec.sub}</div><div class="s-meta">${rec.tier} · ${rec.auth_class} · ${rec.registrar}${rec.hops?.length ? " · delegated" : ""}</div></div>
+    row.innerHTML = `<div class="s-main"><div class="s-name">${rec.sub}</div><div class="s-meta">${rec.tier}, ${rec.auth_class}, ${rec.registrar}${rec.hops?.length ? ", delegated" : ""}</div></div>
       <span class="s-chip ${rec.revoked ? "no" : "ok"}">${rec.revoked ? "REVOKED" : "ACTIVE"}</span>
       <button class="s-verify" type="button">Verify ↧</button>`;
     const detail = document.createElement("div"); detail.className = "s-detail"; detail.hidden = true;
@@ -157,21 +157,21 @@ function render(rows, searching = false) {
 
 function verifyRow(rec, R, detail, btn) {
   detail.hidden = false;
-  if (btn) { btn.setAttribute("aria-expanded", "true"); btn.textContent = "Hide ↥"; } detail.innerHTML = `<div class="s-verd pend">running the verifier in your browser…</div>`;
+  if (btn) { btn.setAttribute("aria-expanded", "true"); btn.textContent = "Hide ↥"; } detail.innerHTML = `<div class="s-verd pend">Running the verifier in your browser…</div>`;
   setTimeout(() => {
     const wire = toWire(rec, R);
-    let v; try { v = runVector(wire); } catch (e) { detail.innerHTML = `<div class="s-verd no">ERROR — ${e.message}</div>`; return; }
+    let v; try { v = runVector(wire); } catch (e) { detail.innerHTML = `<div class="s-verd no">ERROR: ${e.message}</div>`; return; }
     const ok = v.verdict === "valid";
     let ev = ""; try { ev = serializeVerdictEvent(verdictEvent(wire.presentation, v, NOW)); } catch {}
-    detail.innerHTML = `<div class="s-verd ${ok ? "ok" : "no"}">${ok ? "VALID" : "INVALID · " + (v.reason || "")}</div>
+    detail.innerHTML = `<div class="s-verd ${ok ? "ok" : "no"}">${ok ? "VALID" : "INVALID: " + (v.reason || "")}</div>
       <div class="s-fields">
         <div><span>AINRA Number</span>did:ainra:${rec.sub.replace(/^ainra:/, "").replace(/@.*/, "")}</div>
         <div><span>Version</span>${rec.version}</div>
         <div><span>Keys</span>ED25519 + ML-DSA-65</div>
-        <div><span>Checkpoint</span>height ${rec.checkpoint_size} · root ${String(rec.checkpoint_root).slice(0, 18)}…</div>
+        <div><span>Checkpoint</span>height ${rec.checkpoint_size}, root ${String(rec.checkpoint_root).slice(0, 18)}…</div>
       </div>
       ${ev ? `<div class="s-event">${ev}</div>` : ""}
-      <div class="s-note">Verified locally — the record's own inclusion proof recomputed in this tab, not taken on trust.</div>`;
+      <div class="s-note">This tab worked out the proof that the passport is in the log again by itself.</div>`;
   }, 120);
 }
 

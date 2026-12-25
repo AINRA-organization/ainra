@@ -5,7 +5,7 @@
 //   * at run time, the living elements re-read site/net/*.json and redraw from the same functions.
 // Nothing here invents a value. Every string is built from a field of the record, and each item names its file.
 
-export const short = (s, a = 8, b = 3) => (typeof s === "string" && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : String(s ?? "—"));
+export const short = (s, a = 8, b = 3) => (typeof s === "string" && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : String(s ?? "?"));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** net = { published, registry, roots, checkpoints: { [registrar]: { file, size, root, origin } } } */
@@ -38,13 +38,13 @@ export function model(net) {
 /** The ticker: real record lines only, each linking to the file it came from. */
 export function tickerItems(m) {
   const items = [];
-  for (const r of m.records) items.push({ href: "net/registry.json", text: `${r.registrar} · ${r.lineage} ${r.version} · ${r.tier} · `, state: r.revoked ? "REVOKED" : "ACTIVE", cls: r.revoked ? "is-red" : "is-ok" });   // the list's own words: the stored verdict was computed at publish time and went stale
-  for (const [id, c] of Object.entries(m.checkpoints)) items.push({ href: c.file, text: `LOG ${c.origin} · SIZE ${c.size} · ROOT ${short(c.root)}` });
-  for (const l of m.lists) items.push({ href: "net/registry.json", text: `STATUS LIST ${l.registrar} · SEQ ${l.seq} · ${l.bits} BITS` });
+  for (const r of m.records) items.push({ href: "net/registry.json", text: `${r.registrar}, ${r.lineage} ${r.version}, ${r.tier}, `, state: r.revoked ? "REVOKED" : "ACTIVE", cls: r.revoked ? "is-red" : "is-ok" });   // the list's own words: the stored verdict was computed at publish time and went stale
+  for (const [id, c] of Object.entries(m.checkpoints)) items.push({ href: c.file, text: `LOG ${c.origin}, SIZE ${c.size}, ROOT ${short(c.root)}` });
+  for (const l of m.lists) items.push({ href: "net/registry.json", text: `STATUS LIST ${l.registrar}, SEQ ${l.seq}, ${l.bits} BITS` });
   if (m.root) items.push({ href: "net/roots.json", text: `ROOT ed25519 ${short(m.root)}` });
   if (m.sha["registry.json"]) items.push({ href: "net/published.json", text: `sha256 registry.json ${short(m.sha["registry.json"], 8, 4)}` });
-  items.push({ href: "foundation.html", text: "WITNESSES 0 · SPLIT-VIEW GUARANTEE NOT IN FORCE", cls: "is-zero" });
-  items.push({ href: "foundation.html", text: "PRODUCTION LOGS SEALED 0 · UNTIL GENESIS", cls: "is-zero" });
+  items.push({ href: "foundation.html", text: "No independent witnesses yet", cls: "is-zero" });
+  items.push({ href: "foundation.html", text: "No production logs yet", cls: "is-zero" });
   return items;
 }
 export function tickerHTML(m) {
@@ -55,22 +55,22 @@ export function tickerHTML(m) {
 /** The record table under FIG. 02: one static, readable row per published record. */
 export function recordRowsHTML(m) {
   return m.records.map((r, i) =>
-    `<tr data-row="${i}"><td>${esc(r.registrar)}</td><td>${esc(r.lineage)}</td><td class="hide-sm">${esc(r.version)}</td><td>${esc(r.tier)}</td><td>${r.status_idx}</td><td class="hide-sm">${r.leaf_index} / ${r.checkpoint_size}</td><td class="${r.revoked ? "is-red" : "is-ok"}">${r.revoked ? 'REFUSED<span class="hide-sm"> · revoked</span>' : "VALID"}</td></tr>`).join("");
+    `<tr data-row="${i}"><td>${esc(r.registrar)}</td><td>${esc(r.lineage)}</td><td class="hide-sm">${esc(r.version)}</td><td>${esc(r.tier)}</td><td>${r.status_idx}</td><td class="hide-sm">${r.leaf_index} / ${r.checkpoint_size}</td><td class="${r.revoked ? "is-red" : "is-ok"}">${r.revoked ? 'REFUSED<span class="hide-sm">, revoked</span>' : "VALID"}</td></tr>`).join("");
 }
 
 /** One-line seed label for a Life field, naming the file the 32 bytes came from. */
 export function seedLabel(kind, m, arg) {
-  if (kind === "checkpoint") { const c = m.checkpoints[arg]; return c ? `checkpoint root · ${arg} · size ${c.size} · ${short(c.root, 8, 4)}` : "—"; }
-  if (kind === "sha") return `sha256(${arg}) · ${short(m.sha[arg] || "", 8, 4)}`;
-  return "—";
+  if (kind === "checkpoint") { const c = m.checkpoints[arg]; return c ? `checkpoint root, ${arg}, size ${c.size}, ${short(c.root, 8, 4)}` : "?"; }
+  if (kind === "sha") return `sha256(${arg}), ${short(m.sha[arg] || "", 8, 4)}`;
+  return "?";
 }
 
 /** Values the HTML carries for JS-off readers; the runtime overwrites them with the same numbers. */
 export function stampValues(m) {
   return {
-    "published-iso": m.publishedIso || "—", "published-date": m.publishedDate || "—",
+    "published-iso": m.publishedIso || "?", "published-date": m.publishedDate || "?",
     registrars: String(m.totals.registrars), issued: String(m.totals.issued), revoked: String(m.totals.revoked),
-    "checkpoint-height": String(m.height || "—"), records: String(m.records.length),
+    "checkpoint-height": String(m.height || "?"), records: String(m.records.length),
     "refusals": String(m.records.filter((r) => r.revoked).length),
     "seed-band": seedLabel("checkpoint", m, "registrar-07"),
     "seed-registry": seedLabel("sha", m, "registry.json"), "seed-directory": seedLabel("sha", m, "directory.json"),

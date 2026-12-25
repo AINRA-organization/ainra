@@ -136,12 +136,12 @@ async function boot(el) {
   const size = () => { const r = host.getBoundingClientRect(); f.resize(Math.max(8, Math.round(r.width)), Math.max(8, Math.round(r.height))); };
   const reseed = (i) => {
     si = i % seeds.length; f.seed(seeds[si].bytes);
-    if (out.seed) out.seed.textContent = seeds[si].label + " · " + short(seeds[si].value || "");
+    if (out.seed) out.seed.textContent = seeds[si].label + ", " + short(seeds[si].value || "");
   };
   const text = (paused) => {
     if (out.gen) out.gen.textContent = pad4(f.gen);
     if (out.pop) out.pop.textContent = pad4(f.pop);
-    if (out.state) out.state.textContent = paused ? "PAUSED" : mine ? `+${mine} GLIDER${mine > 1 ? "S" : ""} (YOURS)` : "RUNNING";
+    if (out.state) out.state.textContent = paused ? "paused" : mine ? `${mine} glider${mine > 1 ? "s" : ""} from you` : "running";
   };
   size(); reseed(0);
   const stillFrame = () => { reseed(si); for (let g = 0; g < still; g++) f.step(); f.full = true; f.draw(); text(true); };

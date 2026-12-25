@@ -3,8 +3,8 @@
   "skills": [
     {
       "name": "ainra",
-      "title": "AINRA — verify and carry an AI-agent passport",
-      "description": "Verify any agent's passport locally and offline, acquire and present your own, and check revocation. Works with any agent that speaks the open conventions: skills, MCP, plain HTTP.",
+      "title": "Verify and carry an AINRA passport",
+      "description": "Check any agent's passport on your own machine, get and present one of your own, and see whether a passport has been revoked. Works with any agent that uses skills, MCP or plain HTTP.",
       "entry": "/skills.md",
       "reference": "/llms.txt",
       "openapi": ["/openapi/artifact-contract.yaml", "/openapi/registrar-door.yaml", "/openapi/console.yaml"],

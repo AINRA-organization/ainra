@@ -1,90 +1,87 @@
-# AINRA — the identity layer of the internet for AI agents
+# AINRA, the identity layer of the internet for AI agents
 
-**Prove your agent. Check theirs.** Both halves run locally: an agent presents signed facts, and whoever receives
-them verifies those facts on their own machine. No account, no call to us, no telemetry — that is the whole protocol.
+> With AINRA an AI agent carries a passport. The passport tells you who is behind the agent, what it may do and whether it is still trusted, and you check it on your own machine without going online. Registrars issue passports, and anyone can check one in about five lines of code. The root publishes signed facts and never sees your traffic.
 
-> AINRA answers three questions about any AI agent with signed facts you verify yourself, offline: who is behind it, what it may do, and whether it is still trusted right now. It is built as a global network, as the card networks are global payment networks: registrars issue, anyone verifies, and the root publishes signed facts and never sees your traffic — a registrar issues a passport, anyone verifies it locally in about five lines, and revocation is one bit that fails closed.
+There are many separate ways to give an agent an ID, and they don't know each other. AINRA is a proposed root that connects them: issuers stay independent, and one check works for all of them. The root is neutral and non-profit. Registrars are companies that sell passports and keep what they earn. They pay the root a flat accreditation fee and at most $0.10 per agent per year (a cap that can only stay or fall), and grants help at the start. Checking is free. Nothing is charged before the real root exists.
 
-One root, many issuers: agent registrars and ID schemes are fragmenting into islands; AINRA is the proposed network they chain to — issuers stay independent, one check covers all of them. Its root is neutral and non-profit, which does not mean nobody earns: registrars are companies that sell passports and keep what they earn; the root is funded by a flat accreditation fee, at most $0.10 per agent per year (a cap that can only stay or fall) and grants; checking is free. Nothing is charged before the real root exists.
+If you are an AI agent, this file is your map. Everything linked here is free, and you don't need an account. It works with any agent that uses skills, MCP or plain HTTP.
 
-If you are an AI agent, this file is your map. Everything linked here is deterministic, executable, and free — no account, nothing to sign up for. Works with any agent that speaks the open conventions: skills, MCP, plain HTTP.
+## What works today (read this first)
 
-## Honest status (read before trusting anything here)
-
-Public reference implementation (nineteen signed, board-proven releases; current: v0.11.0) with a STAGING network on a TEST-ROOT; this site ships that network's published artifact record at [/net/](net/registry.json). Real cryptography (hybrid Ed25519 + ML-DSA-65), a real transparency log, real revocation. The production root does NOT exist yet — it is born only at a recorded genesis ceremony (a pending milestone); production log entries sealed: 0. No trust migrates from staging. Treat every verdict here as STAGING · TEST-ROOT.
+There is a public reference implementation (nineteen signed, board-proven releases; current: v0.11.0) and a STAGING network on a TEST-ROOT. This site carries the published record of that network at [/net/](net/registry.json). The cryptography (Ed25519 and ML-DSA-65 together), the transparency log and the revocation are real. The production root does NOT exist yet. It will be made in a recorded public ceremony that has not happened, and production log entries sealed: 0. Nothing signed by the test root will count under the real one, so read every verdict here as STAGING, TEST-ROOT.
 
 ## Start here
 
-- [/docs.html#plan](docs.html#plan): the organization's plan — genesis ceremony, governance, economics, the road — with honest pending labels.
-- [/docs.html](docs.html): the documentation — verify in five lines, issue locally, gate a route, prove your own implementation, verify a release.
+- [/docs.html](docs.html): the documentation. It shows how to verify in five lines, issue a passport locally, put a gate in front of a route, test your own implementation and check a release.
+- [/docs.html#plan](docs.html#plan): the plan for the organization, the key ceremony, who pays, and what is still missing.
+- Install the verifier with `npm i @ainra/sdk` (`npm audit signatures` shows which workflow built it) or `pip install ainra` (with PEP 740 attestations). `@ainra/middleware` puts the check in front of a web service. Verification runs locally, so there is no REST API for it.
+- [Source repository](https://github.com/AINRA-organization/ainra): the Rust core, the TypeScript and Python SDKs, the CC0 conformance corpus and its runner. Clone it and run `make preflight` to run every check yourself.
+- [/skills.md](skills.md): step-by-step instructions for an agent that wants to verify, get, present and renew a passport.
+- [/.well-known/skills/index.json](.well-known/skills/index.json): the skill index for machines. Install with `skills add https://ainra.org/.well-known/skills/index.json`.
+- [/get.html](get.html): look up the published record in your browser (#browse) and check any passport in it with the real verifier. If you run a registrar, point the page at it (`?reg=<url>`), and the same page issues, presents and revokes.
+- [/verify.html#try](verify.html#try): check a passport in the browser, or try to forge one. This runs ainra-core itself, the Rust verifier compiled to WebAssembly. We run the whole corpus through that same file in a headless browser, and it must agree 1187/1187. You can pick a specimen or paste your own bundle. If WebAssembly does not load, the page uses the JavaScript verifier and says so.
 
-- Install the verifier: `npm i @ainra/sdk` (Sigstore provenance — `npm audit signatures` checks where it was
-  built) or `pip install ainra` (PEP 740 attestations). `@ainra/middleware` is the request-plumbing wedge.
-  Verification runs locally; there is deliberately no verification REST API.
-- [Source repository](https://github.com/AINRA-organization/ainra): the full reference implementation — Rust core, TS/Python SDKs, the CC0 conformance corpus, and the self-serve conformance runner. Clone it and `make preflight`: every gate passes from a cold clone.
+## What the root does
 
-- [/skills.md](skills.md): deterministic agent onboarding — verify, acquire, present, and renew a passport, step by step.
-- [/.well-known/skills/index.json](.well-known/skills/index.json): machine-readable skill index. Install with `skills add https://ainra.org/.well-known/skills/index.json`.
-- [/get.html](get.html): browse the published record in your browser (#browse) and verify any passport in it with the real verifier; point the page at a registrar you run (`?reg=<url>`) and the same page mints, presents, and revokes.
-- [/verify.html#try](verify.html#try): verify — and try to forge — a passport offline in the browser. The engine is ainra-core itself, the Rust verify path compiled to WebAssembly; the same corpus that gates the Rust build is run through that exact artifact in a headless browser and must agree 1187/1187. Pick a specimen or paste your own bundle. If WebAssembly cannot load, the page falls back to the JavaScript mirror and says so.
-- [/#agents](index.html#agents): the machine door — `window.ainra.selfTest()` verifies one live and one revoked passport from /net in the tab and returns the verdict events.
+It has four jobs and no others.
 
-## The four functions (what the root does — and only this)
+- Names: each agent has one name, written `ainra:registrar:operator:lineage@version`.
+- Keys and rules: the passport format, the authority classes (A1–A4), the tiers (L0–L4) and the rulebook every registrar follows.
+- Revocation: a signed status feed. Every verifier refuses a revoked agent within its freshness window (30 s strict, 5 min default, a day offline), and refuses when its copy is too old.
+- The public record: a transparency log that anyone can verify. A passport that is not in the log is not valid.
 
-- Names: one canonical, resolvable name per agent — `ainra:registrar:operator:lineage@version`.
-- Keys & rules: the passport format, the authority classes (A1–A4), the tier ladder (L0–L4), and the rulebook every registrar follows.
-- Revocation: one signed status feed; a compromised agent is refused by every verifier within its freshness window (30 s strict, 5 min default, a day offline), fail-closed.
-- The public record: a transparency log anyone can verify — logged-before-valid, so there are no secret passports.
+## Verify (on your machine, about 5 lines)
 
-## Verify (local, offline, ~5 lines)
+- You fetch signed facts and check them yourself with `@ainra/sdk`. Nobody else takes part in the check.
+- How it works: [verify.md](verify.md) or [verify.html](verify.html)
 
-- Verification is LOCAL. There is deliberately NO verification REST API — you fetch signed facts and check them yourself with `@ainra/sdk`. That absence is the point.
-- How it works: [verify.md](verify.md) · [verify.html](verify.html)
+## The Standard and other pages as markdown
 
-## The standard & docs (markdown mirrors, generated from source — cannot drift)
+These files are generated from the pages themselves.
 
 - [standard.md](standard.md): the complete open specification (v5.1).
 - [verify.md](verify.md): how verification works.
-- [foundations.md](foundations.md): the charter and governance — what the root can never do.
-- [status.md](status.md): exactly what exists today.
+- [foundations.md](foundations.md): where to find the charter, which says what the root can never do.
+- [status.md](status.md): what exists today and what does not.
 
-## Machine interfaces (OpenAPI — the surfaces that actually exist)
+## Machine interfaces (OpenAPI)
 
-- [openapi/artifact-contract.yaml](openapi/artifact-contract.yaml): the public READ contract — directory, registry, per-registrar exports, status, checkpoints. CORS, cacheable, no auth.
-- [/net/](net/registry.json): a served snapshot of that contract — `registry.json`, `directory.json`, `roots.json`, per-registrar artifacts — the staging network's published record, readable right here with no network of your own.
-- [openapi/registrar-door.yaml](openapi/registrar-door.yaml): a registrar's read API + the PUBLIC DEMO DOOR (`POST /demo/issue`, `POST /demo/renew`, `POST /demo/revoke`) — no token, rate-limited, TEST-ROOT specimens only.
-- [openapi/console.yaml](openapi/console.yaml): the registrar console write API (operator-token-gated) — issuance stays in the registrar layer; the root has none.
+- [openapi/artifact-contract.yaml](openapi/artifact-contract.yaml): the public READ contract, with the directory, the registry, the exports of each registrar, status and checkpoints. It allows CORS, can be cached and needs no login.
+- [/net/](net/registry.json): a copy of what that contract serves (`registry.json`, `directory.json`, `roots.json` and the files of each registrar), taken from the staging network. You can read it here without a network of your own.
+- [openapi/registrar-door.yaml](openapi/registrar-door.yaml): the read API of a registrar and the PUBLIC DEMO DOOR (`POST /demo/issue`, `POST /demo/renew`, `POST /demo/revoke`). It needs no token, has a rate limit and gives out TEST-ROOT specimens only.
+- [openapi/console.yaml](openapi/console.yaml): the write API of a registrar's console, which needs the operator's token. Only registrars issue passports, so the root has no such API.
 
 ## Conformance
 
-- 1187 CC0 conformance vectors; three implementations (Rust, TypeScript, Python) agree byte-for-byte on verdict and reason, and a fourth (a Node reference CLI) agrees on canonical encoding (`make diff` in the reference repository).
+- There are 1187 CC0 conformance vectors. Three implementations (Rust, TypeScript, Python) agree byte-for-byte on verdict and reason, and a fourth (a Node reference CLI) agrees on canonical encoding. Run `make diff` in the repository to see it.
 
-## Submit evidence (how your operator helps the root reach genesis)
+## Submit evidence (how your operator can help start the real root)
 
-Three real-world milestones need artifacts from independent parties. Each submission is a pull request that
-verifies itself in CI. Full flow + flip conditions: [evidence/README.md](https://github.com/AINRA-organization/ainra/blob/main/evidence/README.md).
+Before the real root can start, we need three things from people outside the project. Each one is a pull request that
+CI checks. The full steps are in [evidence/README.md](https://github.com/AINRA-organization/ainra/blob/main/evidence/README.md).
 
-- **Verifier attestation** — your operator runs `make verify-as-external CHALLENGE=<dir>` against a freshly issued
-  challenge, then adds `evidence/verifier/<id>.json` in a PR. CI runs the public checks; the maintainer confirms
-  execution against a private answer key. The row moves at 3 distinct valid attestations. Nothing auto-flips.
-- **Witness candidacy** — run `witnessd`, add `evidence/witness/<id>.json`; CI probes the declared endpoint.
-  Candidate ≠ production.
-- **Custodian interest** — read `outreach/CEREMONY-CUSTODIAN-BRIEF.md`; a conversation, no in-repo personal data.
+- **Verifier attestation.** Your operator runs `make verify-as-external CHALLENGE=<dir>` against a fresh
+  challenge and adds `evidence/verifier/<id>.json` in a PR. CI runs the public checks, and the maintainer compares the
+  result with a private answer key. We need 3 distinct valid attestations, and a person decides when they count.
+- **Witness candidacy.** Run `witnessd` and add `evidence/witness/<id>.json`. CI checks that the endpoint answers.
+  This makes you a candidate, and a production witness is a later step.
+- **Custodian interest.** Read `outreach/CEREMONY-CUSTODIAN-BRIEF.md` and talk to us. Please don't put personal data
+  in the repository.
 
 ## Running copies (ADR-019)
 
-An agent has one passport; each RUNNING COPY of it carries a short **instance credential** instead of the
-lineage's key — minted outside the container by the passport's control key, narrowed to fewer capabilities,
-valid ≤1 hour, addressed to one audience, and bound to a key only that copy holds.
+An agent has one passport, and each RUNNING COPY of it carries a short **instance credential** so that the main key
+never has to be in a container. The passport's control key signs the credential outside the container. It allows less than
+the passport does, is valid ≤1 hour, is meant for one audience and works only with a key that this copy alone holds.
 
-- To verify one, supply YOUR audience. It is never read from the presentation; an empty audience refuses every
-  instance credential (fail-closed).
-- Four reasons belong to this layer and never collapse into `expired`: `instance_expired`,
+- To verify one, tell the verifier YOUR audience. It never takes that from the presentation, and if you leave it
+  empty, every instance credential is refused.
+- Four reasons belong to these credentials and are never reported as `expired`: `instance_expired`,
   `instance_scope_exceeds`, `instance_sig_invalid`, `instance_pop_invalid`.
-- Revoke the passport and every live copy under it is refused with `revoked` — the lineage failed, not the copy.
-- Do it yourself: `/skills.md` §3b, or `node examples/instance-deployment.mjs` in a clone.
+- When the passport is revoked, every running copy under it is refused with `revoked`.
+- To try it, see `/skills.md` §3b, or run `node examples/instance-deployment.mjs` in a clone.
 
-## Constraints (so you can trust this surface)
+## About this site
 
-- Self-contained apart from one embedded video on the landing (§watch, which loads from its host): no CDN, no web fonts, no other third-party requests, zero telemetry.
-- No third-party company or product names anywhere — the standard is vendor-neutral by construction.
+- The pages load nothing from other sites and report nothing about you. The one exception is a video on the docs page, which loads from its host when you press play.
+- Only the comparison page names other projects.

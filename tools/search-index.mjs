@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SITE = new URL("../site/", import.meta.url).pathname;
-const PAGES = [["index.html", "Home"], ["verify.html", "Verify"], ["get.html", "Network"], ["world.html", "World"], ["landscape.html", "Landscape"],
+const PAGES = [["index.html", "Home"], ["verify.html", "Verify"], ["get.html", "Network"], ["world.html", "World"], ["landscape.html", "Comparison"],
   ["foundation.html", "Foundation"], ["docs.html", "Docs"], ["standard.html", "Standard"], ["request-demo.html", "Demo"], ["control.html", "Control room"], ["news.html", "News"], ["five-questions.html", "Article"]];
 // the words of a part, for matching only (never shown): a search for "install", "npm", "python" or "contact" found
 // nothing while the index held just each heading and its first 220 characters
@@ -61,8 +61,8 @@ for (const [file, label] of PAGES) {
   }
 }
 // two things people look for that are not headings anywhere
-out.push({ p: "Contact", t: "Write to AINRA", u: "request-demo.html", x: "info@ainra.org — a demo, a question, a founding seat.", k: "contact email mail address reach write info@ainra.org support help" });
-out.push({ p: "Docs", t: "Install: the reference, the SDKs, the CLI", u: "docs.html#install", x: "git clone and make verify · npm i @ainra/sdk · pip install ainra", k: "install setup npm pip python typescript node rust cargo sdk cli package download get started quickstart" });
+out.push({ p: "Contact", t: "Write to AINRA", u: "request-demo.html", x: "Ask for a demo or ask a question at info@ainra.org.", k: "contact email mail address reach write info@ainra.org support help" });
+out.push({ p: "Docs", t: "Install AINRA", u: "docs.html#install", x: "Clone the repository and run make verify, or use npm i @ainra/sdk or pip install ainra.", k: "install setup npm pip python typescript node rust cargo sdk cli package download get started quickstart" });
 const seen = new Set(), uniq = out.filter((e) => { const k = e.u + "|" + e.t; if (seen.has(k)) return false; seen.add(k); return true; });
 writeFileSync(join(SITE, "search-index.json"), JSON.stringify(uniq));
 console.log(`search-index.json: ${uniq.length} entries from ${PAGES.length} pages`);

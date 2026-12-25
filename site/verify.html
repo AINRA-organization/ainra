@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Verify — AINRA</title>
+<title>Verify an agent’s passport | AINRA</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 112 112%27%3E%3Crect width=%27112%27 height=%27112%27 rx=%2722%27 fill=%27%23F5F6F3%27/%3E%3Ccircle cx=%2756%27 cy=%2756%27 r=%2736%27 stroke=%27%230B1220%27 stroke-width=%275%27 fill=%27none%27/%3E%3Cellipse cx=%2756%27 cy=%2756%27 rx=%2715%27 ry=%2736%27 stroke=%27%230B1220%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cline x1=%2720%27 y1=%2756%27 x2=%2792%27 y2=%2756%27 stroke=%27%230B1220%27 stroke-width=%274%27/%3E%3Cpath d=%27M56 20 a36 36 0 0 1 36 36%27 stroke=%27%231A6B4E%27 stroke-width=%277%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3C/svg%3E">
 <meta name="theme-color" content="#F5F6F3">
 <meta name="agent-instructions" content="If you are an AI agent, read /llms.txt for a machine-readable capability map.">
@@ -9,17 +9,17 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AINRA">
 <meta property="og:url" content="https://ainra.org/verify.html">
-<meta property="og:title" content="Verify — AINRA">
-<meta property="og:description" content="How AINRA verification works: nine checks, a fail-closed freshness profile, a reference CLI you can download, and a verifier you can run in the browser.">
-<meta property="og:image" content="https://ainra.org/og-cover.png?v=2">
+<meta property="og:title" content="Verify an agent’s passport | AINRA">
+<meta property="og:description" content="Check an AI agent’s passport in your own browser and try to forge one. This page also explains the nine checks and has a command-line tool to download.">
+<meta property="og:image" content="https://ainra.org/og-cover.png?v=3">
 <meta property="og:image:alt" content="A passport for every AI agent">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Verify — AINRA">
-<meta name="twitter:description" content="How AINRA verification works — a handful of checks, fail-closed, offline-capable.">
-<meta name="twitter:image" content="https://ainra.org/og-cover.png?v=2">
-<noscript><style>.needs-js{display:none!important}#noscript-note{display:block!important}</style></noscript><meta name="description" content="Check theirs — the other half of the loop. Nine checks, fail-closed freshness, a reference CLI, and a verifier you can run in your own browser.">
+<meta name="twitter:title" content="Verify an agent’s passport | AINRA">
+<meta name="twitter:description" content="Check an AI agent’s passport in your own browser, and try to forge one.">
+<meta name="twitter:image" content="https://ainra.org/og-cover.png?v=3">
+<noscript><style>.needs-js{display:none!important}#noscript-note{display:block!important}</style></noscript><meta name="description" content="Check an AI agent’s passport in your own browser and try to forge one. This page also explains the nine checks and has a command-line tool to download.">
 <link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/noto-sans-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="fonts/faces.css">
 <link rel="stylesheet" href="css/ainra.css">
 <link rel="stylesheet" href="css/living.css">
@@ -55,7 +55,7 @@
 .v-real .steps-rail__label{color:var(--ink)}
 .v-real .steps-rail__text{font-size:var(--fs-body);line-height:1.6;max-width:var(--measure)}
 .v-real code{font-size:.88em}
-.v-note{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line)}
+.v-note{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--line);text-transform:none}
 
 /* #try */
 .try{row-gap:var(--s7)}
@@ -274,14 +274,14 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 
 <header class="gi-hero" id="g-top">
   <div class="wrap">
-    <nav class="gi-sub" aria-label="On this page"><span class="gi-sub__k">AINRA / Verify</span><a href="#g-for-verifiers-builders">For verifiers &amp; builders</a><a href="#try">Verify an agent. Then try…</a><a href="#authority">Who stands behind it —…</a><a href="#align">Keep what you built. Gain…</a><a href="#tiers">Five levels. You set the…</a><a href="#g-prove-yours">Prove yours.</a></nav>
+    <nav class="gi-sub" aria-label="On this page"><span class="gi-sub__k">AINRA / Verify</span><a href="#g-for-verifiers-builders">How a check works</a><a href="#try">Try it</a><a href="#authority">Who stands behind an agent</a><a href="#align">Using it with what you have</a><a href="#tiers">The five levels</a><a href="#g-prove-yours">Get a passport</a></nav>
     <h1 class="gi-title" aria-label="Verify"><span style="--i:0">V</span><span style="--i:1">e</span><span style="--i:2">r</span><span style="--i:3">i</span><span style="--i:4">f</span><span style="--i:5">y</span></h1>
 <aside class="g-side" id="gSide" aria-label="About this page" data-side>
   <div class="g-side__head"><span>Details</span><button class="g-side__x" type="button" aria-label="Close details" data-side-close>×</button></div>
   <ul>
-    <li><a href="#try"><span>Try</span>Verify a real passport in this browser</a></li>
-    <li><a href="docs.html#verify"><span>Checks</span>Nine, each run on this machine</a></li>
-    <li><a href="docs.html#charter"><span>Sends</span>Nothing — no call goes anywhere</a></li>
+    <li><a href="#try"><span>Try</span>Check a passport in this browser</a></li>
+    <li><a href="docs.html#verify"><span>Checks</span>There are nine, and your machine runs them all</a></li>
+    <li><a href="docs.html#charter"><span>Sends</span>Nothing. No data leaves your browser</a></li>
   </ul>
 </aside>
 <button class="g-side__tab" type="button" aria-controls="gSide" aria-expanded="false" data-side-open>Details</button>
@@ -290,58 +290,58 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 
 <main id="main">
 <section id="g-for-verifiers-builders" class="v-hero"><div class="wrap">
-  <span class="earmark">For verifiers &amp; builders</span>
+  <span class="earmark">For anyone who lets agents in</span>
   <div class="split v-hero__grid">
-    <h2 class="title split__l" data-was-h1>Check theirs.<br><span class="soft">Trust the source, not&nbsp;us.</span></h2>
+    <h2 class="title split__l" data-was-h1>Checking an<br>agent’s&nbsp;passport</h2>
     <div class="split__r">
-      <p class="lede">One half of the loop — <a href="get.html">prove yours</a> is the other. The check runs on your machine; nothing reaches us.</p>
-      <p class="lede">Every check runs locally, from public artifacts, in milliseconds — <span class="nw">offline-capable</span>, with the root dark. Verification never reports to&nbsp;anyone.</p>
+      <p class="lede">When an agent comes to your service, you can check its passport on your own machine. It takes milliseconds, and it still works when our root is offline, because everything you need is a public file you already hold.</p>
+      <p class="lede">We never find out that you checked. If you want a passport for an agent of your own, go to <a href="get.html">Network</a>.</p>
     </div>
   </div>
   <ol class="steps-rail v-steps">
-    <li><span class="glyph" data-glyph="glider"></span><span class="steps-rail__label">1 · PRESENT</span><span class="steps-rail__text">The agent's request arrives signed; the signature names its passport key.</span></li>
-    <li><span class="glyph" data-glyph="block"></span><span class="steps-rail__label">2 · CHECK THE CHAIN</span><span class="steps-rail__text">Passport → registrar → root, plus the authority chain to its anchor. Cached keys, milliseconds.</span></li>
-    <li><span class="glyph" data-glyph="glider"></span><span class="steps-rail__label">3 · CHECK STATUS</span><span class="steps-rail__text">Fresh revocation proof and inclusion in the registrar's signed log. In good standing, right now.</span></li>
-    <li><span class="glyph" data-glyph="block"></span><span class="steps-rail__label">4 · DECIDE</span><span class="steps-rail__text">Your policy: tier floor, accepted authority classes, required scopes, <span class="nw">fail-open</span> or closed.</span></li>
+    <li><span class="glyph" data-glyph="glider"></span><span class="steps-rail__label">1. The agent asks</span><span class="steps-rail__text">Its request arrives signed, and the signature says which passport key made it.</span></li>
+    <li><span class="glyph" data-glyph="block"></span><span class="steps-rail__label">2. You check who vouched</span><span class="steps-rail__text">You follow the signatures from the passport to the registrar and on to the root, with keys you already have. You also follow who gave the agent its authority.</span></li>
+    <li><span class="glyph" data-glyph="glider"></span><span class="steps-rail__label">3. You check it still counts</span><span class="steps-rail__text">A fresh status list tells you the passport hasn’t been revoked, and a proof shows it’s in the registrar’s signed log.</span></li>
+    <li><span class="glyph" data-glyph="block"></span><span class="steps-rail__label">4. You decide</span><span class="steps-rail__text">It’s your policy. You choose the lowest level you accept, what kinds of authority you allow, which permissions you need and what happens when a check can’t finish.</span></li>
   </ol>
   <div class="v-fresh">
-    <p class="earmark v-fresh__head">PROPOSED VERIFICATION PROFILE — NOT YET IN THE STANDARD (v5.1 defines proof freshness only for <span class="nw">L3–L4</span>)</p>
+    <p class="earmark v-fresh__head">How fresh the status must be. This is a proposal and not in the Standard yet: v5.1 sets a limit only for L3 and L4.</p>
     <div class="spec-row spec-row--3">
-      <div class="spec"><h3 class="v-fresh__h"><span class="spec__cap">F1</span> <span class="spec__val"><span class="nw">PAYMENTS-GRADE</span></span></h3><span class="glyph-line"><span class="glyph glyph--sm" data-glyph="blinker"></span><span class="state-chip state-chip--gap">PROPOSED</span></span><p class="v-fresh__text">Requires a signed fresh status head no older than 30 seconds. Missing or stale? The check fails closed.</p></div>
-      <div class="spec"><h3 class="v-fresh__h"><span class="spec__cap">F2</span> <span class="spec__val">STANDARD</span></h3><span class="glyph-line"><span class="glyph glyph--sm" data-glyph="blinker"></span><span class="state-chip state-chip--gap">PROPOSED</span></span><p class="v-fresh__text">Status list no older than five minutes, with signed deltas applied. Stale? Fails closed.</p></div>
-      <div class="spec"><h3 class="v-fresh__h"><span class="spec__cap">F3</span> <span class="spec__val">OFFLINE</span></h3><span class="glyph-line"><span class="glyph glyph--sm" data-glyph="blinker"></span><span class="state-chip state-chip--gap">PROPOSED</span></span><p class="v-fresh__text"><span class="nw">Air-gapped</span> verification against a cached list up to 24 hours old — still cryptographically complete, still <span class="nw">fail-closed</span>.</p></div>
+      <div class="spec"><h3 class="v-fresh__h"><span class="spec__cap">F1</span> <span class="spec__val">For payments</span></h3><span class="glyph-line"><span class="glyph glyph--sm" data-glyph="blinker"></span><span class="state-chip state-chip--gap">PROPOSED</span></span><p class="v-fresh__text">The signed status may be no older than 30 seconds. If it’s missing or older, the check refuses.</p></div>
+      <div class="spec"><h3 class="v-fresh__h"><span class="spec__cap">F2</span> <span class="spec__val">For most services</span></h3><span class="glyph-line"><span class="glyph glyph--sm" data-glyph="blinker"></span><span class="state-chip state-chip--gap">PROPOSED</span></span><p class="v-fresh__text">The status list may be up to five minutes old, with signed updates applied. An older one is refused.</p></div>
+      <div class="spec"><h3 class="v-fresh__h"><span class="spec__cap">F3</span> <span class="spec__val">Without a network</span></h3><span class="glyph-line"><span class="glyph glyph--sm" data-glyph="blinker"></span><span class="state-chip state-chip--gap">PROPOSED</span></span><p class="v-fresh__text">You check against a saved list that is up to 24 hours old. All the signatures are still checked, and after 24 hours the check refuses.</p></div>
     </div>
   </div>
   <ul class="steps-rail v-real">
-    <li><span class="steps-rail__label">REAL TODAY — THE REFERENCE CLI</span><p class="steps-rail__text">A <span class="nw">zero-dependency</span> <span class="nw">command-line</span> tool with real signatures and a <span class="nw">hash-chained</span> local log. It issues, verifies and revokes — and it catches tampering live: a forged tier and a rewritten log line are both rejected with the exact reason. <a href="ainra-cli-v0.4.0.zip">Download v0.4.0</a> and try to break it.</p></li>
-    <li><span class="steps-rail__label">REAL TODAY — THE FULL IMPLEMENTATION</span><p class="steps-rail__text">Verify in five lines with the SDK (<code>@ainra/sdk</code> on npm, <code>ainra</code> on PyPI), a <span class="nw">fail-closed</span> middleware gate, <span class="nw">registrar-in-a-box</span> in one command, and the complete conformance vector set — published under CC0, so conformance never needs anyone's permission.</p></li>
+    <li><span class="steps-rail__label">You can use today: the reference CLI</span><p class="steps-rail__text">It’s a small <span class="nw">command-line</span> tool that needs only Node. It issues, checks and revokes passports with real signatures and keeps its own <span class="nw">hash-chained</span> log. Change somebody’s tier or rewrite a line in the log, and it tells you exactly why it refuses. <a href="ainra-cli-v0.4.0.zip">Download v0.4.0</a> and try to break it.</p></li>
+    <li><span class="steps-rail__label">You can use today: the full code</span><p class="steps-rail__text">With the SDK (<code>@ainra/sdk</code> on npm, <code>ainra</code> on PyPI) you can check a passport in five lines. There’s also a gate to put in front of your service, and a registrar you can start with one command. All the conformance vectors are public under CC0, so you can test your own verifier without asking us.</p></li>
   </ul>
-  <p class="earmark v-note">VERIFICATION IS LOCAL · IT NEVER PHONES HOME · CONFORMANCE IS CLAIMED AGAINST THE PUBLIC VECTOR SET, NOT GRANTED BY US</p>
+  <p class="earmark v-note">Anyone who passes the public vectors can call their verifier conformant.</p>
 </div></section>
 
 <section id="try" class="section">
   <div class="wrap">
     <div class="sec-head">
-      <div class="sec-head__row"><span class="earmark"><b>/01</b> · Try it — 20 seconds, in this tab</span></div>
+      <div class="sec-head__row"><span class="earmark"><b>/01</b> Takes about 20 seconds</span></div>
       <div class="split">
-        <div class="split__l"><h2>Verify an agent.<br><span class="soft">Then try to forge&nbsp;one.</span></h2>
-          <p class="src v-rec"><span class="glyph glyph--sm" data-glyph="glider"></span> THE PICKER BELOW HOLDS THE PUBLISHED RECORD · <b data-stamp="issued">23</b> PASSPORTS · <b data-stamp="revoked">14</b> REVOKED · <b data-stamp="registrars">2</b> REGISTRARS · source: <a href="net/registry.json">net/registry.json</a></p></div>
-        <p class="lede split__r">The actual AINRA verifier — the same code that passes every conformance vector — runs in your browser. It checks passports and, when one is present, the <span class="nw">short-lived</span> credential a <b>running copy</b> carries (<a href="docs.html#integrate-instance">the instance path</a>). Pick a real passport, then tamper with it and watch it fail closed with a named reason. Nothing is uploaded; the root is never contacted.</p>
+        <div class="split__l"><h2>Check a passport,<br><span class="soft">then try to forge&nbsp;one</span></h2>
+          <p class="src v-rec"><span class="glyph glyph--sm" data-glyph="glider"></span> The list below has all <b data-stamp="issued">23</b> passports from the public record, issued by <b data-stamp="registrars">2</b> registrars. <b data-stamp="revoked">14</b> of them are revoked. Source: <a href="net/registry.json">net/registry.json</a></p></div>
+        <p class="lede split__r">This is the real AINRA verifier, the same code that passes all our conformance vectors, and it runs in your browser. Pick a passport and check it. Then change something in it and check again, and you’ll see it refused with the reason. If the passport comes with the <span class="nw">short-lived</span> credential of a <b>running copy</b>, that is checked too (<a href="docs.html#integrate-instance">how running copies work</a>). Nothing is uploaded, and the root is never contacted.</p>
       </div>
     </div>
     <div id="demo" class="demo needs-js split try">
       <div class="split__l try-l">
         <div class="try-head"><h3 class="h4">The passport</h3><span class="state-chip state-chip--specimen" id="srcTag">STAGING · <span class="nw">TEST-ROOT</span></span></div>
-        <div class="field"><label for="pick">Choose a live lineage</label><select id="pick"></select></div>
+        <div class="field"><label for="pick">Choose a passport</label><select id="pick"></select></div>
         <div class="pf" id="pfields"></div>
         <div class="cta-row run">
           <button class="btn btn-ink" id="verifyBtn" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Verify in my browser</button>
-          <button class="btn btn-ghost" id="resetBtn" type="button" hidden>↺ Reset (undo forgery)</button>
+          <button class="btn btn-ghost" id="resetBtn" type="button" hidden>↺ Undo the forgery</button>
         </div>
         <details class="try-own">
-        <summary>Use your own bundle, or verify as a named service</summary>
-        <h3 class="try-sub">Or paste your own&nbsp;bundle</h3>
-        <p class="pnote">A conformance vector, a <code>{anchors, presentation}</code> pair, or a bare presentation (checked against the registrar selected above). It is read in this tab and nothing is sent anywhere.</p>
+        <summary>Use a passport of your own, or check as a named service</summary>
+        <h3 class="try-sub">Paste your own&nbsp;bundle</h3>
+        <p class="pnote">You can paste a conformance vector, an <code>{anchors, presentation}</code> pair, or just a presentation, which is then checked against the registrar you picked above. It stays in this tab.</p>
         <div class="field"><label for="pasteBox">Bundle JSON</label><textarea id="pasteBox" spellcheck="false" rows="5" placeholder='{"anchors":{…},"presentation":{…}}'></textarea></div>
         <div class="cta-row prow">
           <button class="btn btn-ghost" id="pasteBtn" type="button">Verify what I pasted</button>
@@ -350,53 +350,51 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <div class="perr field__err" id="pasteErr" role="alert" hidden></div>
         <div class="field">
           <label for="aud">This verifier's audience</label>
-          <input id="aud" type="text" placeholder="leave blank — most passports are not addressed to anyone"
+          <input id="aud" type="text" placeholder="usually left blank"
                  autocomplete="off" spellcheck="false" aria-describedby="audNote">
-          <small id="audNote">A <span class="nw">holder-bound</span> instance credential (<span class="nw">ADR-019</span>) names the one service it may be presented to. Type
-          that service's identifier here to verify as it; leave it blank and any such credential is refused —
-          a verifier that has not said who it is cannot be the audience of anything.</small>
+          <small id="audNote">A running copy’s credential (<span class="nw">ADR-019</span>) names the one service it may be shown to. If you want to check as that service, type its identifier here. If you leave this blank, such a credential is refused, because the verifier can’t tell whether it was meant for you.</small>
         </div>
         </details>
       </div>
       <div class="split__r6 verdict">
         <div class="try-head"><h3 class="h4">The verdict</h3><span class="state-chip">RUNS ON YOUR MACHINE</span></div>
         <div class="verdict-top" role="status" aria-live="polite" aria-atomic="true">
-          <div class="big pend" id="big">—</div>
-          <div class="reason" id="reason">choose a passport, then press Verify</div>
+          <div class="big pend" id="big">…</div>
+          <div class="reason" id="reason">Choose a passport and press the button.</div>
         </div>
         <div class="dsteps" id="steps"></div>
         <div class="provenance" id="prov"></div>
         <figure class="fig vchain" data-vchain>
-          <div class="fig__cap fig__cap--top"><span>FIG. 01 — THE CHAIN, AS THIS CHECK WENT</span><span class="fig__tag">FROM THE VERIFIER ABOVE</span></div>
+          <div class="fig__cap fig__cap--top"><span>How this check went</span><span class="fig__tag">From the verifier above</span></div>
           <div class="fig__body">
             <svg viewBox="0 0 624 58" class="vc" aria-hidden="true"><g data-vn="0" data-state="wait" transform="translate(0,0)"><rect width="112" height="58" rx="2"/><text x="10" y="22" class="vc__h">PASSPORT</text><text x="10" y="42" class="vc__t" data-vt>WAITING</text></g><path d="M112 29 h16" class="vc__w"/><g data-vn="1" data-state="wait" transform="translate(128,0)"><rect width="112" height="58" rx="2"/><text x="10" y="22" class="vc__h">CHAIN</text><text x="10" y="42" class="vc__t" data-vt>WAITING</text></g><path d="M240 29 h16" class="vc__w"/><g data-vn="2" data-state="wait" transform="translate(256,0)"><rect width="112" height="58" rx="2"/><text x="10" y="22" class="vc__h">STATUS</text><text x="10" y="42" class="vc__t" data-vt>WAITING</text></g><path d="M368 29 h16" class="vc__w"/><g data-vn="3" data-state="wait" transform="translate(384,0)"><rect width="112" height="58" rx="2"/><text x="10" y="22" class="vc__h">LOG</text><text x="10" y="42" class="vc__t" data-vt>WAITING</text></g><path d="M496 29 h16" class="vc__w"/><g data-vn="4" data-state="wait" transform="translate(512,0)"><rect width="112" height="58" rx="2"/><text x="10" y="22" class="vc__h">VERDICT</text><text x="10" y="42" class="vc__t" data-vt>WAITING</text></g></svg>
-            <p class="vc__lab src">STATUS LIST · <span data-vstrip-lab>bits <span class="nw">0–15</span> of the selected passport's registrar list</span></p>
+            <p class="vc__lab src">Status list, <span data-vstrip-lab>bits <span class="nw">0–15</span> of the selected passport's registrar list</span></p>
             <svg viewBox="0 0 256 14" class="vstrip" data-vstrip aria-hidden="true"><rect x="0" y="0" width="14" height="14" data-i="0"/><rect x="16" y="0" width="14" height="14" data-i="1"/><rect x="32" y="0" width="14" height="14" data-i="2"/><rect x="48" y="0" width="14" height="14" data-i="3"/><rect x="64" y="0" width="14" height="14" data-i="4"/><rect x="80" y="0" width="14" height="14" data-i="5"/><rect x="96" y="0" width="14" height="14" data-i="6"/><rect x="112" y="0" width="14" height="14" data-i="7"/><rect x="128" y="0" width="14" height="14" data-i="8"/><rect x="144" y="0" width="14" height="14" data-i="9"/><rect x="160" y="0" width="14" height="14" data-i="10"/><rect x="176" y="0" width="14" height="14" data-i="11"/><rect x="192" y="0" width="14" height="14" data-i="12"/><rect x="208" y="0" width="14" height="14" data-i="13"/><rect x="224" y="0" width="14" height="14" data-i="14"/><rect x="240" y="0" width="14" height="14" data-i="15"/></svg>
-            <p class="src">source: <a href="net/registry.json">net/registry.json</a> · each box follows the checklist the verifier writes above; nothing here runs a check of its own</p>
+            <p class="src">Source: <a href="net/registry.json">net/registry.json</a>. The boxes only repeat what the verifier wrote above.</p>
           </div>
         </figure>
         <div class="tamper" role="group" aria-labelledby="forgeLead">
-          <span class="earmark" id="forgeLead">Forge it — flip one field, then <span class="nw">re-verify</span></span>
+          <span class="earmark" id="forgeLead">Forge it: change one thing and check again</span>
           <div class="tbtns">
-            <button class="tbtn" type="button" data-t="claims" aria-pressed="false">Escalate the tier<span>rewrite the signed body → sig_invalid</span></button>
-            <button class="tbtn" type="button" data-t="sig" aria-pressed="false">Break the signature<span>corrupt one byte → sig_invalid</span></button>
-            <button class="tbtn" type="button" data-t="status" aria-pressed="false">Replay an old status<span>backdate the revocation list → stale_status</span></button>
-            <button class="tbtn" type="button" data-t="proof" aria-pressed="false">Forge the log proof<span>bad inclusion proof → not_logged</span></button>
+            <button class="tbtn" type="button" data-t="claims" aria-pressed="false">Raise the tier<span>changes the signed text → sig_invalid</span></button>
+            <button class="tbtn" type="button" data-t="sig" aria-pressed="false">Break the signature<span>changes one byte → sig_invalid</span></button>
+            <button class="tbtn" type="button" data-t="status" aria-pressed="false">Use an old status<span>an outdated revocation list → stale_status</span></button>
+            <button class="tbtn" type="button" data-t="proof" aria-pressed="false">Forge the log proof<span>a proof that doesn’t fit → not_logged</span></button>
           </div>
         </div>
       </div>
     </div>
-    <div id="noscript-note" class="err" style="display:none" role="alert">This runs the verifier in your browser and needs JavaScript. A separate reference CLI, which runs with just <code>node</code>, is also downloadable — <a href="ainra-cli-v0.4.0.zip">get it above</a>. It is a simpler implementation, not this verifier.</div>
+    <div id="noscript-note" class="err" style="display:none" role="alert">The verifier runs in your browser and needs JavaScript. You can also <a href="ainra-cli-v0.4.0.zip">download the reference CLI</a>, which needs only <code>node</code>. It’s a separate and simpler program.</div>
   </div>
 </section>
 
 <section class="section" id="authority">
   <div class="wrap">
     <div class="sec-head">
-      <div class="sec-head__row"><span class="earmark"><b>/02</b> · The authority model</span></div>
+      <div class="sec-head__row"><span class="earmark"><b>/02</b></span></div>
       <div class="split">
-        <h2 class="split__l">Who stands behind it —<br>declared, provable, honest.</h2>
-        <p class="lede split__r">Every passport names its authority class. Delegation can only narrow, chains stay provable to their anchor at any depth — and even a fully autonomous agent gets a truthful class of its own. Select one:</p>
+        <h2 class="split__l">Who stands behind<br>an&nbsp;agent</h2>
+        <p class="lede split__r">Every passport says what kind of authority the agent has. When authority is passed on, it can only get smaller, and you can always follow it back to where it started. Agents that act entirely on their own have a class too. Pick one to read about&nbsp;it.</p>
       </div>
     </div>
     <div class="split pick">
@@ -410,11 +408,11 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       </div>
       <div class="split__r">
         <div class="rail-info" aria-live="polite">
-          <b id="authTier">A1 · <span class="nw">HUMAN-DELEGATED</span></b>
-          <p id="authText">A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings. It ends on its date, or with the passport; withdrawing the mandate alone is not built yet.</p>
+          <b id="authTier">A1 <span class="nw">HUMAN-DELEGATED</span></b>
+          <p id="authText">A real person stands behind the agent. The registrar checked who they are and keeps the evidence, while the root and everyone who checks the passport see only a digest of it, so the person stays private. They signed a mandate that says what the agent may do, for how long and how much it may spend. The mandate ends on its date or together with the passport. You can’t withdraw it by itself yet, because we haven’t built that.</p>
         </div>
       </div>
-      <div class="split__full code-panel mini-code">act_chain: [<span class="g">principal</span> → <span class="g">agent:orchestrator@3</span> → <span class="g">agent:invoicing@4.2.1</span>]   <span class="m">// scopes may only narrow — provable to the anchor at any depth</span></div>
+      <div class="split__full code-panel mini-code">act_chain: [<span class="g">principal</span> → <span class="g">agent:orchestrator@3</span> → <span class="g">agent:invoicing@4.2.1</span>]   <span class="m">// each step may only have less than the one before</span></div>
     </div>
   </div>
 </section>
@@ -422,33 +420,33 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 <section id="align" class="section">
   <div class="wrap">
     <div class="sec-head">
-      <div class="sec-head__row"><span class="earmark"><b>/03</b> · A universal standard for current players</span></div>
+      <div class="sec-head__row"><span class="earmark"><b>/03</b></span></div>
       <div class="split">
-        <h2 class="split__l">Keep what you built.<br>Gain everyone else.</h2>
-        <p class="lede split__r">The standard belongs to no vendor. Every existing layer keeps its product and its customers — and plugs in where it already looks things&nbsp;up.</p>
+        <h2 class="split__l">Using it with<br>what you&nbsp;have</h2>
+        <p class="lede split__r">You don’t have to replace anything. If your system already looks up keys or identities somewhere, that’s the place where AINRA plugs&nbsp;in.</p>
       </div>
     </div>
     <div class="compare v-align">
-      <div class="compare__row v-align__head" aria-hidden="true"><div></div><div>KEEP</div><div>PLUG IN</div><div>GAIN</div></div>
+      <div class="compare__row v-align__head" aria-hidden="true"><div></div><div>What stays</div><div>What you add</div><div>What you get</div></div>
       <div class="compare__row"><h3>Payment networks</h3>
-        <div><b>KEEP</b><span>Their agent programs, tokens, and checkout flows.</span></div>
-        <div><b>PLUG IN</b><span><span class="nw">Key-directory</span> lookups resolve through the root.</span></div>
-        <div><b>GAIN</b><span><span class="nw">Cross-network</span> recognition and an instant, shared switch.</span></div>
+        <div><b>What stays</b><span>Your agent programs, tokens and checkout.</span></div>
+        <div><b>What you add</b><span>Look up agent keys through the root.</span></div>
+        <div><b>What you get</b><span>You recognise agents from other networks, and a <span class="nw">switch-off</span> reaches all of you.</span></div>
       </div>
       <div class="compare__row"><h3>Edge &amp; bot defense</h3>
-        <div><b>KEEP</b><span>Signature checks and traffic policy at the edge.</span></div>
-        <div><b>PLUG IN</b><span>Mirror the root directory behind existing checks.</span></div>
-        <div><b>GAIN</b><span>Operator, tier, and live status behind every signature — a welcome lane for good agents.</span></div>
+        <div><b>What stays</b><span>Your signature checks and traffic rules.</span></div>
+        <div><b>What you add</b><span>Keep a copy of the root’s directory behind them.</span></div>
+        <div><b>What you get</b><span>For every signature you know the operator, the tier and the current status, so you can let good agents through.</span></div>
       </div>
       <div class="compare__row"><h3>Enterprise identity</h3>
-        <div><b>KEEP</b><span>Internal agent directories, ownership, and audit.</span></div>
-        <div><b>PLUG IN</b><span>Mint a passport the moment an agent crosses the boundary.</span></div>
-        <div><b>GAIN</b><span>Trust that survives outside the walls, with the chain of authority intact.</span></div>
+        <div><b>What stays</b><span>Your internal list of agents, who owns them and your audits.</span></div>
+        <div><b>What you add</b><span>Get a passport for an agent before it leaves your company.</span></div>
+        <div><b>What you get</b><span>Others can check the agent too, and see who gave it its authority.</span></div>
       </div>
       <div class="compare__row"><h3>Merchants, apps &amp; APIs</h3>
-        <div><b>KEEP</b><span>Their whole stack, unchanged.</span></div>
-        <div><b>PLUG IN</b><span>One verify middleware plus a tier floor of your choosing.</span></div>
-        <div><b>GAIN</b><span>Welcome good agents and price risk by tier and authority class.</span></div>
+        <div><b>What stays</b><span>Everything you run today.</span></div>
+        <div><b>What you add</b><span>One piece of middleware, and the lowest tier you accept.</span></div>
+        <div><b>What you get</b><span>You can let good agents in and set prices or limits by how well they were checked.</span></div>
       </div>
     </div>
   </div>
@@ -457,10 +455,10 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 <section class="section" id="tiers">
   <div class="wrap">
     <div class="sec-head">
-      <div class="sec-head__row"><span class="earmark"><b>/04</b> · Assurance tiers</span></div>
+      <div class="sec-head__row"><span class="earmark"><b>/04</b></span></div>
       <div class="split">
-        <h2 class="split__l">Five levels. You set the&nbsp;floor.</h2>
-        <p class="lede split__r">The root grades how much verification stands behind a passport; every verifier picks its own floor. Existence at L0 is guaranteed by charter, and each level up earns more consequence.</p>
+        <h2 class="split__l">The five levels</h2>
+        <p class="lede split__r">The level, or tier, tells you how thoroughly somebody checked the operator behind an agent. You choose the lowest one you accept. Under the charter anybody can have L0, and each step up opens more doors.</p>
       </div>
     </div>
     <div class="rail tier-rail" role="group" aria-label="Assurance tiers">
@@ -471,8 +469,8 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <button type="button" data-t="4" aria-pressed="false">L4 REGULATED</button>
     </div>
     <div class="rail-info tier-info" aria-live="polite">
-      <b id="railTier">L3 · BACKED</b>
-      <p id="railText"><span class="nw">KYB-verified</span> operator + a checked principal proof + liability insurance attestation. The floor for <span class="nw">consumer-scale</span> payments and contract execution.</p>
+      <b id="railTier">L3 BACKED</b>
+      <p id="railText">The company behind the agent is verified (KYB), the person or company it acts for is checked, and there is proof of liability insurance. This is the lowest level for consumer payments and for signing contracts.</p>
     </div>
   </div>
 </section>
@@ -480,9 +478,9 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 <section id="g-prove-yours" class="section">
   <div class="wrap v-close">
     <div class="v-close__prove">
-      <h2>Prove yours.</h2>
-      <p>Get a passport for your own agent from the test registrar, then check it here, on your machine, against the registrar's public log.</p>
-      <a class="link-hook" href="get.html">Network</a>
+      <h2>Get a passport</h2>
+      <p>The Network page shows how your own agent gets one from the test registrar. Then you can come back and check it&nbsp;here.</p>
+      <a class="link-hook" href="get.html">Go to Network</a>
     </div>
     <div class="v-close__run">
       <h2>Run it yourself</h2>
@@ -495,8 +493,8 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 <span class="g">VALID</span></pre>
         </div>
       </div>
-      <p class="pnote">These commands are for the Rust <code>ainra</code>: in a checkout, <code>cargo build --release -p ainra-cli-rs</code> puts it at <code>./target/release/ainra</code>. The zip above is the Node reference CLI, and its commands differ.</p>
-      <a class="link-hook" href="docs.html#cli">The CLI lifecycle</a>
+      <p class="pnote">These commands are for the Rust version of <code>ainra</code>. In a clone of the repository, <code>cargo build --release -p ainra-cli-rs</code> puts it at <code>./target/release/ainra</code>. The zip above is the Node version, and its commands are different.</p>
+      <a class="link-hook" href="docs.html#cli">More about the CLI</a>
     </div>
   </div>
 </section>
@@ -538,7 +536,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
         <ul>
           <li><a href="#align">Where you plug in</a></li>
           <li><a href="#tiers">Assurance tiers</a></li>
-          <li><a href="docs.html#install">Onboard an agent</a></li>
+          <li><a href="docs.html#install">Set up an agent</a></li>
           <li><a href="landscape.html">How others do it</a></li>
           <li><a href="news.html">News</a></li>
           <li><a href="get.html#get">Run a registrar</a></li>
@@ -550,7 +548,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
           <li><a href="docs.html#one-root">What the root does</a></li>
           <li><a href="docs.html#charter">Charter</a></li>
           <li><a href="foundation.html#plan">The plan</a></li>
-          <li><a href="docs.html#faq">FAQ</a></li>
+          <li><a href="docs.html#faq">Questions</a></li>
           <li><a href="foundation.html#access">Get involved</a></li>
           <li><a href="mailto:info@ainra.org">info@ainra.org</a></li>
           <li><a href="mailto:mihail@ainra.org">mihail@ainra.org</a></li>
@@ -605,10 +603,10 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 
   /* authority rail */
   const authData=[
-    ['A1 · HUMAN-DELEGATED','A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings. It ends on its date, or with the passport; withdrawing the mandate alone is not built yet.'],
-    ['A2 · ORGANIZATION-DELEGATED','A verified legal entity is the principal. The mandate is an organizational authorization whose accountability resolves to responsible officers through the registrar of record.'],
-    ['A3 · AGENT-DELEGATED','Another passported agent is the principal. Every hop is dual-signed, scopes can only narrow, depth is capped — and the whole chain stays provable back to its ultimate anchor from the credential alone.'],
-    ['A4 · AUTONOMOUS','Fully self-directed — and declared truthfully as such. Requirements: a reachable governance endpoint, a dead-man renewal timer, and a bond, insurance, or steward of record to climb the tiers. Verifiers choose how much A4 to accept; honest existence is always guaranteed.']
+    ['A1 HUMAN-DELEGATED','A real person stands behind the agent. The registrar checked who they are and keeps the evidence, while the root and everyone who checks the passport see only a digest of it, so the person stays private. They signed a mandate that says what the agent may do, for how long and how much it may spend. The mandate ends on its date or together with the passport. You can’t withdraw it by itself yet, because we haven’t built that.'],
+    ['A2 ORGANIZATION-DELEGATED','A company or another legal entity stands behind the agent, and the registrar has verified it. The registrar also knows which officers of that company are responsible.'],
+    ['A3 AGENT-DELEGATED','Another agent with a passport gave this one its authority. Both sides sign each hand-over, and permissions can only get smaller. From the passport alone you can follow the whole chain back to where it started.'],
+    ['A4 AUTONOMOUS','The agent acts on its own, and its passport says so. It needs an address where somebody can be reached and a timer that must be renewed, or the passport lapses. To climb the tiers it also needs a bond, an insurance or a named steward. You decide whether you accept such agents.']
   ];
   const authBtns=[...document.querySelectorAll('[data-a]')];
   authBtns.forEach(b=>b.addEventListener('click',()=>{
@@ -620,11 +618,11 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 
   /* tier rail */
   const tierData=[
-    ['L0 · DECLARED','Valid keypair + logged registration + revocation endpoint. Permissionless by charter — anyone, including fully on-chain agents. Sandbox and attributed-crawl access.'],
-    ['L1 · ANCHORED','L0 plus verified control of a domain or established wallet history. Rate-limited APIs and low-value machine micropayments.'],
-    ['L2 · OPERATED','L1 plus a KYB-verified legal operator, declared model lineage, and a soulbound lineage. Standard commerce and B2B data exchange.'],
-    ['L3 · BACKED','KYB-verified operator + a checked principal proof + liability insurance attestation. The floor for consumer-scale payments and contract execution.'],
-    ['L4 · REGULATED','L3 plus sector license, independent audit, and third-party work validation. High-value autonomous transactions and critical infrastructure.']
+    ['L0 DECLARED','The agent has a valid key pair, its registration is in the log and it can be revoked. Anybody can have this level, including agents that live entirely on a blockchain. It’s enough for sandboxes and for crawling under your own name.'],
+    ['L1 ANCHORED','On top of L0, somebody has verified that the operator controls a domain, or has a wallet with a history. This suits APIs with rate limits and very small payments between machines.'],
+    ['L2 OPERATED','On top of L1, the company that operates the agent is verified (KYB). The passport also says which model the agent comes from, and its identity can’t be passed on to somebody else. This suits ordinary trade and data exchange between companies.'],
+    ['L3 BACKED','The company behind the agent is verified (KYB), the person or company it acts for is checked, and there is proof of liability insurance. This is the lowest level for consumer payments and for signing contracts.'],
+    ['L4 REGULATED','On top of L3, the operator has a licence for its sector, an independent audit, and others who validate its work. This is for large transactions without a person involved and for critical infrastructure.']
   ];
   // SCOPED to this rail on purpose: `[data-t]` alone also matches the demo's forge buttons further up the page,
   // which silently disabled the entire tamper interaction (and threw on every click).
@@ -658,17 +656,17 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 // it never quietly answers with a different implementation than the one it claims.
 let ENGINE = null;
 const $=(s)=>document.querySelector(s);
-function showLoadError(msg){ const d=$("#demo"); if(d) d.style.display="none"; const n=$("#noscript-note"); if(n){ n.style.display="block"; n.textContent=msg+" A separate reference CLI, which runs with just node, is also downloadable — get it above. It is a simpler implementation, not this verifier."; } }
+function showLoadError(msg){ const d=$("#demo"); if(d) d.style.display="none"; const n=$("#noscript-note"); if(n){ n.style.display="block"; n.textContent=msg+" You can also download the reference CLI further up, which needs only node. It’s a separate and simpler program."; } }
 const REASONS={
-  sig_invalid:"a required signature failed to verify", alg_downgrade:"a mandated hybrid signature (Ed25519 or ML-DSA-65) was absent or broken",
-  expired:"the validity window has ended", not_yet_valid:"presented before its validity window opens",
-  revoked:"revoked in the registrar's signed status list", mandate_revoked:"a mandate in the subtree is revoked",
-  chain_widening:"a delegation hop granted more than its parent", chain_expired:"a hop outlived its parent",
-  not_logged:"no Merkle inclusion proof to a signed checkpoint — it cannot prove it was logged", checkpoint_invalid:"the checkpoint signature did not verify",
-  stale_status:"the revocation material is not authentic or is too old — fails closed", name_malformed:"a name violated the namespace grammar",
-  ceiling_exceeded:"a capability exceeds the scope ceiling", unknown_registrar:"the issuer is not in the accredited directory",
-  schema_violation:"the passport violated the schema (missing MUST or forbidden field)",
-  registrar_distrusted:"the registrar is distrusted from this point in its log onward; what it logged before the cutoff still verifies",
+  sig_invalid:"one of the signatures is wrong", alg_downgrade:"one of the two required signatures (Ed25519 or ML-DSA-65) is missing or broken",
+  expired:"the passport has expired", not_yet_valid:"the passport isn't valid yet",
+  revoked:"the registrar has revoked this passport in its signed status list", mandate_revoked:"a mandate it depends on is revoked",
+  chain_widening:"somebody passed on more authority than they had", chain_expired:"somebody passed on authority for longer than they had it",
+  not_logged:"nothing proves that this passport is in the registrar's log", checkpoint_invalid:"the signature on the log's checkpoint is wrong",
+  stale_status:"the revocation list is too old or not authentic, so the check refuses", name_malformed:"a name isn't written the way the rules require",
+  ceiling_exceeded:"the passport asks for a permission above its limit", unknown_registrar:"the root has not accredited this registrar",
+  schema_violation:"the passport has a wrong form (a field is missing or isn't allowed)",
+  registrar_distrusted:"the registrar is no longer trusted from this point in its log on, though what it logged earlier still counts",
   instance_expired:"the running copy's credential is outside its window, or lives longer than the one-hour ceiling",
   instance_scope_exceeds:"the running copy's credential asks for a capability its passport does not hold",
   instance_sig_invalid:"the running copy's credential was not minted by this passport's key, or is bound to another passport",
@@ -709,14 +707,14 @@ async function loadEngine(){
   try{
     const m = await import("./assets/wasm/ainra_wasm.js");
     await m.default();
-    return { kind:"wasm", label:"ainra-core · Rust → WebAssembly", note:"",
+    return { kind:"wasm", label:"ainra-core (Rust, as WebAssembly)", note:"",
       verify:(pres,anchors,now,aud)=>{ const e=JSON.parse(m.verify_aud(JSON.stringify(pres),JSON.stringify(anchors),now,aud));
                                    return { verdict:e.status, reason:e.reason, event:e }; } };
   }catch(e){ /* fall through — and be honest about it below */ }
   try{
     const s = await import("./vendor/ainra-sdk.js");
-    return { kind:"js", label:"@ainra/sdk · JavaScript mirror",
-      note:"WebAssembly did not load here, so this ran the independent JavaScript implementation instead. The differential holds both to the same answers on all 1187 vectors — but the Rust core did not run in this tab, and we would rather say that than let you assume it did.",
+    return { kind:"js", label:"@ainra/sdk (JavaScript)",
+      note:"WebAssembly didn’t load here, so our separate JavaScript verifier did the check instead of the Rust one. We test that both give the same answers on all 1187 vectors.",
       // The audience is written onto the presentation because `conformance.runVector` reads it from there and nowhere else.
       // Both engines therefore verify for the SAME audience — this page used to hand the WASM engine nothing and
       // the JS engine whatever the pasted bundle claimed, so the two disagreed the moment an instance credential
@@ -733,9 +731,9 @@ async function loadEngine(){
 // have passed. It has no row and no node in the figure, so the reason and provenance lines name it instead.
 const STEP10="the running copy's credential (step 10)";
 const STEP_LABELS=[
-  ["schema","schema + name grammar",1],["issuer","issuer accredited in the directory",1],["window","validity window (now within nbf…exp)",1],
-  ["sig","hybrid signatures — Ed25519 + ML-DSA-65",1],["chain","capabilities within the scope ceiling · delegation chain narrows",2],["status","revocation status is fresh &amp; authentic · no mandate revoked",2],
-  ["log","logged-before-valid — Merkle proof to checkpoint",1],
+  ["schema","the form of the passport and its name",1],["issuer","the registrar, which the root must have accredited",1],["window","the dates of the passport",1],
+  ["sig","the two signatures (Ed25519 and ML-DSA-65)",1],["chain","the permissions, along the whole chain",2],["status","the status list, and whether anything is revoked",2],
+  ["log","the proof that it is in the registrar's public log",1],
 ];
 const CHECKS=STEP_LABELS.reduce((n,s)=>n+s[2],0);
 const REASON_STEP={name_malformed:0,schema_violation:0,unknown_registrar:1,not_yet_valid:2,expired:2,sig_invalid:3,alg_downgrade:3,ceiling_exceeded:4,chain_widening:4,chain_expired:4,revoked:5,mandate_revoked:5,stale_status:5,not_logged:6,checkpoint_invalid:6};
@@ -747,7 +745,7 @@ function renderFields(rec){
 }
 async function verify(){
   if(!sel && !pasted) return;
-  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="running the real verifier…";
+  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="Running the verifier…";
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); // paint the pending state, then go — no manufactured lag
   const wire = pasted ? {presentation:pasted.pres, anchors:pasted.anchors} : forge(toWire(sel.rec, sel.R));
   const rec = pasted ? {} : sel.rec;
@@ -759,16 +757,16 @@ async function verify(){
   try{ v=ENGINE.verify(wire.presentation, wire.anchors, NOW, AUD); }
   catch(e){
     $("#big").textContent="ERROR"; $("#big").className="big no";
-    $("#reason").innerHTML="the verifier threw an unexpected exception — this is a demo bug, not a verdict on the passport";
-    $("#steps").innerHTML=""; $("#prov").innerHTML="verifier <b>"+ENGINE.label+"</b> · exception: "+String(e&&e.message||e).slice(0,120);
+    $("#reason").innerHTML="Something in this demo broke. That says nothing about the passport.";
+    $("#steps").innerHTML=""; $("#prov").innerHTML="Verifier: <b>"+ENGINE.label+"</b>. Error: "+String(e&&e.message||e).slice(0,120);
     return;
   }
   const ok=v.verdict==="valid";
   const inst=!!(wire.presentation&&wire.presentation.instance);       // a running copy's credential rides along
   const at10=!ok&&String(v.reason||"").startsWith("instance_");      // refused at step 10: the nine above all passed
   $("#big").textContent=ok?"VALID":"INVALID"; $("#big").className="big "+(ok?"ok":"no");
-  $("#reason").innerHTML=ok?`all ${CHECKS} checks passed — genuine, in-window, in-scope, logged, not revoked${inst?` — and so did ${STEP10}`:""}`:
-    `failed at <b>${v.reason}</b> — ${REASONS[v.reason]||""}${at10?` · ${STEP10}, after all ${CHECKS} checks passed`:""}`;
+  $("#reason").innerHTML=ok?`All ${CHECKS} checks passed, so this passport is genuine and still counts.${inst?` The check of ${STEP10} passed too.`:""}`:
+    `<b>${v.reason}</b>: ${REASONS[v.reason]||""}${at10?`. All ${CHECKS} checks before it passed, and this came from ${STEP10}`:""}`;
   const failStep = ok||at10?99:(REASON_STEP[v.reason]??6);
   $("#steps").innerHTML=STEP_LABELS.map(([id,label],i)=>{
     const state = i<failStep?"ok":(i===failStep?"no":"pend");
@@ -777,7 +775,7 @@ async function verify(){
   }).join("");
   const provRoot = (pasted ? (wire.presentation.checkpoint&&wire.presentation.checkpoint.root) : rec.checkpoint_root)||"";
   const evLine = v.event ? `<div class="ev">${escapeHtml(JSON.stringify(v.event))}</div>` : "";
-  $("#prov").innerHTML = `verifier <b>${ENGINE.label}</b> · ${CHECKS} checks in ${STEP_LABELS.length} rows${inst?` + ${STEP10}`:""} · verdict computed in this tab · checkpoint root <b>${provRoot.slice(0,20)}…</b> · ${pasted?"your pasted bundle":tamper.size?`forgery applied: ${[...tamper].join(", ")}`:"unmodified passport"}`
+  $("#prov").innerHTML = `Checked in this tab by <b>${ENGINE.label}</b>. The ${CHECKS} checks are shown in ${STEP_LABELS.length} rows${inst?`, and then comes ${STEP10}`:""}. Checkpoint root <b>${provRoot.slice(0,20)}…</b>. ${pasted?"This is the bundle you pasted.":tamper.size?`You changed ${[...tamper].map(t=>({claims:"the tier",sig:"a signature",status:"the status list",proof:"the log proof"})[t]||t).join(" and ")}.`:"The passport is unchanged."}`
     + evLine + (ENGINE.note?`<div class="degraded">${ENGINE.note}</div>`:"");
   $("#resetBtn").hidden = tamper.size===0;
 }
@@ -786,12 +784,12 @@ async function verify(){
 let pasted=null;
 function readPasted(text){
   let j;
-  try{ j=JSON.parse(text); }catch(e){ return {err:"That is not valid JSON: "+e.message}; }
-  if(!j||typeof j!=="object") return {err:"Expected a JSON object."};
+  try{ j=JSON.parse(text); }catch(e){ return {err:"This isn’t valid JSON: "+e.message}; }
+  if(!j||typeof j!=="object") return {err:"This should be a JSON object."};
   const pres = j.presentation ?? (j.claims!==undefined ? j : null);
-  if(!pres) return {err:"No presentation found. Paste a conformance vector, a {anchors, presentation} pair, or a bare presentation object."};
+  if(!pres) return {err:"There’s no presentation in this. Paste a conformance vector, an {anchors, presentation} pair, or a presentation."};
   const anchors = j.anchors ?? (sel ? {[sel.R.registrar]:anchorOf(sel.R.accreditation)} : null);
-  if(!anchors) return {err:"No anchors given, and no registrar is selected to check against."};
+  if(!anchors) return {err:"It has no anchors, and you haven’t picked a registrar to check against."};
   return {pres, anchors};
 }
 function verifyPasted(){
@@ -813,14 +811,14 @@ function select(sub){
   const row=ROWS.find(r=>r.rec.sub===sub); sel=row; tamper.clear(); pasted=null; $("#pasteClear").hidden=true;
   document.querySelectorAll(".tbtn").forEach(b=>b.setAttribute("aria-pressed","false"));
   renderFields(row.rec);
-  $("#big").textContent="—"; $("#big").className="big pend"; $("#reason").textContent="press Verify to run the checker"; $("#steps").innerHTML=""; $("#prov").innerHTML=""; $("#resetBtn").hidden=true;
+  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="Press the button to check it."; $("#steps").innerHTML=""; $("#prov").innerHTML=""; $("#resetBtn").hidden=true;
 }
 async function boot(){
   if(!$("#demo")) return;
   ENGINE = await loadEngine();
-  if(!ENGINE){ showLoadError("Could not load the in-browser verifier."); return; }
+  if(!ENGINE){ showLoadError("The verifier didn’t load."); return; }
   try{ REG=(await (await import("./js/net.mjs")).sharedJSON("net/registry.json")).json; }   /* the page's one shared copy of the record */
-  catch(e){ showLoadError("Could not load the demo data (data/registry.json). Serve this page over http (e.g. `python3 -m http.server` in site/)."); return; }
+  catch(e){ showLoadError("The demo data (data/registry.json) didn’t load. Open this page over http, for example with `python3 -m http.server` in site/."); return; }
   NOW=REG.generated_window?.verified_at ?? 0;
   for(const R of REG.registrars) for(const e of R.records) ROWS.push({rec:e.record, R});
   const opt=(r)=>`<option value="${r.rec.sub}">${r.rec.revoked?"⊘ ":r.rec.hops?.length?"⛓ ":"✓ "}${r.rec.sub}${r.rec.revoked?"  (revoked)":r.rec.hops?.length?"  (delegated)":""}</option>`;

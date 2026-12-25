@@ -52,11 +52,11 @@ async function boot() {
   // plainly, and point at what DOES work on a published site: checking the record, the replayed switch-off, the
   // reference to run at home, and a demo.
   if (!REG) return unavailable(
-    "<b>Minting needs a registrar, and the test registrar is not open to the public internet yet.</b> What works " +
-    "here today: <a href=\"#browse\">check any passport in the record above</a>, on your own machine; " +
-    "<a href=\"world.html\">watch a real switch-off replayed</a>; or <a href=\"docs.html#install\">get the " +
-    "reference</a> and mint on your own machine. To see one minted live, <a href=\"request-demo.html\">book a " +
-    "demo</a>. With a registrar of your own, add <code>?reg=&lt;url&gt;</code> to this page's address.");
+    "<b>To issue a passport you need a registrar, and our test registrar isn’t open to the public internet yet.</b> You can " +
+    "still <a href=\"#browse\">check any passport in the record above</a> on your own machine or " +
+    "<a href=\"world.html\">watch a replay of a real switch-off</a>. You can also <a href=\"docs.html#install\">get the " +
+    "code</a> and issue one on your own machine. If you’d like to see it live, <a href=\"request-demo.html\">ask us for a " +
+    "demo</a>. If you run a registrar, add <code>?reg=&lt;url&gt;</code> to the address of this page.");
   // A registrar is CONFIGURED, so the flow below is the right thing to show — but it is not usable until the probe
   // comes back and the handlers are attached. An enabled button with no listener is a lie the page tells for as long
   // as the probe takes, so it stays disabled and says what it is doing.
@@ -65,9 +65,9 @@ async function boot() {
   const ready = () => { if (mintBtn) { mintBtn.disabled = false; mintBtn.textContent = "Mint my passport →"; } };
   let health;
   try { health = await (await fetchT(REG + "/health", { cache: "no-store" })).json(); }
-  catch (e) { return unavailable(`Registrar unavailable — ${why(e, `<code>${REG}</code>`)}. Run <code>make stage-all</code>, or check the URL you passed to <code>?reg=</code>.`); }
-  if (!health?.ok) return unavailable("A registrar answered but isn't ready.");
-  try { const a = await (await fetchT(REG + "/accreditation")).json(); anchors = { [REGID]: anchorOf(a) }; } catch (e) { return unavailable(`Couldn't read the registrar's accreditation — ${why(e, `<code>${REG}</code>`)}.`); }
+  catch (e) { return unavailable(`We can’t reach the registrar: ${why(e, `<code>${REG}</code>`)}. Run <code>make stage-all</code>, or check the address you gave in <code>?reg=</code>.`); }
+  if (!health?.ok) return unavailable("The registrar answered, but it isn’t ready yet.");
+  try { const a = await (await fetchT(REG + "/accreditation")).json(); anchors = { [REGID]: anchorOf(a) }; } catch (e) { return unavailable(`We couldn’t read the registrar’s accreditation: ${why(e, `<code>${REG}</code>`)}.`); }
   let netRoot = health.root || "test-root";
   if (CONTRACT) { try { const ix = await (await fetchT(CONTRACT + "/index.json", { cache: "no-store" })).json(); netRoot = ix.root || netRoot; WALL = ix.clock === "wall"; } catch {} }
   $("#g-badge").textContent = (health.network || "staging").toUpperCase() + " · " + netRoot.toUpperCase();
@@ -79,7 +79,7 @@ async function boot() {
   $("#g-revoke").addEventListener("click", revoke);
   $("#g-link")?.addEventListener("click", linkKey);
   $("#g-lrevoke")?.addEventListener("click", revokeLink);
-  $("#g-again").addEventListener("click", () => { rec = null; linked = null; resetLink(); step(1); $("#g-verdict").textContent = "—"; $("#g-verdict").className = "g-verdict pend"; });
+  $("#g-again").addEventListener("click", () => { rec = null; linked = null; resetLink(); step(1); $("#g-verdict").textContent = "…"; $("#g-verdict").className = "g-verdict pend"; });
   $("#g-copyprompt")?.addEventListener("click", () => { const p = $("#g-prompt"); navigator.clipboard?.writeText(p.textContent).then(() => { $("#g-copyprompt").textContent = "COPIED"; setTimeout(() => ($("#g-copyprompt").textContent = "COPY"), 1400); }, () => {}); });
   step(1);
 }
@@ -101,9 +101,9 @@ function renderCard(r) {
   $("#c-number").textContent = did;
   $("#c-op").textContent = r.operator;
   $("#c-lineage").textContent = r.lineage + " @ " + r.version;
-  $("#c-tier").textContent = r.tier + " · SPECIMEN";
-  $("#c-auth").textContent = r.auth_class + " · ORG-DELEGATED";
-  $("#c-height").textContent = "checkpoint height " + r.checkpoint_size + " · logged before valid";
+  $("#c-tier").textContent = r.tier + ", SPECIMEN";
+  $("#c-auth").textContent = r.auth_class + ", ORG-DELEGATED";
+  $("#c-height").textContent = "in the log at checkpoint height " + r.checkpoint_size;
   $("#c-key").textContent = "ED25519 + ML-DSA-65";
   { const a = $("#c-scan"); if (a) { a.href = "#browse"; a.hidden = false; } } // browse the record: the section below on this same page
   // fill the self-onboard prompt with the real name
@@ -118,7 +118,7 @@ async function verify() {
     const r = runVector({ name: rec.sub, expect: {}, anchors, presentation: pres });
     const ev = serializeVerdictEvent(verdictEvent(pres, r, timeOf(pres.now)));
     const ok = r.verdict === "valid";
-    v.textContent = ok ? "VALID" : "INVALID · " + (r.reason || ""); v.className = "g-verdict " + (ok ? "ok" : "no");
+    v.textContent = ok ? "VALID" : "INVALID: " + (r.reason || ""); v.className = "g-verdict " + (ok ? "ok" : "no");
     $("#g-event").textContent = ev;
   } catch (e) { v.textContent = "ERROR"; v.className = "g-verdict no"; $("#g-event").textContent = e.message; }
 }
@@ -141,7 +141,7 @@ async function revoke() {
   return _revoke();
 }
 async function _revoke() {
-  if (!confirm("Revoke this specimen? It will fail closed on re-verify — that's the point.")) return;
+  if (!confirm("Revoke this specimen? The next check will refuse it.")) return;
   try {
     const rv = await (await fetchT(REG + "/demo/revoke", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(stamped({ sub: rec.sub })) })).json();
     if (rv.revoked !== rec.sub) throw new Error(rv.error || "revoke failed");
@@ -156,12 +156,12 @@ async function _revoke() {
 let linked = null; // { key: CryptoKeyPair, pub: Uint8Array, tp }
 const b64u = (u) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 function resetLink() {
-  const v = $("#g-lverdict"); if (v) { v.textContent = "—"; v.className = "g-verdict pend"; }
-  const e = $("#g-levent"); if (e) e.textContent = "press “Link a new key”.";
+  const v = $("#g-lverdict"); if (v) { v.textContent = "…"; v.className = "g-verdict pend"; }
+  const e = $("#g-levent"); if (e) e.textContent = "Press “Link a new key” first.";
   const r = $("#g-lrevoke"); if (r) r.hidden = true;
 }
 async function linkVerifier() {
-  if (!CONTRACT) throw new Error("no published directory to verify against — pass ?net=<url>");
+  if (!CONTRACT) throw new Error("there is no published directory to check against, so pass ?net=<url>");
   const [directory, roots] = await Promise.all([
     fetchT(CONTRACT + "/directory.json", { cache: "no-store" }).then((r) => r.json()),
     fetchT(CONTRACT + "/roots.json", { cache: "no-store" }).then((r) => r.json()),
@@ -182,7 +182,7 @@ async function checkLink() {
   if (!link) { v.textContent = "NOT LINKED"; v.className = "g-verdict no"; e.textContent = "the key is not in the registrar's link index"; return; }
   const r = verifier.verifyLink(link, linked.pub, timeOf(publication.issued_at));
   const ok = r.verdict === "valid";
-  v.textContent = ok ? "VALID" : "INVALID · " + (r.reason || ""); v.className = "g-verdict " + (ok ? "ok" : "no");
+  v.textContent = ok ? "VALID" : "INVALID: " + (r.reason || ""); v.className = "g-verdict " + (ok ? "ok" : "no");
   e.textContent = JSON.stringify(ok ? { status: "valid", key: linked.tp, operator: r.operator, passport: r.passport } : { status: "invalid", reason: r.reason, key: linked.tp }, null, 2);
 }
 async function linkKey() {
@@ -190,7 +190,7 @@ async function linkKey() {
   try {
     let key;
     try { key = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]); }
-    catch { throw new Error("this browser cannot make Ed25519 keys (WebCrypto) — any current browser can"); }
+    catch { throw new Error("this browser can’t make Ed25519 keys (WebCrypto), please use a newer one"); }
     const pub = new Uint8Array(await crypto.subtle.exportKey("raw", key.publicKey));
     const tp = jwkThumbprintEd25519(pub);
     const consent = linkPopSigningBytes(REGID, rec.sub, tp, rec.nbf);

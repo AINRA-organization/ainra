@@ -61,10 +61,10 @@ async function connect(base) {
   set("root", root.toUpperCase());
   // A same-origin path is the record we published with the site; anything else is a network answering right now.
   set("mode", /^https?:/i.test(base) ? "live" : "published record");
-  set("registrars", t.registrars ?? "—");
-  set("issued", t.issued ?? "—");
-  set("revoked", t.revoked ?? "—");
-  set("checkpoint-height", height || "—");
+  set("registrars", t.registrars ?? "?");
+  set("issued", t.issued ?? "?");
+  set("revoked", t.revoked ?? "?");
+  set("checkpoint-height", height || "?");
   // Derived, not asserted: a TEST-ROOT ⇒ no production log exists ⇒ 0 sealed. (A real root would report its own count.)
   set("logs-sealed", isTestRoot ? "0" : String(t.sealed ?? 0));
 

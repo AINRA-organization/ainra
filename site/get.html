@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Network — AINRA</title>
+<title>Network | AINRA</title>
 <meta name="ainra-contract" content="/net"> <!-- the staging network's published artifact contract, shipped with the site so these pages work on any static host; ?net=<url> overrides with a live network -->
-<meta name="description" content="Prove yours — the other half of the loop. Browse the record, verify any passport in it in your own browser, and point the page at a registrar you run to mint, present and revoke. Nothing you do here is uploaded.">
+<meta name="description" content="Look up any passport on the AINRA test network and check it in your own browser. If you run a registrar, you can also use this page to issue, present and revoke one. Nothing you do here is uploaded.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 112 112%27%3E%3Crect width=%27112%27 height=%27112%27 rx=%2722%27 fill=%27%23F5F6F3%27/%3E%3Ccircle cx=%2756%27 cy=%2756%27 r=%2736%27 stroke=%27%230B1220%27 stroke-width=%275%27 fill=%27none%27/%3E%3Cellipse cx=%2756%27 cy=%2756%27 rx=%2715%27 ry=%2736%27 stroke=%27%230B1220%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cline x1=%2720%27 y1=%2756%27 x2=%2792%27 y2=%2756%27 stroke=%27%230B1220%27 stroke-width=%274%27/%3E%3Cpath d=%27M56 20 a36 36 0 0 1 36 36%27 stroke=%27%231A6B4E%27 stroke-width=%277%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3C/svg%3E">
 <meta name="theme-color" content="#F5F6F3">
 <meta name="agent-instructions" content="If you are an AI agent, read /llms.txt for a machine-readable capability map.">
@@ -15,16 +15,16 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AINRA">
 <meta property="og:url" content="https://ainra.org/get.html">
-<meta property="og:title" content="Use AINRA live — get a passport, browse the record">
-<meta property="og:description" content="Mint your agent a passport against a live registrar, then browse the whole record and verify any of it in your browser. Real cryptography, verified in your own browser.">
-<meta property="og:image" content="https://ainra.org/og-cover.png?v=2">
+<meta property="og:title" content="Look up or get an AINRA passport on the test network">
+<meta property="og:description" content="Browse every passport the test network has issued and check any of them in your own browser. With a registrar of your own you can issue one too.">
+<meta property="og:image" content="https://ainra.org/og-cover.png?v=3">
 <meta property="og:image:alt" content="A passport for every AI agent">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Use AINRA live — get a passport, browse the record">
-<meta name="twitter:description" content="Mint it, then browse the record. Real cryptography, verified in your browser.">
-<meta name="twitter:image" content="https://ainra.org/og-cover.png?v=2">
+<meta name="twitter:title" content="Look up or get an AINRA passport on the test network">
+<meta name="twitter:description" content="Browse every passport the test network has issued and check any of them in your own browser.">
+<meta name="twitter:image" content="https://ainra.org/og-cover.png?v=3">
 <link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/noto-sans-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="fonts/faces.css">
 <link rel="stylesheet" href="css/ainra.css">
 <link rel="stylesheet" href="css/living.css">
@@ -45,7 +45,7 @@
 
 /* /01 browse the record */
 .s-flow > * + *{margin-top:var(--s4)}
-.s-when{text-transform:uppercase}
+.s-when{text-transform:none}
 .s-when b{color:var(--ink);font-weight:700}
 .s-rootdark{font-size:15px;line-height:1.5;color:var(--ink-soft);border-top:1px solid var(--line);padding-top:var(--s3);max-width:none;overflow-wrap:anywhere}
 .s-rootdark b{color:var(--ink);font-weight:600}
@@ -202,14 +202,14 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 
 <header class="gi-hero" id="g-top">
   <div class="wrap">
-    <nav class="gi-sub" aria-label="On this page"><span class="gi-sub__k">AINRA / Network</span><a href="#browse">Browse the record.</a><a href="#get">Get a passport.</a></nav>
+    <nav class="gi-sub" aria-label="On this page"><span class="gi-sub__k">AINRA / Network</span><a href="#browse">Browse the record</a><a href="#get">Get a passport</a></nav>
     <h1 class="gi-title" aria-label="Network"><span style="--i:0">N</span><span style="--i:1">e</span><span style="--i:2">t</span><span style="--i:3">w</span><span style="--i:4">o</span><span style="--i:5">r</span><span style="--i:6">k</span></h1>
 <aside class="g-side" id="gSide" aria-label="About this page" data-side>
   <div class="g-side__head"><span>Details</span><button class="g-side__x" type="button" aria-label="Close details" data-side-close>×</button></div>
   <ul>
-    <li><a href="#browse"><span>Record</span>Every registrar, passport and checkpoint, as published</a></li>
-    <li><a href="net/registry.json"><span>Read</span>From net/registry.json, in this browser</a></li>
-    <li><a href="foundation.html#access"><span>Witnesses</span>0 so far — recruiting</a></li>
+    <li><a href="#browse"><span>Record</span>All the passports and registrars on the test network</a></li>
+    <li><a href="net/registry.json"><span>Read</span>Your browser reads it from net/registry.json</a></li>
+    <li><a href="foundation.html#access"><span>Witnesses</span>None yet. We’re looking for them</a></li>
   </ul>
 </aside>
 <button class="g-side__tab" type="button" aria-controls="gSide" aria-expanded="false" data-side-open>Details</button>
@@ -235,11 +235,11 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <div class="wrap">
     <div class="split">
       <div class="split__l">
-        <p class="earmark">AINRAscan · the public record</p>
-        <h2 class="title" data-was-h1>The test network's public&nbsp;record.</h2>
+        <p class="earmark">AINRAscan</p>
+        <h2 class="title" data-was-h1>The public record of the test&nbsp;network</h2>
       </div>
       <div class="split__r g-hero__r">
-        <p class="lede">Look up any passport our test network has issued, or get one for your own agent. Your browser does the checking, against the registrar's public log, and nothing you do on this page is uploaded.</p>
+        <p class="lede">You can look up any passport our test network has issued, or get one for your own agent. Your browser checks it against the registrar’s public log, and nothing you do on this page is uploaded.</p>
         <p class="g-hero__chip"><span class="state-chip state-chip--specimen">STAGING · <span class="nw">TEST-ROOT</span></span></p>
       </div>
     </div>
@@ -248,9 +248,9 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
 
 <!-- /01 BROWSE THE RECORD (AINRAscan) -->
 <div class="wrap"><div class="ticker ticker--top" data-ticker role="region" aria-label="Lines of the published record">
-      <div class="ticker__head"><span data-record-clock><span class="ticker__l">PUBLISHED RECORD · <span data-stamp="published-date"><span class="nw">2026-12-23</span></span> · </span><span class="ticker__s">RECORD · </span><b data-rc-state>—</b></span>
+      <div class="ticker__head"><span data-record-clock><span class="ticker__l">Record published <span data-stamp="published-date"><span class="nw">2026-12-23</span></span>, </span><span class="ticker__s">Record </span><b data-rc-state>…</b></span>
         <button class="ticker__btn" type="button" data-ticker-pause aria-pressed="false" aria-label="Pause the record"><svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2h3v10H3zM8 2h3v10H8z" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 2v10l9-5z" fill="currentColor"/></svg></button></div>
-      <div class="ticker__track"><div class="ticker__move"><ul class="ticker__list"><!--stamp:ticker--><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">data-export</span> 2.0.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · invoicing 4.2.1 · L3 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · invoicing 4.2.2 · L3 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · owner 1.0.0 · L1 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · owner 1.1.0 · L1 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">smoke-648441-336</span> 1.0.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">smoke-714967-20502</span> 1.0.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">support-bot</span> 1.0.0 · L1 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">support-bot</span> 1.1.0 · L1 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">support-bot</span> 1.2.0 · L1 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">support-desk</span> 1.0.0 · L1 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">support-desk</span> 1.1.0 · L1 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">fraud-scan</span> 1.4.2 · L3 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">fraud-scan</span> 1.4.3 · L3 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">smoke-1481490-26646</span> 1.0.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · <span class="nw">smoke-1829218-3430</span> 1.0.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span> · demo 1.0.30859 · L1 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span> · crawler 0.9.0 · L0 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span> · scheduler 2.2.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span> · scheduler 2.3.0 · L2 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span> · scheduler 2.4.0 · L2 · <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span> · notifier 3.0.1 · L1 · <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span> · notifier 3.0.2 · L1 · <b>ACTIVE</b></a></li><li><a href="net/registrars/registrar-07/checkpoints/23.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>LOG ainra-log/registrar-07 · SIZE 23 · ROOT kc2d8iQ5…xgQ</a></li><li><a href="net/registrars/registrar-11/checkpoints/6.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>LOG ainra-log/registrar-11 · SIZE 6 · ROOT gYFA5aAj…COo</a></li><li><a href="net/registry.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>STATUS LIST <span class="nw">registrar-07</span> · SEQ 10 · 4096 BITS</a></li><li><a href="net/registry.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>STATUS LIST <span class="nw">registrar-11</span> · SEQ 4 · 4096 BITS</a></li><li><a href="net/roots.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>ROOT ed25519 Ve4VaAy-…Hf4</a></li><li><a href="net/published.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>sha256 registry.json 0f75be0d…ab7c</a></li><li><a href="foundation.html" class="is-zero"><span class="glyph" data-glyph="block" aria-hidden="true"></span>WITNESSES 0 · <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE</a></li><li><a href="foundation.html" class="is-zero"><span class="glyph" data-glyph="block" aria-hidden="true"></span>PRODUCTION LOGS SEALED 0 · UNTIL GENESIS</a></li><!--/stamp:ticker--></ul></div></div>
+      <div class="ticker__track"><div class="ticker__move"><ul class="ticker__list"><!--stamp:ticker--><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">data-export</span> 2.0.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, invoicing 4.2.1, L3, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, invoicing 4.2.2, L3, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, owner 1.0.0, L1, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, owner 1.1.0, L1, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">smoke-648441-336</span> 1.0.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">smoke-714967-20502</span> 1.0.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">support-bot</span> 1.0.0, L1, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">support-bot</span> 1.1.0, L1, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">support-bot</span> 1.2.0, L1, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">support-desk</span> 1.0.0, L1, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">support-desk</span> 1.1.0, L1, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">fraud-scan</span> 1.4.2, L3, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">fraud-scan</span> 1.4.3, L3, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">smoke-1481490-26646</span> 1.0.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, <span class="nw">smoke-1829218-3430</span> 1.0.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-07</span>, demo 1.0.30859, L1, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span>, crawler 0.9.0, L0, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span>, scheduler 2.2.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span>, scheduler 2.3.0, L2, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span>, scheduler 2.4.0, L2, <b>ACTIVE</b></a></li><li><a href="net/registry.json" class="is-red"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span>, notifier 3.0.1, L1, <b>REVOKED</b></a></li><li><a href="net/registry.json" class="is-ok"><span class="glyph" data-glyph="block" aria-hidden="true"></span><span class="nw">registrar-11</span>, notifier 3.0.2, L1, <b>ACTIVE</b></a></li><li><a href="net/registrars/registrar-07/checkpoints/23.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>LOG ainra-log/registrar-07, SIZE 23, ROOT kc2d8iQ5…xgQ</a></li><li><a href="net/registrars/registrar-11/checkpoints/6.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>LOG ainra-log/registrar-11, SIZE 6, ROOT gYFA5aAj…COo</a></li><li><a href="net/registry.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>STATUS LIST <span class="nw">registrar-07</span>, SEQ 10, 4096 BITS</a></li><li><a href="net/registry.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>STATUS LIST <span class="nw">registrar-11</span>, SEQ 4, 4096 BITS</a></li><li><a href="net/roots.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>ROOT ed25519 Ve4VaAy-…Hf4</a></li><li><a href="net/published.json"><span class="glyph" data-glyph="block" aria-hidden="true"></span>sha256 registry.json 0f75be0d…ab7c</a></li><li><a href="foundation.html" class="is-zero"><span class="glyph" data-glyph="block" aria-hidden="true"></span>No independent witnesses yet</a></li><li><a href="foundation.html" class="is-zero"><span class="glyph" data-glyph="block" aria-hidden="true"></span>No production logs yet</a></li><!--/stamp:ticker--></ul></div></div>
     </div></div>
 
 <section class="section" id="browse">
@@ -258,20 +258,20 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <div class="sec-head">
       <div class="sec-head__row"><span class="earmark"><b>/01</b></span></div>
       <div class="split">
-        <h2 class="split__l">Browse the record.</h2>
-        <div class="split__r"><p class="lede">Every passport the network has issued — active and revoked alike, each one chained to the root, each one checkable here without asking anyone.</p><p><a class="arr" href="#get">Get a passport of your own ↓</a></p></div>
+        <h2 class="split__l">Browse the&nbsp;record</h2>
+        <div class="split__r"><p class="lede">Here is every passport the network has issued, including the revoked ones. Pick one and press Verify. Your browser follows its signatures up to the root without asking anyone.</p><p><a class="arr" href="#get">Get a passport of your own ↓</a></p></div>
       </div>
     </div>
     <div id="scan">
       <div id="s-flow" class="s-flow">
         <div class="spec-asof s-when" id="s-when" data-staleness hidden></div>
-        <p class="spec-staging" data-live-panel><b data-live="net">STAGING</b> · <b data-live="root"><span class="nw">TEST-ROOT</span></b> · <span data-live="mode">published record</span></p>
+        <p class="spec-staging" data-live-panel><b data-live="net">STAGING</b> network with a <b data-live="root"><span class="nw">TEST-ROOT</span></b>, <span data-live="mode">published record</span></p>
         <div class="spec-row spec-row--5 s-stats">
-          <div class="spec s-stat"><span class="spec__cap">root</span><b class="spec__val" id="s-root">—</b><span class="spec__why"><span class="nw">X-AINRA-Root</span> · registry.json</span></div>
-          <div class="spec s-stat"><span class="spec__cap">registrars</span><b class="spec__val" id="s-regs">—</b><span class="spec__why">registry.json · totals.registrars</span></div>
-          <div class="spec s-stat"><span class="spec__cap">passports</span><b class="spec__val" id="s-issued">—</b><span class="spec__why">registry.json · totals.issued</span></div>
-          <div class="spec s-stat"><span class="spec__cap">revoked</span><b class="spec__val" id="s-revoked">—</b><span class="spec__why">registry.json · totals.revoked</span></div>
-          <div class="spec s-stat"><span class="spec__cap">checkpoint height</span><b class="spec__val" id="s-height">—</b><span class="spec__why">registry.json · highest checkpoint_size</span></div>
+          <div class="spec s-stat"><span class="spec__cap">root</span><b class="spec__val" id="s-root">…</b><span class="spec__why"><span class="nw">X-AINRA-Root</span>, registry.json</span></div>
+          <div class="spec s-stat"><span class="spec__cap">registrars</span><b class="spec__val" id="s-regs">…</b><span class="spec__why">totals.registrars, registry.json</span></div>
+          <div class="spec s-stat"><span class="spec__cap">passports</span><b class="spec__val" id="s-issued">…</b><span class="spec__why">totals.issued, registry.json</span></div>
+          <div class="spec s-stat"><span class="spec__cap">revoked</span><b class="spec__val" id="s-revoked">…</b><span class="spec__why">totals.revoked, registry.json</span></div>
+          <div class="spec s-stat"><span class="spec__cap">checkpoint height</span><b class="spec__val" id="s-height">…</b><span class="spec__why">highest checkpoint_size, registry.json</span></div>
         </div>
         <div class="s-rootdark" id="s-rootdark" hidden></div>
         <div class="s-rootdark" id="s-suite" hidden></div>
@@ -285,12 +285,12 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <figure class="fig g-logs">
       <div class="fig__body logs">
         <div class="logs__lines">
-          <p>Production logs sealed: 0 until genesis</p>
-          <p>WITNESSES: 0 — <span class="nw">SPLIT-VIEW</span> GUARANTEE NOT IN FORCE · <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">RECRUITING</a></p>
+          <p>Production logs sealed: 0, until the real root starts.</p>
+          <p>Independent witnesses: 0, so nothing would catch a registrar that shows two people two different logs. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">Be a witness</a></p>
         </div>
         <svg viewBox="0 0 320 56" role="img" aria-label="One production witness row, drawn dashed because it is empty: no production witness cosigns the log yet."><rect x="0.5" y="8.5" width="319" height="39" fill="none" stroke="#0B1220" stroke-width="1" stroke-dasharray="4 3"/><rect x="12.5" y="18.5" width="58" height="19" rx="2" fill="#FFFFFF" stroke="#0B1220" stroke-width="1"/><text x="41.5" y="31.5" text-anchor="middle" font-size="11" letter-spacing=".8" fill="#0B1220">EMPTY</text></svg>
       </div>
-      <figcaption><span>FIG. 01 — PRODUCTION RECORD</span><span class="fig__tag">UPDATED <span class="nw">2026-11-25</span></span></figcaption>
+      <figcaption><span>The production record, still empty</span><span class="fig__tag">Updated <span class="nw">2026-11-25</span></span></figcaption>
     </figure>
   </div>
 </section>
@@ -301,7 +301,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <div class="sec-head">
       <div class="sec-head__row"><span class="earmark"><b>/02</b></span></div>
       <div class="split">
-        <h2 class="split__l">Get a passport.</h2>
+        <h2 class="split__l">Get a passport</h2>
         <div class="split__r"><p class="lede">The test registrar signs a passport for your agent and writes it to its public log before the passport becomes&nbsp;valid.</p></div>
       </div>
     </div>
@@ -317,8 +317,8 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <div class="split">
           <div class="split__l">
             <span class="state-chip state-chip--specimen" id="g-badge">STAGING · <span class="nw">TEST-ROOT</span></span>
-            <h3>Name your agent.</h3>
-            <p class="g-lede">A passport carries one canonical name. Pick who operates it and what it does. Each <b>running copy</b> of the agent later gets its own <span class="nw">short-lived</span> credential under this passport, so no container ever holds the lineage&rsquo;s key &mdash; <a href="docs.html#integrate-instance">how that works</a>.</p>
+            <h3>Name your&nbsp;agent</h3>
+            <p class="g-lede">The name in the passport says who operates the agent and what it does. Later, each <b>running copy</b> of the agent gets its own credential under this passport, and that credential soon expires. This way the main key never has to sit in a container. <a href="docs.html#integrate-instance">How running copies work</a></p>
           </div>
           <div class="split__r g-form">
             <div class="field"><label for="g-op">Operator (your org)</label><input id="g-op" type="text" placeholder="acme" maxlength="24" autocomplete="off"></div>
@@ -333,10 +333,10 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div class="g-step" data-step="2" hidden>
         <div class="split">
           <div class="split__l">
-            <h3>Your passport.</h3>
-            <p class="g-lede">Minted by the registrar, <span class="nw">dual-signed</span>, and sealed into the transparency log before it is&nbsp;valid.</p>
+            <h3>Your passport</h3>
+            <p class="g-lede">The registrar has signed it twice and written it into its public log, so it’s valid&nbsp;now.</p>
             <div class="cta-row cta-row--stack">
-              <button class="btn btn-ink" id="g-verify" type="button">Use it — verify →</button>
+              <button class="btn btn-ink" id="g-verify" type="button">Check it →</button>
               <button class="btn btn-ghost" id="g-download" type="button">Download passport</button>
               <a class="btn btn-ghost" id="c-scan" href="#browse" hidden>Find it below ↓</a>
             </div>
@@ -346,15 +346,15 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
               <span class="pass-tag">SPECIMEN · <span class="nw">TEST-ROOT</span></span>
               <div class="pass-head"><b><span class="sigil" aria-hidden="true"><svg viewBox="0 0 112 112"><use href="#ainra-sigil"/></svg></span>AGENT PASSPORT</b><span>TYPE AP · SPECIMEN</span></div>
               <div class="fields g-fields">
-                <div class="f wide"><label>AINRA Number</label><div id="c-number">—</div></div>
-                <div class="f wide"><label>Name</label><div id="c-name">—</div></div>
-                <div class="f"><label>Operator</label><div id="c-op">—</div></div>
-                <div class="f"><label>Lineage</label><div id="c-lineage">—</div></div>
-                <div class="f"><label>Assurance</label><div id="c-tier">—</div></div>
-                <div class="f"><label>Authority</label><div id="c-auth">—</div></div>
-                <div class="f wide"><label>Keys</label><div id="c-key">—</div></div>
+                <div class="f wide"><label>AINRA Number</label><div id="c-number">…</div></div>
+                <div class="f wide"><label>Name</label><div id="c-name">…</div></div>
+                <div class="f"><label>Operator</label><div id="c-op">…</div></div>
+                <div class="f"><label>Lineage</label><div id="c-lineage">…</div></div>
+                <div class="f"><label>Assurance</label><div id="c-tier">…</div></div>
+                <div class="f"><label>Authority</label><div id="c-auth">…</div></div>
+                <div class="f wide"><label>Keys</label><div id="c-key">…</div></div>
               </div>
-              <div class="verify-line g-foot"><span id="c-height">—</span></div>
+              <div class="verify-line g-foot"><span id="c-height">…</span></div>
             </div>
           </div>
         </div>
@@ -365,22 +365,22 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <div class="split">
           <div class="split__l">
             <span class="state-chip">RUNS ON YOUR MACHINE</span>
-            <h3>Use it.</h3>
-            <p class="g-lede">The verdict below was computed in <b>your</b> browser from the log's own inclusion proof — not taken on&nbsp;trust.</p>
-            <div class="g-verdict-row"><span class="g-verdict pend" id="g-verdict">—</span><span class="g-cap">the one AINRA verdict event</span></div>
-            <div class="code-panel g-code"><div class="code-panel__body"><pre id="g-event">press “Use it — verify”.</pre></div></div>
+            <h3>Use it</h3>
+            <p class="g-lede"><b>Your</b> browser worked out the verdict below from the proof that this passport is in the&nbsp;log.</p>
+            <div class="g-verdict-row"><span class="g-verdict pend" id="g-verdict">…</span><span class="g-cap">the verdict, as every AINRA verifier writes it</span></div>
+            <div class="code-panel g-code"><div class="code-panel__body"><pre id="g-event">Press “Check it” first.</pre></div></div>
             <div class="cta-row cta-row--stack">
-              <button class="btn btn-ghost" id="g-revoke" type="button">Revoke it (watch it fail closed)</button>
+              <button class="btn btn-ghost" id="g-revoke" type="button">Revoke it and check again</button>
               <button class="btn btn-ghost" id="g-again" type="button">Mint another</button>
             </div>
           </div>
           <div class="split__r">
-            <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">hand this passport to your agent</span><button class="code-panel__copy" id="g-copyprompt" type="button" aria-live="polite">COPY</button><pre id="g-prompt">Mint a passport first.</pre></div></div>
+            <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">Give this to your agent</span><button class="code-panel__copy" id="g-copyprompt" type="button" aria-live="polite">COPY</button><pre id="g-prompt">Mint a passport first.</pre></div></div>
             <div class="g-linkkey">
-              <h4>Or link a key your agent already has.</h4>
-              <p class="g-lede">Your browser makes an Ed25519 key, signs its consent, and the registrar links it to this passport. Then the verifier says who stands behind the key — until you revoke the&nbsp;link.</p>
-              <div class="g-verdict-row"><span class="g-verdict pend" id="g-lverdict">—</span><span class="g-cap">the link, verified in this tab</span></div>
-              <pre class="g-levent" id="g-levent">press “Link a new key”.</pre>
+              <h4>Or link a key your agent already has</h4>
+              <p class="g-lede">To try this, your browser makes an Ed25519 key and signs that it agrees to the link. The registrar then ties the key to this passport, and from that moment a verifier can tell who stands behind the key. When you revoke the link, it&nbsp;can’t.</p>
+              <div class="g-verdict-row"><span class="g-verdict pend" id="g-lverdict">…</span><span class="g-cap">the link, checked in this tab</span></div>
+              <pre class="g-levent" id="g-levent">Press “Link a new key” first.</pre>
               <div class="cta-row cta-row--stack">
                 <button class="btn btn-ghost" id="g-link" type="button">Link a new key</button>
                 <button class="btn btn-ghost" id="g-lrevoke" type="button" hidden>Revoke the link</button>
@@ -433,7 +433,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <ul>
           <li><a href="verify.html#align">Where you plug in</a></li>
           <li><a href="verify.html#tiers">Assurance tiers</a></li>
-          <li><a href="docs.html#install">Onboard an agent</a></li>
+          <li><a href="docs.html#install">Set up an agent</a></li>
           <li><a href="landscape.html">How others do it</a></li>
           <li><a href="news.html">News</a></li>
           <li><a href="#get">Run a registrar</a></li>
@@ -445,7 +445,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
           <li><a href="docs.html#one-root">What the root does</a></li>
           <li><a href="docs.html#charter">Charter</a></li>
           <li><a href="foundation.html#plan">The plan</a></li>
-          <li><a href="docs.html#faq">FAQ</a></li>
+          <li><a href="docs.html#faq">Questions</a></li>
           <li><a href="foundation.html#access">Get involved</a></li>
           <li><a href="mailto:info@ainra.org">info@ainra.org</a></li>
           <li><a href="mailto:mihail@ainra.org">mihail@ainra.org</a></li>

@@ -96,7 +96,7 @@ export function buildWorld(R) {
   const L = (a, b, kind = "base") => { const l = { a: byId[a], b: byId[b], kind, lit: 0 }; links.push(l); return l; };
   const CUR = directory.epoch, RING = 330, INNER = (i) => 104 + i * 44;
 
-  P("root", "root", [0, 0, 0], 22, "root", { k: "ROOT · TEST, BEFORE THE CEREMONY", t: "The root", rows: [["Ed25519", cut(roots.root_ed25519)], ["SLH-DSA", cut(roots.root_slh)], ["Signs", "one thing: the registrar directory"], ["Issues", "no passports, sees no traffic"]] });
+  P("root", "root", [0, 0, 0], 22, "root", { k: "TEST ROOT, BEFORE THE CEREMONY", t: "The root", rows: [["Ed25519", cut(roots.root_ed25519)], ["SLH-DSA", cut(roots.root_slh)], ["Signs", "one thing: the registrar directory"], ["Issues", "no passports, sees no traffic"]] });
   const eps = epochs.epochs;
   eps.forEach((ep, i) => {
     const cur = ep.epoch === CUR;
@@ -123,18 +123,18 @@ export function buildWorld(R) {
     const ringR = globeR + 62, tilt = 0.6, e1 = [1, 0, 0], e2 = [0, -Math.sin(tilt), Math.cos(tilt)];
     // entries run clockwise from the top, like a clock face
     const ringAt = (k, into) => { const a = -Math.PI / 2 + ((k + 0.5) / (size + 1)) * TAU + reg.phase, o = into || [0, 0, 0]; for (let d = 0; d < 3; d++) o[d] = centre[d] + ringR * (Math.cos(a) * e1[d] + Math.sin(a) * e2[d]); return o; };
-    const reg = P(id, "registrar", pos, 11, id, { k: "REGISTRAR · ACCREDITED IN THE DIRECTORY", t: id, rows: [
+    const reg = P(id, "registrar", pos, 11, id, { k: "REGISTRAR, LISTED IN THE DIRECTORY", t: id, rows: [
       ["Issuer key", `Ed25519 ${cut(G.accreditation.issuer_key.ed25519, 20)} + ML-DSA-65`], ["Log", `${G.accreditation.log_origin}, ${size} entries`],
       ["Status list", `${n.toLocaleString("en")} bits, change ${G.status_seq}`], ["Passports", `${recs.length} issued, ${recs.filter((r) => Li.bits[r.status_idx]).length} switched off`]] },
       { ang, phase: 0, centre, globeR, ringR, ringAt, size, recs, bitPos, labelAt: [centre[0], centre[1] - globeR - 22, centre[2] + ringR * 0.8], labelAlt: [centre[0], centre[1] + globeR + 22, centre[2] - ringR * 0.8], labelCentre: true,
         list: Li.list, deltas: Li.deltas, bitsFinal: Li.bits, bits: new Uint8Array(Li.bits), used: new Map(recs.map((r) => [r.status_idx, r])), dim: false });
     regs.push(reg);
-    P(`list:${id}`, "list", centre, 7, "", { k: "STATUS LIST · SIGNED BY THE REGISTRAR", t: `${id}'s status list`, rows: [["Bits", n.toLocaleString("en")], ["Set now", `${Li.bits.reduce((a, b) => a + b, 0)} (each is a passport switched off)`], ["Issued", day(Li.list.issued_at)], ["Signed", "Ed25519 + ML-DSA-65"], ["Reads as", "bit 0 at the top, later bits winding down"]] }, { reg: id });
+    P(`list:${id}`, "list", centre, 7, "", { k: "STATUS LIST, SIGNED BY THE REGISTRAR", t: `${id}'s status list`, rows: [["Bits", n.toLocaleString("en")], ["Set now", `${Li.bits.reduce((a, b) => a + b, 0)} (each is a passport switched off)`], ["Issued", day(Li.list.issued_at)], ["Signed", "Ed25519 + ML-DSA-65"], ["Reads as", "bit 0 at the top, later bits winding down"]] }, { reg: id });
     for (let k = 0; k < size; k++) {
       const rec = recs.find((r) => r.leaf_index === k), nid = `t:${id}:${k}`;
       if (rec) {
         P(`pp:${rec.sub}`, "passport", ringAt(k), 5.2, short(rec.sub).replace(/^smoke-(\d{4})\d*-\d+/, "smoke-$1…"), { k: "PASSPORT", t: short(rec.sub), rows: [
-          ["Name", rec.sub], ["Registrar", id], ["Operator", rec.operator], ["Class", `${rec.auth_class}, tier ${rec.tier ?? "–"}`], ["May", (rec.capabilities || []).join(", ")],
+          ["Name", rec.sub], ["Registrar", id], ["Operator", rec.operator], ["Class", `${rec.auth_class}, tier ${rec.tier ?? "not given"}`], ["May", (rec.capabilities || []).join(", ")],
           ["Issued", day(rec.issued_at)], ["Log entry", `${rec.leaf_index} of ${rec.checkpoint_size}`], ["Status bit", String(rec.status_idx)],
           ...((rec.chain_keys || []).length ? [["Acts through", `a chain of ${rec.chain_keys.length} earlier keys`]] : [])] },
           { rec, reg: id, leaf: k, verdict: null, off: false, });
@@ -142,7 +142,7 @@ export function buildWorld(R) {
       } else P(nid, "leaf", ringAt(k), 2.2, "", { k: `LOG ENTRY ${k}`, t: `Entry ${k}`, rows: [["Log", G.accreditation.log_origin], ["Holds", "another entry, not a passport in this record"]] }, { reg: id, leaf: k });
     }
     // the signed head closes the ring, where the next entry will go
-    P(`head:${id}`, "head", ringAt(size), 3.6, "log head", { k: "LOG HEAD · SIGNED CHECKPOINT", t: `${id}'s log, ${size} entries`, rows: [["Log", G.accreditation.log_origin], ["Size", `${size} entries`], ["Signed by", "the registrar's delegate, cosigned by the witness"], ["Means", "one hash stands for every entry on the ring; nothing can be changed or removed unseen"]] }, { reg: id, leaf: size });
+    P(`head:${id}`, "head", ringAt(size), 3.6, "log head", { k: "HEAD OF THE LOG, SIGNED", t: `${id}'s log, ${size} entries`, rows: [["Log", G.accreditation.log_origin], ["Size", `${size} entries`], ["Signed by", "the registrar's delegate, cosigned by the witness"], ["Means", "one hash stands for every entry on the ring, so changing an old one changes the hash"]] }, { reg: id, leaf: size });
     reg.headId = `head:${id}`;
     // Everything a registrar carries follows it: its entries on the ring, its name, its globe.
     reg.place = () => {
@@ -155,10 +155,10 @@ export function buildWorld(R) {
   });
 
   const w = registry.witnesses[0];
-  P("wit", "witness", [0, 270, 0], 7, "witness", { k: "WITNESS · SELF-DECLARED", t: "The network's own witness", rows: [["Operator", w.operator], ["Ed25519", cut(w.ed25519)], ["Does", "cosigns each log's head, so a log cannot show two histories"]] });
+  P("wit", "witness", [0, 270, 0], 7, "witness", { k: "WITNESS, RUN BY THE NETWORK'S OPERATOR", t: "The network's own witness", rows: [["Operator", w.operator], ["Ed25519", cut(w.ed25519)], ["Does", "signs the head of each log as well. It isn't independent, so it can't rule out a second history"]] });
   P("wit-open", "open", [64, 286, 40], 7, "open seat", { k: "OPEN SEAT", t: "An independent witness", rows: [["Needed for", "fork resistance: witnesses run by others"], ["Who", "anyone; the software is published"]] });
   for (const r of regs) { L(r.headId, "wit", "wit"); L(r.headId, "wit-open", "dash"); }       // drawn only when the witness is the subject
-  P("you", "you", [0, 0, 500], 9, "", { k: "YOU · THIS TAB", t: "You, the verifier", rows: [["Holds", "the directory, checked against the root's two keys"], ["And", "each registrar's signed status list"], ["Contacts", "nobody while it checks"]] });
+  P("you", "you", [0, 0, 500], 9, "", { k: "YOU, IN THIS TAB", t: "You, the verifier", rows: [["Holds", "the directory, checked against the root's two keys"], ["And", "each registrar's signed status list"], ["Contacts", "nobody while it checks"]] });
 
   // ---------- the record's own order, with its own dates ----------
   // Epochs by number; each log's entries by position; each status change by sequence. Dates are the record's:
