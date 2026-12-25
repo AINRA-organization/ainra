@@ -143,7 +143,7 @@ ROOT  = FROST-Ed25519 5-of-9  ⊕  SLH-DSA-SHA2-128s (ceremony)
 Mandates: PRINCIPAL → lineage → sub-lineage… (dual-signed links, ∩-narrowing, log-referenced, subtree-revocable)
 ```
 
-**Verify hot path** (local, offline-capable): ① resolve registrar via signed directory → ② verify **both** signatures (hybrid; chain to root) → ③ status per freshness class (fresh-head / TSL+deltas) → ④ log inclusion: leaf → tile path → checkpoint (root/delegate sig + ≥k witness cosigs). Any failure ⇒ INVALID with machine-readable reason code.
+**Verify hot path** (local, offline-capable): ① resolve registrar via signed directory → ② verify **both** signatures (hybrid; chain to root) → ③ status per freshness class (fresh-head / TSL+deltas) → ④ log inclusion: leaf → tile path → checkpoint (root/delegate sig + ≥k witness cosigs). The checkpoint is of the registrar's own log: its origin is `ainra-log/<registrar>`, the registrar that issued what is proven, compared to the byte. Any failure ⇒ INVALID with machine-readable reason code.
 
 ## 9. Threat Model
 
