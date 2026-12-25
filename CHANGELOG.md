@@ -10,6 +10,26 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.11.1] — 2026-12-26
+
+The release commit; its board is `docs/releases/v0.11.1-board.md`. A security release, published to npm and PyPI from
+the tag on the operator's instruction: one fault in every verifier we publish (incident INC-2026-023, HIGH).
+- **a passport is proven to its registrar's own log** (D-145): up to 0.11.0, and on the 0.10 line up to 0.10.3, no
+  verifier read the name of the log a checkpoint is of. An accredited registrar could keep passports in a second log
+  that nobody watches, and every gate let them in. Upgrade every AINRA package you run, the `ainra` command and
+  `registrar-box`. Only an accredited registrar could do this, and the two that exist are ours, on test keys.
+- **what it does not do:** it finds no second history that a registrar signs under its log's right name. Only outside
+  witnesses would, and no gate asks for their signatures yet (D-121).
+- It is a patch and not a minor release: no directory gains a field, no reason is new, and every earlier vector keeps
+  its answer. A passport that its registrar kept in a log of another name is refused from now on.
+- With it, what main gathered since 0.11.0 and is listed below: the site's own words are written again in plain
+  sentences, `make genesis-verify` and the verify page no longer depend on one test passport, the home page's film is
+  smaller, and sentences that promised more than the code does are corrected.
+
+The post-mortem is in `SECURITY.md`. The 0.10 line gets the same fix as 0.10.4.
+
+Versions 0.11.0 → 0.11.1 in the five packages.
+
 ### Security: a passport from a log nobody watches was let in
 
 - Every verifier we publish checked who signed the checkpoint a passport is proven under, and not which log it is of:
