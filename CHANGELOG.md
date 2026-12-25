@@ -10,6 +10,33 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Security: a passport from a log nobody watches was let in
+
+- Every verifier we publish checked who signed the checkpoint a passport is proven under, and not which log it is of:
+  `@ainra/sdk`, `@ainra/middleware`, `@ainra/edge`, `@ainra/mcp`, PyPI `ainra`, the `ainra` command and `registrar-box`,
+  in every release up to 0.11.0 and, on the 0.10 line, up to 0.10.3 (INC-2026-023, HIGH). So an accredited registrar
+  could put passports only into a second log under a name of its own. Every gate let them in, and nobody who watches
+  that registrar's log could see them. The checkpoint must now be of the registrar's own log, `ainra-log/<registrar>`,
+  or the answer is `checkpoint_invalid` (D-145). The same holds for links and for a registrar's receipt for a decision
+  log's head. **Upgrade every AINRA package you run.** Only an accredited registrar could do this. The two that exist
+  are ours, on test keys, and each keeps its log under the right name.
+- **If you hold a passport, look which log it is in.** One that your registrar kept in a log of any other name is
+  refused from now on, whether the registrar meant to hide it or only called its log something else. It cannot be moved
+  to another registrar, whose door asks the same question first. It has to be issued again. To look: `checkpoint.origin`
+  in the bundle you present (`log_origin` in a registrar's own record of it) must be `ainra-log/` and your registrar's
+  id, which stands between `ainra:` and the next colon in your passport's name. A passport in that log keeps its answer.
+- This does not end hidden passports. A registrar can still sign a second history under its log's right name, and a gate
+  still lets a passport from it in (D-121). If it signed both at one size, the two signatures are a proof the root's
+  door acts on the same day (D-098); under two names they were none. A registrar that keeps the sizes apart leaves no
+  such proof, and the ordinary notices apply. Nothing here finds such a history. Only outside witnesses would, and no
+  gate asks for their signatures yet.
+- `ainra log-verify` holds a record to the registrar whose folder it is in. It took one that named another registrar.
+- 44 new vectors ask every implementation which log a passport, a link and a receipt are proven to: `vectors/v1` 1187 →
+  1221 (`log-name-*`), gate vectors 74 → 79, link vectors 94 → 97, decision vectors 33 → 35. Every earlier vector is
+  byte-identical and keeps its answer.
+- The verify path of the Master Technical Specification (§8) says the rule in one new sentence, approved on
+  25 December 2026 (`docs/AMENDMENTS.md`).
+
 ### Fixed
 - `make genesis-verify` asked for one named test passport and called the network broken when that passport was revoked. It
   takes the first one the published record calls valid, says when a registrar does not answer, and refuses another

@@ -4750,3 +4750,153 @@ renewal does not keep that key yet; that is work of its own.
 without the switch, and `a_registrar_from_ainra_init_does_not_start_on_a_real_clock`. Each fails on the code of 0.10.2.
 
 *Status:* ACCEPTED 2026-12-22, a security fix (INC-2026-022); released in 0.11.0 and 0.10.3.
+
+## D-145 — A checkpoint proves a passport only when it is of the registrar's own log
+
+*Problem:* "logged before valid" is worth something because somebody can look into the log. A checkpoint says which log
+it is of: its name, `origin`, stands in the bytes the registrar signs. The monitor, the witness and the root's door
+(D-098) read that name and know one log for each registrar, `ainra-log/<registrar>`. No verifier read it. All three
+implementations checked the signature under the registrar's log key and the proof against the root, and passed over the
+name. So an accredited registrar could keep a second log under a name of its own, put passports only there, and every
+gate let them in. Whoever watched the registrar's log never saw them. And what it had signed there was no proof of a
+fork, at one size or at two, for the root's door refuses a checkpoint of another log. The published packages of 0.11.0
+did all this in a test on 24 December 2026, and the code of every release before it reads the same. No vector had asked,
+so the implementations agreed.
+
+*Decision:*
+
+- A registrar has one log, and its name is `ainra-log/` and the registrar's id, compared to the byte. A checkpoint of a
+  log of any other name proves nothing about that registrar, whoever signed it, and the answer is `checkpoint_invalid`.
+- This holds wherever something is proven to a log:
+
+| What is proven | Whose log it must be | Read before? |
+|---|---|---|
+| a passport | the registrar's in its `iss` | no |
+| the hops of its delegation chain (D-012) and its delegators' passports (D-113) | the same one: one checkpoint proves them all, and it is the log of the registrar that issued the passport, whoever delegated | no |
+| a link, for a key or for an issuer (D-078, D-110) | the registrar's that made it | no |
+| a receipt for a decision log's head (D-081) | the registrar's that the receipt names | no |
+| a record in `ainra log-verify` | that of the registrar whose folder and key it is; a passport whose `iss` names another is `unknown_registrar` | no |
+| the passport a registrar is shown when a lineage moves (D-102) | its own registrar's | no: it is checked as every passport is |
+| an operator key's receipt at the same door (D-102) | the losing registrar's | yes |
+| a fork proof, and the head pinned at a cutoff (D-098, D-111) | the registrar's in question | yes |
+| what the monitor, a witness and the genesis board are shown | the registrar's that the name gives | yes |
+
+- **No new reason.** The set is frozen (D-004), a gate does the same thing for both, and the checkpoint is what is
+  wrong.
+- **Asked in step 9, after the pin and before the signature.** What was refused before step 9 keeps its reason. So does
+  a checkpoint that is not the head the root pinned (`registrar_distrusted`, D-111). A name that is not the registrar's
+  comes before `not_logged`: which log it is comes before what is in it.
+- **Under a pinned head too.** There nobody asks for the registrar's signature, so no signature covers the name and
+  whoever shows the passport can write any. One rule without an exception also means that a gate's record of a passport
+  it let in always names the registrar's own log.
+
+*Which honest passport could carry another name?* We looked for one. Each case below is a test, but for the last, which
+is a count.
+
+- **One that moved from another registrar** is logged anew by the registrar it moved to. The log it came from stands in
+  its signed history, which no verifier reads as a proof.
+- **One that was renewed, or got a new owner,** stays in the log it was in.
+- **One that agents of another registrar delegated.** The hops are logged where the passport is. Their registrar's log
+  has no part in it.
+- **A link or an issuer link** is logged by the registrar that made it. A key's issuer has no log here.
+- **A delegate** that signs checkpoints signs for the log key that certified it. Its certificate names no log.
+- **A registrar that was restarted, or whose folder was handed over to its organisation (D-124),** keeps its id and its
+  log.
+- **The passport of a distrusted registrar under a pinned head.** Whoever computed the proof wrote the name. If it is
+  wrong, anybody can put it right, because no key is needed.
+- **The TEST network and everything we ship.** Every checkpoint in the published record, the samples, the kits and the
+  test fixtures has the registrar's own name, and in the code of every release `registrar-box` signs no other.
+
+Two honest cases are refused, or would be:
+
+- **An honest holder of a passport that its registrar hid in another log.** The passport stops working when the gates
+  are upgraded. It cannot be moved to another registrar, whose door asks the same question first, and has to be issued
+  again. A holder can look: `checkpoint.origin` in the bundle they present must be `ainra-log/` and their registrar's
+  id. This is what the rule is for, and the holder is not the one who did wrong.
+- **A registrar whose own software calls its one log something else,** and with it everybody it issued to. None is
+  accredited. The root's door does not compare the name in `/accreditation` with the registrar's id, so it would find
+  out from its first refused passport, or from the monitor. The door should ask; that is not built here. The registrar's
+  quickstart and kit now say the name.
+
+*Rejected:*
+
+- **A new reason.** See above.
+- **Letting the directory turn the rule on from a log position** (a soft change, D-114). It would leave every registrar
+  open whose entry does not say so. Nothing honest that exists needs the time.
+- **Comparing loosely**, without regard to case, blanks or a path in front. Every other reader compares to the byte, and
+  a log with two names is what this ends.
+- **The name in the passport's own claims** (`log.checkpoint`). The registrar writes both.
+
+*Limits:*
+
+- **It does not end hidden passports, and it finds none.** A registrar can still sign a second history under its log's
+  right name, and every gate still lets a passport from it in. That is the limit D-121 states: no verifier asks for a
+  witness's cosignature. If the registrar signed both histories at one size, the two signatures are a proof the root's
+  door acts on the same day (D-098); under two names they were none. But the registrar chooses the sizes. One that keeps
+  them apart leaves no such proof, and the ordinary notices apply. It costs nothing: beside a public log of 5 entries, a
+  hidden one of 2^40 + 1 takes forty hashes to make. A review of this change tried it: the door refused the two
+  checkpoints ("a fork is one size with two roots") and the passport stayed valid. D-098 left two sizes to the notices
+  on purpose, because without the leaves they do not show a fork by themselves.
+- **A registrar cannot give its log another name, or start a second one.** One that loses its log needs a new id.
+  ACP-0005 proposes names of another form (`log.ainra.org/<registrar>`) and to put them into the directory. If it is
+  adopted, the name the directory lists takes the place of this one, and verifiers that read it have to be released
+  first: one with this rule and without that member refuses every passport of such a log.
+- **Verifiers before 0.11.1 and, on the 0.10 line, before 0.10.4 do not have the rule**, and nobody but their users can
+  change that.
+- **A gate's record of a refusal** still holds whatever name the presenter showed. It says what was shown, and nothing
+  about the log of that name.
+
+*Decided by the operator on 25 December 2026:* both questions were put to the operator with two answers to choose from,
+the recommended one marked as such. They chose:
+
+- "Do you decide that the fault in our checkers (they never read which log a passport comes from) is a security incident
+  of class HIGH, and that both repaired versions, 0.11.1 and 0.10.4, go out today? You already said yes to this at
+  13:17; I'm asking again because your own words will stand in the public record." The answer: "Yes, HIGH, both today".
+- "Our own rules say that a change to the rules stays open for public comment for at least 14 days. May this repair go
+  out without those 14 days, as a security repair? It adds one sentence to the locked specification, so somebody could
+  say it is a rule change." The answer: "Yes, without the 14 days".
+
+What follows from the two answers:
+
+- **It is an incident, INC-2026-023, of class HIGH.** The runbook's first words for that class are "a published verifier
+  or gate accepts something it should refuse", and between two classes the higher one applies. Its clock started on
+  24 December 2026, the day it was found.
+- **It is a security fix, and a patch of each supported line carries it:** 0.11.1 and 0.10.4. D-114 names three kinds of
+  change, and by its words this is none of them: no directory entry turns it on, every earlier vector keeps its answer,
+  and a security release "changes no rule" while this puts a sentence into the verify path. The nearest case before it
+  is D-118, which refused bytes "no conforming issuer produces" and went out on both lines the day it was found. Here
+  the monitor, the witness, the root's door and `docs/ACCREDITATION-CHECKS.md` already held a registrar to this one
+  name, and the verifiers are brought to it.
+- **The 14 days of D-114 were not kept.** A change to the rules is open for comment for at least 14 days before it is
+  decided ([CHANGE-PROPOSALS.md](CHANGE-PROPOSALS.md)). This fix adds a sentence to the frozen specification, so it can
+  be called a change to the rules, and nobody outside had those days to object. It went out without them for two
+  reasons. It closes a hole: a verifier without it lets in a passport from a log that nobody watches. And it takes
+  nothing from any registrar there is: the two accredited registrars keep their one log under this name, and so does
+  everything we ship. What speaks against it stands above: the root's door accredits a registrar whose log is called
+  something else, and until now no page told a registrar which name to sign. No such registrar is accredited.
+- **The entry, the post-mortem and the fixed releases come out together,** within the 72 hours the runbook gives a HIGH.
+  They end on 27 December 2026. The runbook would allow the entry before the fix. `SECURITY.md` wants a fix released
+  together with its entry, and that is what is done.
+- **The sentence in the specification** (MTS §8, the verify path) was approved on 25 December 2026. `docs/AMENDMENTS.md`
+  has the words.
+
+*Still open:*
+
+- whether ACP-0005's names go into the directory before the first registrar that is not ours, so that this rule does not
+  have to change afterwards;
+- whether the root's door asks a new registrar for the name of its log;
+- whether one checkpoint that a registrar signed under another log's name is a proof the root's door acts on. No honest
+  registrar signs one. Today the door wants two of the registrar's own log (D-098).
+
+*Held to:* `vectors/v1` `log-name-*` (34), `vectors/v1-gate` g75 to g79, `vectors/v1-link` l95 to l97 and
+`vectors/v1-decision` d34 and d35. The published packages of 0.11.0 answer 35 of these 44 otherwise: they take 34 for
+valid. The 1,489 earlier vectors are byte-identical and keep their answers. In the core
+`a_checkpoint_of_another_log_is_refused_whoever_signed_it`, `the_name_is_asked_after_the_pin_and_before_the_proof`, and
+400 names chosen at random; in `services/ainra-services/tests/log_name.rs` each honest case above, made by the
+registrar's real code and shown a second time from a log of another name; and in the TypeScript and Python packages the
+right name with any one character left out, and with a blank, a slash or a `1` put before any character or in its place.
+Each of these fails on the code of 0.11.0.
+
+*Not changed:* what a registrar signs, the passport, the directory, the frozen reasons, P1–P6.
+
+*Status:* ACCEPTED 2026-12-25, a security fix (INC-2026-023); released in 0.11.1. 0.10.4 brings it to the 0.10 line.
