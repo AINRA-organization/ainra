@@ -10,6 +10,22 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.10.4] — 2026-12-26
+
+The release commit; its board is `docs/releases/v0.10.4-board.md`. A security release for the 0.10 line (incident
+INC-2026-023, HIGH), beside 0.11.1, published to npm (under the tag `line-0.10`, so `latest` stays on 0.11) and PyPI
+from the tag on the operator's instruction. It carries the security fix of 0.11.1 and nothing else:
+- **a passport is proven to its registrar's own log** (D-145): up to 0.10.3 no verifier read the name of the log a
+  checkpoint is of. An accredited registrar could keep passports in a second log that nobody watches, and every gate let
+  them in. Upgrade every AINRA package you run, the `ainra` command and `registrar-box`. Only an accredited registrar
+  could do this, and the two that exist are ours, on test keys.
+- **what it does not do:** it finds no second history that a registrar signs under its log's right name. Only outside
+  witnesses would, and no gate asks for their signatures yet (D-121).
+- The Rust, TypeScript and Python code all change. A passport that its registrar kept in a log of another name is
+  refused from now on.
+
+The post-mortem is in `SECURITY.md`. Versions 0.10.3 → 0.10.4 in the five packages.
+
 ### Security: a passport from a log nobody watches was let in
 
 - Every verifier we publish checked who signed the checkpoint a passport is proven under, and not which log it is of:
