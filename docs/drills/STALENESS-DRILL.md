@@ -13,13 +13,13 @@ the documented horizon. No copy is edited at any point; the sentence is a pure f
 |---|---|---|
 | 0 | current | published 2026-12-23 (today) |
 | 44 | aging | published 2026-12-23 (44 days ago) |
-| 45 | stale | STALE — published 2026-12-23, 45 days ago, past the 45-day horizon. Verify against the repository before relying on it. |
-| 179 | stale | STALE — published 2026-12-23, 179 days ago, past the 45-day horizon. Verify against the repository before relying on it. |
-| 180 | unmaintained | UNMAINTAINED SINCE 2026-12-23 — this record is 180 days old and is no longer being refreshed. Treat everything on this page as historical. |
-| 720 | unmaintained | UNMAINTAINED SINCE 2026-12-23 — this record is 720 days old and is no longer being refreshed. Treat everything on this page as historical. |
+| 45 | stale | This record is stale. It was published 2026-12-23, 45 days ago, and we want it no older than 45 days. Check the repository before you rely on it. |
+| 179 | stale | This record is stale. It was published 2026-12-23, 179 days ago, and we want it no older than 45 days. Check the repository before you rely on it. |
+| 180 | unmaintained | Unmaintained since 2026-12-23: this record is 180 days old and nobody refreshes it any more. Read everything on this page as history. |
+| 720 | unmaintained | Unmaintained since 2026-12-23: this record is 720 days old and nobody refreshes it any more. Read everything on this page as history. |
 
-**Verdict: the record degrades honestly on its own.** The strongest sentence — *UNMAINTAINED
-SINCE &lt;date&gt;* — is the one nobody would ever write by hand about their own project, and it appears with no
+**Verdict: the record degrades honestly on its own.** The strongest sentence, *Unmaintained
+since &lt;date&gt;*, is the one nobody would ever write by hand about their own project, and it appears with no
 human involved. That is the whole point: the honesty has to survive the person.
 
 **What this drill does not cover.** It proves the wording is correct for a given age. It does not prove a visitor's

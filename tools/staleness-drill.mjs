@@ -44,9 +44,9 @@ expect(UNMAINTAINED_DAYS, "unmaintained");        // and the far boundary
 expect(UNMAINTAINED_DAYS * 4, "unmaintained");
 
 // The property that actually matters: the strong wording APPEARS ON ITS OWN. A human would never write
-// "UNMAINTAINED SINCE …" about their own project, which is exactly why it must not require one.
+// "Unmaintained since …" about their own project, which is exactly why it must not require one.
 const far = at(UNMAINTAINED_DAYS * 2);
-if (!/UNMAINTAINED SINCE \d{4}-\d{2}-\d{2}/.test(far.text)) { console.error("  ✗ the unmaintained state does not name the date it went stale"); bad++; }
+if (!/Unmaintained since \d{4}-\d{2}-\d{2}/.test(far.text)) { console.error("  ✗ the unmaintained state does not name the date it went stale"); bad++; }
 else console.log(`  ok    the unmaintained state names its own date, derived — no copy was edited`);
 
 // NEGATIVE CONTROL: a hand-written constant would pass every boundary above while saying nothing true. Prove the
@@ -73,8 +73,8 @@ the documented horizon. No copy is edited at any point; the sentence is a pure f
 |---|---|---|
 ${rows.join("\n")}
 
-**Verdict: ${bad ? "FAILED" : "the record degrades honestly on its own"}.** The strongest sentence — *UNMAINTAINED
-SINCE &lt;date&gt;* — is the one nobody would ever write by hand about their own project, and it appears with no
+**Verdict: ${bad ? "FAILED" : "the record degrades honestly on its own"}.** The strongest sentence, *Unmaintained
+since &lt;date&gt;*, is the one nobody would ever write by hand about their own project, and it appears with no
 human involved. That is the whole point: the honesty has to survive the person.
 
 **What this drill does not cover.** It proves the wording is correct for a given age. It does not prove a visitor's
