@@ -58,10 +58,18 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   and the page of five questions said that everything is logged.
 - The verify page said a person can withdraw a mandate "at any moment, everywhere at once". That is not built: a mandate
   ends on its date or with its passport.
-- `docs/TRADEOFFS.md` and the charter section of the docs page now say what is missing beside the *Death* rule: a way for
-  others to ask for a withdrawal, a time to answer in, an appeal, and any tie between a withdrawn agent and the next
-  passport of the same owner.
+- `docs/TRADEOFFS.md` now says what is missing beside the *Death* rule: a way for others to ask for a withdrawal, a time
+  to answer in, an appeal, and any tie between a withdrawn agent and the next passport of the same owner. The charter
+  section of the docs page names two of them: no way for others to ask, and no appeal.
 - The README gave one time for a refusal (60 seconds); it is that at the strict setting and five minutes by default.
+- The foundation page said that a revoked passport is refused everywhere in under 60 seconds. What `make soak-smoke`
+  measured is three verifiers on one machine, each fetching a fresh status list for every check. The foundation page
+  and the home page now say that, and the landscape page says three verifiers on one machine. All three name five
+  minutes as the default. The docs page said that a revocation is published in under a minute; it now says that a
+  revoked passport is refused within five minutes by default.
+- The foundation page said that the operator a passport carries had proved its identity to an accredited registrar.
+  Under the Standard an operator has to prove its identity from level L2 on, and at L0 only the key is checked. The page
+  now says that, and that the operators on today's test network are invented examples.
 
 ### The TEST network
 - The 12 passports whose key anybody could compute (INC-2026-022) are replaced since 23 December 2026. `SECURITY.md` says

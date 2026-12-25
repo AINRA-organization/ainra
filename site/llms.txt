@@ -84,4 +84,3 @@ the passport does, is valid ≤1 hour, is meant for one audience and works only 
 ## About this site
 
 - The pages load nothing from other sites and report nothing about you. The one exception is a video on the docs page, which loads from its host when you press play.
-- Only the comparison page names other projects.
