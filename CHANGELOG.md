@@ -48,6 +48,10 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - The home page's film is 5 MB where it was 24 MB (AV1; 7.7 MB in H.264 for browsers without AV1; on phones 4.5 and 5.6
   MB). It is the same film, at the same length and resolution; fine texture in some of the filmed shots is a little
   softer.
+- The site's own words are written again in plain sentences: every page, the menu and the footer, the share picture,
+  `llms.txt`, `skills.md` and `RELEASE-VERIFY.md`, and the words the site's scripts write. `llms.txt` no longer names
+  `window.ainra.selfTest()` and a machine door on the home page, which do not exist. The landscape page says that a
+  second company, with a log of its own, has been on the Agent Name Service's list of registries since 16 December 2026.
 
 ### Corrected: sentences that promised more than the code does
 - A passport's withdrawal is in the registrar's signed status list and is not written to the log yet; `docs/IDENTITY.md`
