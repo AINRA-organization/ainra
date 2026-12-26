@@ -4745,4 +4745,4 @@ right name with any one character left out, and with a blank, a slash or a `1` p
 
 *Not changed:* what a registrar signs, the passport, the directory, the frozen reasons, P1–P6.
 
-*Status:* ACCEPTED 2026-12-25, a security fix (INC-2026-023); to be released in 0.11.1 and 0.10.4.
+*Status:* ACCEPTED 2026-12-25, a security fix (INC-2026-023); released in 0.11.1 and 0.10.4.

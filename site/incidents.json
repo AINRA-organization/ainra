@@ -374,7 +374,10 @@
       "opened": "2026-12-24",
       "disclosed": "2026-12-26",
       "fixed": "2026-12-26",
-      "released": null,
+      "released": {
+        "version": "0.10.4",
+        "date": "2026-12-26"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a passport from a log nobody watches was let in"

@@ -398,9 +398,10 @@ fix finds such a history. Only outside witnesses would, whose signatures a gate 
 (D-121).
 
 **What you should do.** Upgrade every AINRA package you run, the `ainra` command and `registrar-box` to 0.10.4, or to
-0.11.1 on the newest line. Nothing in your setup changes. If you wrote a verifier of your own, run the test vectors of
-the newest line again. If you run a registrar with software of your own, see that it signs its checkpoints as
-`ainra-log/` and your registrar id.
+0.11.1 on the newest line (advisory
+[GHSA-v7mj-vv95-3vq9](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-v7mj-vv95-3vq9)). Nothing in
+your setup changes. If you wrote a verifier of your own, run the test vectors of the newest line again. If you run a
+registrar with software of your own, see that it signs its checkpoints as `ainra-log/` and your registrar id.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
