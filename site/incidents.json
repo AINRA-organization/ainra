@@ -123,12 +123,15 @@
     {
       "id": "INC-2026-008",
       "class": "LOW",
-      "surface": "compliance probe kit (kits/probe), in tagged releases since v0.4.0; the fix is on main and ships in the next release",
+      "surface": "compliance probe kit (kits/probe), in tagged releases from v0.4.0 to v0.7.0; a kit run from a checkout, in no published package; fixed in 0.8.0",
       "title": "D-096: probe reports named the probe's subject — its plain hash, and the name itself in check P1's detail",
       "opened": "2026-11-06",
       "disclosed": "2026-11-06",
       "fixed": "2026-11-06",
-      "released": null,
+      "released": {
+        "version": "0.8.0",
+        "date": "2026-11-07"
+      },
       "record": null
     },
     {

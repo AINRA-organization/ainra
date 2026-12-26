@@ -1,7 +1,7 @@
 {
   "name": "@ainra/mcp",
   "version": "0.11.2",
-  "description": "AINRA as native agent tools — a zero-dependency MCP server wrapping the published verifier, the public record, and the registrar you control.",
+  "description": "AINRA as native agent tools: an MCP server over the published verifier (@ainra/sdk, its only dependency), the public record and the registrar you control.",
   "license": "Apache-2.0 OR MIT",
   "type": "module",
   "bin": {

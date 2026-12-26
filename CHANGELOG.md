@@ -58,6 +58,15 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   A mandate in a passport is an id and the id of the mandate above it, and it cannot be withdrawn by itself yet. The
   page says so now. `apps/landing`, an older page that is not part of the published site, is corrected as well.
 
+### Corrected: three records that had not followed the facts
+
+- The incident list said that the fix of INC-2026-008 (the compliance probe kit) ships in the next release. It shipped
+  in 0.8.0 on 7 November 2026, and the entry says so.
+- `docs/LANDSCAPE.md` cited the OAuth actor profile as an individual draft. Since 18 December 2026 it is a document of
+  the IETF's OAuth working group, `draft-ietf-oauth-actor-profile-00`.
+- The description of `@ainra/mcp` called the server "zero-dependency". It needs `@ainra/sdk`, and the description says
+  that. npm shows the new words with the next release of the package.
+
 ## [0.11.2] — 2026-12-27
 
 The release commit; its board is `docs/releases/v0.11.2-board.md`. A security release, published to npm and

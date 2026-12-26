@@ -734,7 +734,9 @@ Agent Name Service and the Token Status List were re-read.
   presented credential has been revoked or is otherwise invalid" (CMN-9). Individual drafts:
   `draft-cea-list-vaultys-oauth-agent-deleg-reqs-gaps-00`, "Current specifications do not define cascading revocation"
   (§3.3); `draft-mcguinness-oauth-actor-profile-02`, "Token revocation ([RFC7009]) does not by itself revoke a
-  delegation relationship" (§13.11); `draft-chen-oauth-agent-intent-token-02`, "Authorization Servers SHOULD support
+  delegation relationship" (§13.11) (**corrected 26 December 2026:** no longer an individual draft; since 18 December
+  it is `draft-ietf-oauth-actor-profile-00`, a document of the IETF's OAuth working group, with the same sentence in
+  the same section); `draft-chen-oauth-agent-intent-token-02`, "Authorization Servers SHOULD support
   [RFC7009] Token Revocation for Intent Tokens and publish revocation state via OAuth Status Lists
   [I-D.ietf-oauth-status-list] when external PDPs are deployed" (§5.5);
   `draft-uppalapati-wimse-pq-agent-identity-02`, a "Publicly witnessed hash commitment" toward which "Witness

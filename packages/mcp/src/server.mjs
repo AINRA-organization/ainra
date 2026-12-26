@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// @ainra/mcp — a zero-dependency MCP server (JSON-RPC 2.0 over stdio, newline-delimited) exposing the AINRA tools.
+// @ainra/mcp: an MCP server (JSON-RPC 2.0 over stdio, newline-delimited) with the AINRA tools. It needs @ainra/sdk only.
 // Agents are the users now; this meets them natively. No new protocol semantics — every tool wraps an existing
 // surface (see tools.mjs). Zero telemetry: the only outbound calls are to the AINRA_TARGET the operator set.
 //   Run: node packages/mcp/src/server.mjs   (or the `ainra-mcp` bin)
