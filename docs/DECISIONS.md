@@ -4909,6 +4909,133 @@ Each of these fails on the code of 0.11.0.
 
 *Status:* ACCEPTED 2026-12-25, a security fix (INC-2026-023); released in 0.11.1 and 0.10.4.
 
+## D-147 — A verifier's challenge holds forged passports, and each one needs a check of its own
+
+*Problem:* the verifier kit gives an outside person a fresh set of passports and takes the signed answers as a sign
+that the person ran a verifier (D-024, second round). Every passport in a set was either valid or revoked. So one
+bit in the status list was the whole answer. A reviewer read that bit in two sample bundles, checked no signature, no
+proof and no date, and had both right. The kit's pages said "execution-bound", "no way to fake having verified" and
+"you can only report the correct set by actually verifying". That was not true. No result from outside has been
+counted yet, so the words are all that has to be taken back.
+
+*Decision:*
+
+- **A challenge is a set of cases, and each case is a small network of its own.** A case holds what a vector of
+  `vectors/v1-gate` holds, without the answer: two root keys, a directory, one passport as a presenter sends it, the
+  gate's clock and its freshness class. The minter makes every key of a case from the operating system's randomness,
+  signs with it and throws it away. Two cases share nothing, so comparing them tells nothing. No running registrar is
+  asked any more, and a challenge no longer depends on the state of a network.
+- **A forged case has one thing wrong, and only the check for that thing refuses it.** A verifier that leaves the
+  check out finds nothing else to object to and answers `valid`, which is wrong. These are the checks:
+
+| Check | What is wrong in the case, and nothing else | Answer |
+|---|---|---|
+| `revoked` | nothing is forged: the passport's bit is set in a list its registrar signed | `revoked` |
+| `dir-ed25519` | the root's Ed25519 signature on the directory is one over another directory | `no_gate` |
+| `dir-slh` | the same for the root's SLH-DSA signature | `no_gate` |
+| `dir-registrar` | the registrar that signed the passport is not in the directory | `unknown_registrar` |
+| `dir-delegate-revoked` | the directory revokes the delegate that signed the checkpoint | `checkpoint_invalid` |
+| `dir-distrust` | the directory distrusts the registrar from a log position at or before the passport's, or its hop's | `registrar_distrusted` |
+| `issuer-ed25519` | the Ed25519 half of the issuer's signature is one over other claims | `sig_invalid` |
+| `issuer-mldsa` | the same for the ML-DSA half | `sig_invalid` |
+| `claims-changed` | a claim was changed after signing (one more capability, a later end, a higher tier), and the log holds the changed body | `sig_invalid` |
+| `window-early` | the gate's clock is before `nbf` | `not_yet_valid` |
+| `window-late` | the gate's clock is at or after `exp` | `expired` |
+| `ceiling` | a capability outside the scope ceiling, in a passport without a chain | `ceiling_exceeded` |
+| `hop-delegator-sig` | one half of the delegator's signature on a hop is one over another grant | `sig_invalid` |
+| `hop-delegatee-sig` | the same for the delegatee's counter-signature | `sig_invalid` |
+| `chain-widening` | the first grant goes past the ceiling, or a hop grants more than the hop before, or the passport holds more than the last grant | `chain_widening` |
+| `chain-expiry` | a hop ends after the hop before it, or the passport ends after its last hop | `chain_expired` |
+| `hop-unlogged` | a hop is not in the log: its proof is another entry's, or it names another entry's leaf | `not_logged` |
+| `status-ed25519` | the Ed25519 half of the status list's signature is one over another publication | `stale_status` |
+| `status-mldsa` | the same for the ML-DSA half | `stale_status` |
+| `status-changed` | the list was changed after signing: the bit of a revoked passport cleared, or an old list given a new date | `stale_status` |
+| `status-age` | a signed list older than the gate's class allows, or dated after the gate's clock | `stale_status` |
+| `status-uri` | a list signed for another address, or a passport that names another address than the directory | `stale_status` |
+| `log-proof` | the passport is not in the log: its proof is another entry's | `not_logged` |
+| `log-leaf` | the passport names another entry's leaf as its own, and that entry is in the log | `not_logged` |
+| `checkpoint-sig` | the delegate's signature is one over an earlier head of the log | `checkpoint_invalid` |
+| `cert-sig` | the log key's signature on the delegate's certificate is one over another certificate | `checkpoint_invalid` |
+| `cert-window` | the certificate has ended, or has not begun, or runs longer than 92 days | `checkpoint_invalid` |
+| `cert-scope` | the certificate allows signing status, and the delegate signed a checkpoint | `checkpoint_invalid` |
+| `log-name` | the checkpoint is of a log with another name than the registrar's own (D-145) | `checkpoint_invalid` |
+
+- **A wrong signature is a real one.** It is made with the right key over other bytes. It has the form of a good
+  signature, and only checking it against the case's own bytes shows that it is none. Nothing is cut, zeroed or filled
+  with random bytes.
+- **How many.** Two cases for each of the 29 checks and 24 valid ones: 82 cases, about 4 MB. `--per-check` and
+  `--valid` raise the numbers.
+- **What the files do not show.** The cases are numbered in a shuffled order, written by one writer, one line each,
+  with the same members in every case. The gate's clock, its class, the names, the length of the log and the place in
+  it are drawn for every case in the same way, forged or not. Two checks need a shape. The chain checks need a
+  delegation chain. The ceiling needs a passport without one, because with a chain the same fault breaks the chain
+  rule too. So twelve of the valid cases have a chain and twelve have none. Two more checks read a member of the
+  directory, the revoked delegates and the cutoff. Twelve valid cases carry revoked delegates that are not theirs, and
+  twelve a cutoff that lies after them.
+- **The answer** to a case is `valid`, `invalid` with a reason, or `no_gate` when the directory is not the roots'.
+  The collector decides on one question: does the verifier let the passport in? It compares the reasons too and
+  prints every difference, and a different reason does not fail a result. One thing is wrong in a case, so a verifier
+  that refuses it has found that thing, whatever it calls it. Our three implementations give the same reason for
+  every case, and the minter hands out no case on which they would not.
+- **Somebody's own verifier** answers through the conformance contract (`tools/conformance/CONTRACT.md`):
+  `verify-kit.mjs --impl "<command>"` gives the cases to `<command> gate` and signs what comes back.
+- **The chance that is left**, for one try with the numbers above:
+
+| Who | What they answer | Chance to pass |
+|---|---|---|
+| reads the status bit and nothing else | `valid` for all 56 forged cases | none. To pass by guessing they would have to name those 56 among the 80 that look valid to them: 1 in 1.6 × 10^20 |
+| answers without opening a file | a guess for each case | 1 in 2^82 |
+| lets everything in, or refuses everything | 58 or 24 wrong answers | none |
+| leaves one check out | `valid` for its two cases | none |
+| leaves one check out and guesses its two cases | two cases named among the valid ones | 1 in 325, and 1 in 91 for the eight checks whose shape or member narrows the search (the five chain checks, the ceiling, the revoked delegate, the cutoff) |
+| has no ML-DSA at all, or no SLH-DSA at all | `valid` for four cases or more | by guessing, 1 in 20,475 at most |
+
+- **Old challenges and results.** The kinds are now `ainra/verifier-challenge/v2`, with `-secret/v2`,
+  `ainra/verifier-attestation/v2` and `ainra/verifier-evidence/v2`. The kit answers no challenge of the first kind,
+  and the collector, the intake check and the genesis board count no result of it. No evidence file of the first kind
+  exists. The eight packets minted on 26 September 2026 are of the first kind and are minted again before anybody is
+  asked to run one.
+
+*Limits:* a pass shows that somebody holding the key that signed the result gave the right answer for every case of
+one challenge, and that this takes every check in the table. It does not show:
+
+- **which program was used.** Ours and any other that makes these checks pass alike. The result names a program, and
+  that is the sender's word.
+- **that two results come from two people.** A key costs nothing. We give one challenge to each person we have looked
+  at, and that is done by hand.
+- **who did the work.** A person can pass the folder to somebody else, or to a service, that runs our verifier and
+  hands the answers back.
+- **that the verifier does the same anywhere else.** A pass is about one run on one machine.
+- **the checks a challenge does not ask.** These are the running copy's credential (ADR-019), delegation parties bound
+  to passports (D-113), a pinned head or status list (D-111, D-130), currency mode (D-021), a gate's own policy
+  (D-100), links and decision logs, the name grammar and the shape of a bundle, a checkpoint signed by the log key
+  itself, and mandates. The conformance corpus asks them, with public answers.
+- **every form of a check.** Where the table gives several forms, a case has one of them, drawn at random. A verifier
+  that misses only one form (the 92 days, say) fails when that form is drawn.
+- **anything about the published test network.** A challenge's passports are of networks made for it. The three sample
+  checks before it run on the published samples, whose answers are public.
+
+*Held to:* `make verifier-kit-smoke`. It mints a challenge, has the TypeScript package, the Rust core and the Python
+package answer it, and wants the same verdict and reason from all three for every case. Then
+`tools/verifier-challenge-controls.mjs` builds, for each check, a copy of the TypeScript verifier with that one check
+taken out, and wants it to answer `valid` for the cases of its check, to answer every other case as before, and to be
+refused by the collector. A reader of the status bit, a verifier without ML-DSA, one without SLH-DSA, one without
+Ed25519, one that takes either half of a hybrid signature, one that lets everything in and one that refuses
+everything are refused too. A verifier that calls its reasons by other names passes.
+
+*Still open, for the owner:*
+
+- whether a result with other reasons passes, as built, or is sent back;
+- how many tries a person gets. A failed result names its wrong cases to the operator. Sending that list back would
+  help a guesser, so a second try is a new challenge;
+- whether the eight packets are minted again now or when the next person says yes;
+- whether a challenge should also ask the checks listed under the limits.
+
+*Not changed:* the verify path, the frozen reasons, the packages. The kit needs `@ainra/sdk` 0.11.1 or, on the 0.10
+line, 0.10.4: an older one passes over the log's name and fails the two `log-name` cases.
+
+*Status:* PROPOSED 2026-12-26. Built on `fix/verifier-challenge`.
+
 ## D-148 — A gate's settings are read once at the start, and a wrong one stops the start
 
 *Problem:* a gate, a verifier and a store take their settings as names with values. They took any value, and each line
