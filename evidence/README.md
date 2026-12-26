@@ -12,16 +12,17 @@ their artifacts arrive: **as a pull request that verifies itself in CI.**
 | Rebuild a release yourself | `evidence/rebuild/<your-id>.json` | nothing; `make genesis-status` verifies it | one signed statement whose manifest digest matches the tag |
 | Hold a custodian share | (no file) — the ceremony packet | nothing; it is a conversation | at the recorded ceremony |
 
-**Nothing here flips a DoD row.** CI validates the *public* half of a submission. The decisive check — that you
-actually executed verification against a challenge only you and the maintainer could answer — needs a private
-answer key that is deliberately not in this repository. The maintainer runs it, and `make genesis-status` counts
-only signature-checked evidence. A green CI comment means "well-formed", never "counted".
+**Nothing here flips a DoD row.** CI validates the *public* half of a submission. The check that decides is the
+maintainer's: your answers to a challenge are compared with a private answer key that is not in this repository. A
+result that passes shows that whoever holds your key answered every case right. It does not show which program gave
+the answers or who ran it (D-147). `make genesis-status` counts only evidence whose signature it has checked. A green
+CI comment means that a file is well formed, and it does not mean that the file is counted.
 
 ---
 
 ## 1. Verifier attestations (`evidence/verifier/`)
 
-**The ask:** ~10 minutes, on your machine, offline. You get a challenge, a folder of 82 fresh cases whose answers
+**The ask:** ~10 minutes, on your machine, offline. You get a challenge, a folder of 117 fresh cases whose answers
 only the maintainer knows. You answer it with the published tooling and send back the signed result.
 
 ```sh
@@ -38,9 +39,10 @@ party, minted fresh. Your standing as a **distinct** verifier comes from that ou
 file.
 
 **What an accepted attestation shows (D-147):** whoever holds your key gave the right answer for every case of the
-challenge. Each forged case is wrong in one place, so that takes every check the challenge asks. It does **not** show
-which program gave the answers (a verifier of your own that makes these checks passes too, and that is fine), it does
-not show who ran it, and it is not a proof of personhood.
+challenge. Each forged case breaks one rule, so that takes every rule the challenge asks. It does **not** show
+which program gave the answers (a verifier of your own that keeps these rules passes too, and that is fine), it does
+not show who ran it, and it is not a proof of personhood. Results are counted as pairs of one key and one challenge:
+a second key on a challenge that was already answered adds nobody.
 
 **Flip condition for the DoD row:** three or more attestations, from three separately-vetted parties, each passing
 `kits/verifier/check-attestation.mjs --secret <answer-key>` against the challenge issued to that party. Current

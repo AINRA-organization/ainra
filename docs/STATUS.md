@@ -28,7 +28,7 @@ A stranger clones, runs `make test && make vectors && make diff`, all green in <
 | `make mirror` / `make verify-mirror` | **M7** byte-verify a mirror against the manifest (fail-closed on tamper/missing/extra/symlink/subdir-manifest); 2 mirrors proven | ✅ green |
 | `make check-freeze` | **M7** the normative docs (Standard · MTS · DESIGN) are frozen; drift fails | ✅ green |
 | `make genesis-local` | **M8** the whole stack on one laptop (§29/N9): dual root → 2 distinct registrar classes → issue+log → 5-line verify root-dark → revoke/forge fail closed → witness-quorum fork caught → transcript | ✅ green |
-| `make verifier-kit-smoke` | **M9, D-147** a fresh challenge (24 valid cases and two behind each of 29 checks, every forged case wrong in one place) is answered right by `@ainra/sdk`, the Rust core and the Python package with one reason for every case; a verifier with any one check taken out, a reader of the status bit, and a result that is wrong, borrowed, edited, without answers or of the first kind are refused | ✅ green |
+| `make verifier-kit-smoke` | **M9, D-147** a fresh challenge (117 cases: 40 valid, 2 revoked, 70 that each break one rule of 31 checks, 5 plain forgeries) is answered right by `@ainra/sdk`, the Rust core and the Python package with one reason for every case; 68 verifiers that leave out one check, one rule or one kind of signature, a reader of the status bit among them, are refused, and so is a result that is wrong, borrowed, edited, without answers or of the first kind; the board and the declaration count pairs of one key and one challenge | ✅ green |
 | `make ceremony-dry-run` | **M9** N custodians rehearse the commit-reveal choreography; real dual-root ceremony (TEST-ROOT); a witness recomputes the transcript hash; a skipped step fails loud | ✅ green |
 | `make soak-smoke` | **M9** revocation-propagation instrument: 3 vantage points, p50/95/99 into a hash-chained log, signed report, SLO computed + fail-closed | ✅ green |
 | `make drill-networked` | **M9** the witness quorum over HTTP — N independently-keyed `witnessd` processes; injected fork refused; k stays the relying party's (D-021 transport) | ✅ green |
@@ -240,15 +240,17 @@ genesis-local` green (re-proven after every kit change). **CI** (`.github/workfl
 fmt/clippy/test(release)/vectors, the 1221/1221 differential, wedge, **integration** (drill/testbed/genesis-local),
 **reproducibility** (repro + verify-mirror tamper), check-freeze, fuzz, S7/license/N7. Four **kits** let outsiders run
 the pending real-world DoD events without us: **`kits/verifier/`** (three sample checks with only `@ainra/sdk`, then
-a **fresh challenge** whose forged cases each need a check of their own, and a signed result that the maintainer
-checks against a private answer key; since D-147 a verifier that leaves a check out fails it, which the first
-challenge, of valid and revoked passports only, did not ensure),
+a **fresh challenge** whose forged cases each break one rule that one check keeps, and a signed result that the
+maintainer checks against a private answer key; since D-147 a verifier that leaves a check or a single rule out
+fails it, where the first challenge, of valid and revoked passports only, was answered by one bit of the status list),
 **`kits/ceremony/`** (the 5-of-9 RUNBOOK + a witness-reproducible dry-run that fails loud on a skipped step **or a
 copied/aliased custodian part**), **`kits/soak/`** (revocation-propagation measured into a signed, hash-chained,
 tamper-evident report — SLO **pinned by the collector**, never read from the report, fail-closed), and
 **`kits/witness/`** (the quorum over HTTP — D-021's transport, `witnessd` now with distinct per-address keys). Each kit
-was **twice adversarially reviewed** (two workflow rounds; round 2 caught 2 self-review bypasses — a base64-alias
-quorum forge and an attestation that proved agreement not execution — both fixed, see D-024). N7 preserved: any
+was **twice adversarially reviewed** (two workflow rounds; round 2 caught two ways past our own review. One was a
+quorum forged with base64 aliases, which D-024 fixed. The other was a verifier's result that proved agreement where
+we said execution. D-024's answer to it, a challenge of valid and revoked passports, was answered by one bit of the
+status list, as a later review showed. D-147 replaces it and says what a result shows and what it cannot). N7 preserved: any
 traction metric is opt-in/count-only in the kit layer, never in `ainra-core` or the SDK. The ordered "how we declare
 done" runbook is `GENESIS-CHECKLIST.md`; the honest ✓-vs-⏳ table is `docs/DOD.md`. See D-024.
 

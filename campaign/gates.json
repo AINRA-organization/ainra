@@ -26,7 +26,7 @@
       "threshold": 3,
       "status": "open",
       "result": null,
-      "source": "tools/genesis-board/board.mjs — it re-verifies each attestation's signature and only counts ones the maintainer confirmed against the private answer key",
+      "source": "tools/genesis-board/board.mjs: it checks each attestation's signature again, counts only those the maintainer confirmed against the private answer key, and counts one verifier for each pair of a key and a challenge",
       "history": []
     }
   ]

@@ -3,8 +3,8 @@
 
 This is the **maintainer's** side of a row that is still open in the Definition of Done: *≥3 independent external
 verifiers* (`GENESIS-CHECKLIST.md` §3). You mint a challenge, give it to a person you have looked at, and check what
-they send back against an answer key that only you hold. Three accepted results under three keys turn that row ✅ on
-`make genesis-status`.
+they send back against an answer key that only you hold. Three accepted results, each under a key of its own and for a
+challenge of its own, turn that row ✅ on `make genesis-status`.
 
 > Try the whole loop first on dry-run parties: `make verifier-operator-drill`.
 
@@ -21,13 +21,22 @@ node kits/verifier/mint-challenge.mjs --party alice
 ```
 
 This writes, under the **gitignored** `ops-verifier/alice/`:
-- `challenge/`: the PUBLIC folder with `challenge.json` and 82 case files, about 4.5 MB. You send this.
-- `answer-key.json`: the **PRIVATE** answer key. It says for each case what the right answer is and which check the
-  case asks. **Never send it and never commit it** (`ops-verifier/` is gitignored, and the folder you send holds no
-  answer).
+- `challenge/`: the PUBLIC folder with `challenge.json` and 117 case files, about 8 MB (6 MB as a zip). You send this.
+- `answer-key.json`: the **PRIVATE** answer key. It says for each case what the right answer is and which rule the
+  case breaks. **Never send it and never commit it** (`ops-verifier/` is gitignored, and the folder you send holds no
+  answer). If you pick the paths yourself with `--out` and `--secret`, the script refuses a key inside the folder.
 
-24 of the cases are valid and two stand behind each of 29 checks. `--per-check 3` puts three behind each: 111 cases,
-about 6 MB, and guessing the cases of one skipped check then works once in 2,925 tries where it worked once in 325.
+40 of the cases are valid and 2 are revoked. 70 break one of the 53 rules of 31 checks, and 5 are plain forgeries that
+those checks refuse as well. The script prints what a guess is worth against this one challenge, and the answer key
+holds the same numbers under `chance_left`. They differ a little from challenge to challenge, because the shape of every
+case is drawn. Over 200,000 plans the best guess for a whole check left out was right once in 216 to once in
+857 tries for most checks, and for a single rule once in 21 to once in 41
+(`make verifier-challenge-odds` measures it again). `--valid 56` gives a forged case 56 valid ones to hide among where
+the usual challenge has 40.
+
+Don't mint with `--seed-hex` or with fewer than 40 valid cases for a person you want to count. Both make a **practice
+challenge**: its nonce begins with `practice-`, the collector says so, and neither the board nor the declaration counts
+it.
 
 **2. Send them two things:** the `ops-verifier/alice/challenge/` folder (a zip is fine) and the one-pager
 [`outreach/EXTERNAL-VERIFIER-CALL.md`](../../outreach/EXTERNAL-VERIFIER-CALL.md). Nothing else.
@@ -52,10 +61,11 @@ files you minted. A result without answers, with one wrong answer, for another c
 after it was signed is **refused with the reason and writes no evidence**. A pass writes `evidence/verifier/alice.json`.
 It holds their signed result, your verdict and a *hash* of the answer key. The key itself is **never** in it.
 
-**When a result is refused,** the collector lists the wrong cases and the check each of them asks. That list is for
+**When a result is refused,** the collector lists the wrong cases and the rule each of them breaks. That list is for
 you. Don't send it back, because it tells a guesser where to look. Tell the person that it failed and find out why
-together. Most often the SDK is older than 0.11.1 and gets exactly the two `log-name` cases wrong, or the folder was
-changed on the way. A second try is a **new** challenge.
+together. Most often the SDK is older than 0.11.1 and gets exactly the three `log-name` cases wrong, or the folder was
+changed on the way. A verifier of their own that allows a second of clock skew gets the cases at an edge wrong. A
+second try is a **new** challenge.
 
 **When the reasons differ,** somebody ran a verifier of their own that refuses a case under another reason than ours.
 The collector prints those cases and still accepts the result. Read the list: it shows where their verifier and ours
@@ -64,19 +74,22 @@ call things differently.
 **5. Look at the board:**
 
 ```sh
-make genesis-status     # the "≥3 external verifiers" row counts accepted results under different keys
+make genesis-status     # the "≥3 external verifiers" row counts pairs of one key and one challenge
 ```
 
-Do this for three people you have looked at, and the row goes ✅.
+Do this for three people you have looked at, and the row goes ✅. The board pairs every key with one challenge and
+counts the pairs. A second result for a challenge that already has one adds nobody, whatever key signed it, and neither
+does a second challenge answered under the same key. The founding declaration counts by the same rule.
 
 ## What three accepted results show, and what they don't (D-147)
 
 > An accepted result shows that whoever holds the key that signed it gave the right answer for every case of the
-> challenge you issued. One thing is wrong in each forged case, so that takes every check the challenge asks: a
-> verifier that leaves one out gets two cases wrong. It does **not** show which program gave the answers (`@ainra/sdk`
-> and any other verifier that makes these checks pass alike). It does **not** show that two results come from two
-> people (a key costs nothing). It does **not** show who did the work (a folder can be passed on to somebody who runs
-> a verifier).
+> challenge you issued. One rule is broken in each forged case, so that takes every rule the challenge asks: a
+> verifier that leaves a check out gets two to four cases wrong, and one that leaves out a single rule at least one.
+> It does **not** show which program gave the answers (`@ainra/sdk` and any other verifier that keeps these rules
+> pass alike). It does **not** show that two results come from two people (a key costs nothing). It does **not** show
+> who did the work (a folder can be passed on to somebody who runs a verifier). `SECURITY.md` lists what a challenge
+> leaves open.
 
 So the answer key settles whether the answers are right, and **you** settle that three results are three people. Mint
 one challenge for each person you have looked at, and write down who got which challenge, outside the repository.

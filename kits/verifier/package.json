@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Check AINRA from outside: three sample checks with the root offline, then a challenge whose forged cases each need a check of their own, and a signed result. Uses ONLY the published @ainra/sdk.",
+  "description": "Check AINRA from outside: three sample checks with the root offline, then a challenge whose forged cases each break one rule that one check keeps, and a signed result. Uses ONLY the published @ainra/sdk.",
   "license": "Apache-2.0 OR MIT",
   "bin": {
     "ainra-verify-kit": "verify-kit.mjs",

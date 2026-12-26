@@ -16,15 +16,26 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   list gave every answer, and no signature, proof or date had to be looked at. The kit's pages said that the answers
   could only come from verifying ("execution-bound", "no way to fake having verified"). That was not true, and a
   reviewer showed it on two sample bundles. No result from outside had been counted (D-147).
-- A challenge is now 82 cases, each a small network of its own with keys that exist only while it is minted. 24 cases
-  are valid, and two stand behind each of 29 checks: a forged case is wrong in one place, and a wrong signature is a
-  real one over other bytes. `make verifier-kit-smoke` has `@ainra/sdk`, the Rust core and the Python package answer a
-  fresh challenge with one reason for every case. It also shows that 36 verifiers which do less than that are
-  refused: one for each of the 29 checks, one each without ML-DSA, SLH-DSA or Ed25519, one that takes either half of
-  a hybrid signature, a reader of the status bit, one that lets everything in and one that refuses everything.
+- A challenge is now 117 cases, each a small network of its own with keys that exist only while it is minted. 40 are
+  valid and 2 are revoked. 70 break one rule each, for 53 rules of 31 checks: a check with several rules has a case
+  for each, a rule about a time has its case one second past the edge, and a wrong signature is a real one over other
+  bytes. Five more are plain forgeries. `make verifier-kit-smoke` has `@ainra/sdk`, the Rust core and the Python
+  package answer a fresh challenge with one reason for every case. It also shows that 68 verifiers which do less than
+  that are refused: one for each of the 32 checks, 27 that leave out one rule or keep it a second or an entry too
+  loosely, one each without ML-DSA, SLH-DSA or Ed25519, one that takes either half of a hybrid signature, one each
+  without the issuer's or the status list's signature, a reader of the status bit, one that lets everything in and
+  one that refuses everything.
+- What a guess is worth is measured. The shape of every case is drawn with the same odds, forged or valid, and
+  `make verifier-challenge-odds` plays the best guess of each of those verifiers against 200,000 plans of the case
+  minter. The whole check that hides worst keeps 1 chance in 216 on average, and the single rule that hides worst 1
+  in 21.
 - An answer is judged on whether it lets the passport in. Reasons are compared and every difference is listed, and
-  another reason does not fail a result. So a verifier of somebody's own can answer: `verify-kit.mjs --impl "<command>"`
-  puts the cases to it through the conformance contract.
+  another reason does not fail a result. So a verifier of somebody's own can answer:
+  `verify-kit.mjs --impl "<command>" --impl-name "<name>"` puts the cases to it through the conformance contract. The
+  signed result carries the name and never the command.
+- The genesis board and the founding declaration count by one rule: a result that is signed, of no practice
+  challenge, and one verifier for each pair of a key and a challenge. `mint-challenge.mjs` refuses an answer key
+  inside the folder that is sent.
 - Challenges, answer keys, results and evidence of the first kind are counted nowhere any more. The kinds are
   `ainra/verifier-challenge/v2`, `ainra/verifier-challenge-secret/v2`, `ainra/verifier-attestation/v2` and
   `ainra/verifier-evidence/v2`. The founding declaration read a member of the evidence that nothing ever wrote, so it

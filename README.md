@@ -157,7 +157,7 @@ or `RUNBOOK`.
 
 | Kit | What you do | Start here | Test the kit itself |
 |---|---|---|---|
-| [`kits/verifier/`](kits/verifier/) | check a valid, a revoked and a forged passport without the root, then a fresh challenge whose answers only we know and whose forged cases each need a check of their own, so a verifier that leaves a check out gets your signed result refused | [QUICKSTART](kits/verifier/QUICKSTART.md), `make verify-as-external` | `make verifier-triple-drill` |
+| [`kits/verifier/`](kits/verifier/) | check a valid, a revoked and a forged passport without the root, then a fresh challenge whose answers only we know and whose forged cases each break one rule, so a verifier that leaves a check or one of its rules out gets your signed result refused | [QUICKSTART](kits/verifier/QUICKSTART.md), `make verify-as-external` | `make verifier-triple-drill` |
 | [`kits/ceremony/`](kits/ceremony/) | rehearse the 5-of-9 ceremony, each person in a role; somebody from outside computes the transcript hash again | [RUNBOOK](kits/ceremony/RUNBOOK.md) | `make ceremony-dry-run`, `make verify-transcript` |
 | [`kits/soak/`](kits/soak/) | measure from at least 3 regions how long a revocation takes (p95); the signed report works out from the data whether the target was met | [DEPLOY](kits/soak/DEPLOY.md) | `make soak-smoke`, `make soak-verify` |
 | [`kits/witness/`](kits/witness/) | run a witness of your own over HTTP; the more independent witnesses a check asks for, the more of them have to cheat before a forked log gets through | [WITNESS-CALL](outreach/WITNESS-CALL.md) | `make drill-networked` |

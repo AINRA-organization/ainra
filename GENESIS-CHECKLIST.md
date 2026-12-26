@@ -37,8 +37,8 @@ Nothing here is faked. A step is ✅ only when its artifact exists and independe
   plus the recording; ≥2 mirrors byte-verify (`make verify-mirror`).
 
 ### 3. Enroll ≥3 independent external verifiers (⏳ real-world) — the easiest row; **operator runbook: `kits/verifier/OPERATOR.md`**
-- [ ] For **each** person you have looked at, `mint-challenge.mjs --party <id>` a **fresh challenge** (82 cases: 24
-  valid, and two behind each of 29 checks, every forged case wrong in one place, D-147) and its **private answer key**
+- [ ] For **each** person you have looked at, `mint-challenge.mjs --party <id>` a **fresh challenge** (117 cases: 40
+  valid, 2 revoked and 75 forged, every forged case breaking one rule, D-147) and its **private answer key**
   (stored under the gitignored `ops-verifier/<id>/`). Give them the public folder and the one-pager
   `outreach/EXTERNAL-VERIFIER-CALL.md`, and keep the answer key. Write down who got which challenge, outside the
   repository: that is what makes three results three people.
@@ -47,8 +47,8 @@ Nothing here is faked. A step is ✅ only when its artifact exists and independe
 - **Proof:** three results that each pass
   `kits/verifier/check-attestation.mjs --challenge <nonce> --secret <that person's answer key> --party <id>`: every
   answer lets in what the answer key lets in and refuses what it refuses. Each pass writes a durable
-  `evidence/verifier/<id>.json` that `make genesis-status` counts, and the row turns ✅ at three **different** verifier
-  keys. What this shows: the right answer for every case, which takes every check the challenge asks. What it does not
+  `evidence/verifier/<id>.json` that `make genesis-status` counts, and the row turns ✅ at three pairs of one verifier
+  key and one challenge. What this shows: the right answer for every case, which takes every rule the challenge asks. What it does not
   show: which program answered, who ran it, or that three keys are three people (that is the one challenge for each
   person). Try the whole loop with `make verifier-operator-drill`. (Kill-gate K4.)
 

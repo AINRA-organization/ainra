@@ -17,7 +17,7 @@ the count prints as `—`, never as zero.
 | Gate | What it tests | Bar | Where the count comes from |
 |---|---|---|---|
 | **K1** | Demand evidence — structured operator interviews | 8 — completed 25-minute interviews with people who run agents that act | the local tracker (campaign/tracker.local.json) — the count is publishable, the people are not (D-036) |
-| **K4** | Independent verification — external attestations | 3 — distinct external parties who each answered every case of a fresh challenge right, forged cases included, and signed the result | tools/genesis-board/board.mjs — it re-verifies each attestation's signature and only counts ones the maintainer confirmed against the private answer key |
+| **K4** | Independent verification — external attestations | 3 — distinct external parties who each answered every case of a fresh challenge right, forged cases included, and signed the result | tools/genesis-board/board.mjs: it checks each attestation's signature again, counts only those the maintainer confirmed against the private answer key, and counts one verifier for each pair of a key and a challenge |
 
 ### Readings
 

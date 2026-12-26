@@ -10,7 +10,7 @@ the fields mean so you can read what you are signing before you sign it.
     "kind": "ainra/verifier-attestation/v2", // the first kind answered a challenge without forged passports and is not counted
     "challenge": "a1b2c3…",            // the nonce WE issued you: this is the challenge you were given
     "verifier_pubkey_spki_b64": "…",   // YOUR public key (one made for this run is fine). The signature below is checked against it.
-    "verifier": "@ainra/sdk 0.11.1",   // what you ran, in your words. The file cannot show it.
+    "verifier": "@ainra/sdk 0.11.1",   // what you ran, in your words: with a verifier of your own, the name you gave it. The file cannot show it.
     "now": 1776729600,                 // the clock of the three sample checks
     "artifacts_sha256": { … },         // hashes of the four published sample files
     "verdicts": { … },                 // your answers to the three sample checks (their right answers are public)

@@ -27,7 +27,7 @@ read; each maps to a pending row on the [genesis checklist](../GENESIS-CHECKLIST
 - **Nothing fake.** No event is "counted" without an artifact an outsider can independently check. A real zero beats an
   invented ten.
 - **No hype, no third-party names.** These are plain asks with honest costs and honestly-scoped claims (see each doc,
-  and `DECISIONS.md` D-024 for exactly what a verifier attestation does and does not prove).
+  and `DECISIONS.md` D-147 for what a verifier's result shows and what it does not).
 - **You verify us, not the reverse.** Every role is structured so your contribution keeps the root honest *including
   against us* — that's the whole design.
 
