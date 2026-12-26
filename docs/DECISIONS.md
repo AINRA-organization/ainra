@@ -5028,7 +5028,8 @@ SLH-DSA, one without Ed25519, and one that takes either half of a hybrid signatu
 (56 wrong answers), a verifier that lets everything in and one that refuses everything. A verifier that makes every
 check and calls its reasons by other names passes. The same tool looks at the files: the numbering, that a forged case
 has the members a valid one has, that a signature, a key and a hash have one length everywhere, that no long string
-stands in two cases, and that every Ed25519 and ML-DSA signature has the form of a good one. Run with `--negative`,
+stands in two cases, that every Ed25519 and ML-DSA signature has the form of a good one, and that half of the valid
+cases have each shape a check needs. Run with `--negative`,
 the tool has to go red on four things broken on purpose, the first of them a challenge without its forged cases, which
 is the challenge of the first kind. The smoke ends with the results the collector has to refuse: the sample checks
 alone, wrong answers, one wrong answer, another file, another challenge's nonce, an edited result, no answer key, and

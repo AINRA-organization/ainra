@@ -4,7 +4,8 @@
 //
 //   1. The files give nothing away. The cases are numbered and nothing else is in the folder; a forged case has the
 //      members a valid one has; a signature, key or hash has one length everywhere; no long string stands in two
-//      cases; and every Ed25519 and ML-DSA signature has the form of a good one, the wrong ones too.
+//      cases; every Ed25519 and ML-DSA signature has the form of a good one, the wrong ones too; and half of the valid
+//      cases have each shape that a check needs, so its forged cases have valid ones to hide among.
 //   2. A verifier with ONE check taken out fails. For each check, a copy of the built @ainra/sdk is made with the
 //      lines of that check removed. It answers every case. It has to let in the cases of its check, answer every
 //      other case exactly as the answer key does, and be refused by the collector's rule (kits/verifier/grade.mjs).
@@ -353,6 +354,17 @@ console.log(`what the files of challenge ${challenge.nonce} show (${cases.length
   };
   cases.forEach((c) => sigs({ ...c, bundle: { ...c.bundle, claims: JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8")) } }, false));
   say(illFormed === 0 && ed >= 4 * cases.length && ml >= 2 * cases.length, `all ${ed} Ed25519 and ${ml} ML-DSA signatures have the form of a good one, the wrong ones too`, `${illFormed} signatures are not of the form of a good one (${ed} Ed25519, ${ml} ML-DSA looked at)`);
+
+  // 6. what a forged case hides among. Four checks can only be asked of a passport with a certain shape or of a
+  //    directory with a certain member, so half of the valid cases have to have each: a chain, no chain, revoked
+  //    delegates (of others), a cutoff (after them). The chance D-147 gives for a guess rests on these numbers.
+  const shapes = validAt.map((i) => {
+    const claims = JSON.parse(Buffer.from(cases[i].bundle.claims, "base64url").toString("utf8"));
+    return { chain: (claims.act_chain || []).length > 0, revoked: cases[i].directory.revoked_delegates.length > 0, cutoff: cases[i].directory.entries.some((e) => e.distrust_from_leaf !== undefined) };
+  });
+  const among = { "with a chain": shapes.filter((s) => s.chain).length, "without one": shapes.filter((s) => !s.chain).length, "with revoked delegates": shapes.filter((s) => s.revoked).length, "with a cutoff": shapes.filter((s) => s.cutoff).length };
+  const told = Object.entries(among).map(([k, n]) => `${n} ${k}`).join(", ");
+  say(Object.values(among).every((n) => n >= Math.floor(validAt.length / 2)), `of the ${validAt.length} valid cases: ${told}. Half or more for every shape a check needs`, `too few valid cases of one shape for a forged case to hide among: ${told}`);
 }
 
 // ── every control answers every case ────────────────────────────────────────────────────────────────────────────────
