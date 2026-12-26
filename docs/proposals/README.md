@@ -14,3 +14,5 @@ To propose a change, copy the header of any proposal below into `ACP-NNNN-short-
 | [ACP-0004](ACP-0004-proof-of-service.md) | Proof of service: how the network rewards the people who run it | process | Draft |
 | [ACP-0005](ACP-0005-witnessed-logs.md) | Logs any public witness can cosign, with their keys in the directory | soft | Draft |
 | [ACP-0006](ACP-0006-pinned-status-list.md) | The root can pin a stolen registrar's last honest status list | soft | Open |
+| [ACP-0007](ACP-0007-hash-anchor.md) | The root signs a second root of every log, under another hash | process | Draft |
+| [ACP-0008](ACP-0008-stays-withdrawn.md) | A withdrawn agent stays withdrawn, and the passports it delegated stop with it | soft | Open |

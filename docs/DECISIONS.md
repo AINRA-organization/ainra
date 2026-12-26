@@ -4909,6 +4909,51 @@ Each of these fails on the code of 0.11.0.
 
 *Status:* ACCEPTED 2026-12-25, a security fix (INC-2026-023); released in 0.11.1 and 0.10.4.
 
+## D-146 — A withdrawn agent stays withdrawn, and the passports it delegated stop with it
+
+*PROPOSED, and open for comment as [ACP-0008](proposals/ACP-0008-stays-withdrawn.md). Nothing here is released, and
+nothing here is in force.*
+
+*Problem:* two things are true of every release up to 0.11.1. A registrar that has revoked an agent's passport issues
+that agent's next version, or renews it, at the next request, and neither act is in its log as what it is. And a
+passport that a withdrawn agent had delegated stays valid until it is withdrawn itself, which is the limit D-113 states
+of itself: a verifier is shown the passports of a chain's parties and reads their signatures and their windows, never
+their status.
+
+*Proposed* (soft, D-114: old software keeps working, no published vector changes its answer):
+
+1. A registrar writes each withdrawal into its log before it is in force: which agent, which status bits, when, and one
+   word (`withdrawn`, `moved`, `owner_changed`). No reason.
+2. While an agent's newest passport is withdrawn, the registrar issues nothing under that lineage: no next version, no
+   renewal, no move in, no new owner.
+3. The way back is a re-admission, an entry in the same log directly before the new passport. It answers only a
+   withdrawal the registrar made itself; a lineage that moved away or got another owner has left that registrar. The
+   passport that was withdrawn stays withdrawn.
+4. A withdrawal reaches, in the same act, the passports the agent delegated and theirs, as far as the registrar's own
+   records know them. This is what an older verifier sees.
+5. A verifier, where the directory binds the registrar's chains (D-113), reads the status bit of the passport and of
+   the passport of each party that delegated to it, in the one list it was shown. One of them withdrawn is `revoked`. A
+   delegator that names another status list is `stale_status`.
+
+No new reason (the set is frozen, D-004), no new member on the wire or in the directory, and no switch.
+
+*What it does not do:* it does not catch the same owner under a new name or at another registrar; it does not help
+where chains are not bound; it does not catch a registrar that sets a bit and writes no entry; it is not faster than the
+verifier's freshness class; it gives nobody outside a way to ask for a withdrawal or to appeal one. A passport and its
+delegators have to stand in one status list.
+
+*The frozen texts.* The rules work without a change to them. Two sentences make them binding, one in the Master
+Technical Specification, section 8, and one in the Standard, section 9. They stand in ACP-0008 and go into the texts
+only if the proposal is accepted, when its 14 days have ended. Neither text is touched now.
+
+*Decided so far:* the operator said yes to these rules on 26 December 2026, with the public 14 days first. The code is
+built on a branch and comes, if the proposal is accepted, with the version after 0.11. This entry is brought to the
+full record of that build then: what was asked of the code before, the tests that hold each rule, and the questions
+that stay open.
+
+*Status:* PROPOSED 2026-12-25. Open for comment as ACP-0008 for 14 days from the day that proposal is published; not
+in force before.
+
 ## D-147 — A verifier's challenge holds forged passports, and each one needs a check of its own
 
 *Problem:* the verifier kit gives an outside person a fresh set of passports and takes the signed answers as a sign

@@ -43,6 +43,13 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - A result still does not show which program answered, who ran it, or that two results are two people.
 - No package changes. The kit wants `@ainra/sdk` 0.11.1 or later, or 0.10.4 on the 0.10 line.
 
+### Proposed: a withdrawn agent stays withdrawn, and the passports it delegated stop with it (ACP-0008)
+
+- Open for comment for 14 days. Today a registrar can issue a new passport to an agent it has switched off, and an
+  agent that was sent by another goes on when that one is switched off. [ACP-0008](docs/proposals/ACP-0008-stays-withdrawn.md)
+  proposes five rules that close both, and says what they change for a verifier and for an agent that was sent by
+  another, what they cost and what they do not do. Nothing changes in any release until it is decided (D-146).
+
 ## [0.11.2] — 2026-12-27
 
 The release commit; its board is `docs/releases/v0.11.2-board.md`. A security release, published to npm and
