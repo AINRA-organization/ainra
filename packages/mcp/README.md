@@ -6,7 +6,6 @@ somebody up in the public record. If you point it at a registrar that you contro
 passports. Its only dependency is `@ainra/sdk`. Today AINRA is a test network.
 
 > It is **on npm as `@ainra/mcp`**, published from signed tags with provenance. The source is `packages/mcp/` in
->
 > [github.com/AINRA-organization/ainra](https://github.com/AINRA-organization/ainra).
 
 ## Configure

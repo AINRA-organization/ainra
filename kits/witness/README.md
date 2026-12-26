@@ -3,8 +3,9 @@
 
 A registrar could show two people two different logs. Witnesses are there to prevent that. A witness remembers the last checkpoint
 of the log that it signed, and it refuses to sign one that doesn't continue it. If you relied on one witness, you'd have to trust
-its operator. So a checkpoint only counts as *certified* when at least **k** different witnesses have signed it (D-021), and a
-forked log gets that far only if enough witnesses cheat. With this kit the witnesses are **separate processes that talk over
+its operator. So a checkpoint only counts as *certified* when at least **k** different witnesses have signed it (D-021). If k is
+more than half of the witnesses, two versions of a log can't both get that far unless some witnesses cheat. How many it takes
+stands under "Choosing your quorum k". With this kit the witnesses are **separate processes that talk over
 HTTP**, so each can run on a machine of its own. There is no independent witness yet, and you could be the first.
 
 ## Try it on your machine
@@ -89,14 +90,20 @@ needs `k` *high*; **liveness** (can honest witnesses still certify?) needs `k` *
 
 | Your roster | k | A fork needs… | You still certify if… | Fits |
 |---|---|---|---|---|
-| N=3 | **2** | 2 of 3 witnesses collude | any 2 are honest + reachable | a small deployment, low stakes |
-| N=5 | **3** | 3 of 5 collude | any 3 of 5 up | the default staging shape (`make drill-networked`) |
-| N=7 | **5** | 5 of 7 collude | any 5 of 7 up | payments-grade: tolerates 2 down AND resists 4 malicious |
-| N=5 | 1 | **one** rogue witness equivocates | any 1 up | ✗ too low — one bad witness certifies a fork |
-| N=5 | 5 | all 5 collude | **all 5** up | ✗ too high — one witness offline halts you |
+| N=3 | **2** | 1 of 3 cheats | any 2 are honest and reachable | a small deployment, low stakes |
+| N=5 | **3** | 1 of 5 cheats | any 3 of 5 up | the default staging shape (`make drill-networked`) |
+| N=5 | **4** | 3 of 5 cheat | any 4 of 5 up | the same five witnesses, and two of them may cheat |
+| N=7 | **5** | 3 of 7 cheat | any 5 of 7 up | payments-grade: two may be down, and two may cheat |
+| N=5 | 1 | nobody has to cheat | any 1 up | ✗ too low: two honest witnesses can sign two different logs |
+| N=5 | 5 | all 5 cheat | **all 5** up | ✗ too high: one witness offline halts you |
 
-Rule of thumb: pick the largest `k` whose "you still certify" column you can operationally sustain. A fork is then
-uncertifiable unless **k** witnesses are simultaneously adversarial — you buy safety up to your liveness budget. `k`
+**Why it takes fewer than k.** An honest witness signs the first version it sees and then holds the log to it. So a
+registrar that forks can show one version to some honest witnesses and the other version to the rest. For both to reach `k`
+signatures, at least `2k − N` witnesses must have signed both, and only a cheat does that. If `k` is half of `N` or less,
+nobody has to cheat. (Until 26 December 2026 this table said that a fork needs `k` cheats. That is only so for a registrar
+that rewrites entries which every witness has signed already.)
+
+Rule of thumb: pick the largest `k` whose "you still certify" column you can keep up, and never half of `N` or less. `k`
 travels with the *verifier's* config, never with a credential or a certificate (below).
 
 ## The one rule that must never bend: **k is the relying party's**

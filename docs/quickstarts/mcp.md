@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # MCP quickstart — give an agent AINRA as native tools
 
-`@ainra/mcp` is a zero-dependency MCP server. It exposes six tools that wrap existing surfaces — no new protocol
-semantics, zero telemetry. Read-only tools (`ainra_verify`, `ainra_lookup`, `ainra_status`) run freely; write tools
+`@ainra/mcp` is an MCP server whose only dependency is `@ainra/sdk`. It exposes six tools that wrap existing surfaces: no
+new protocol semantics, no telemetry. Read-only tools (`ainra_verify`, `ainra_lookup`, `ainra_status`) run freely; write tools
 (`ainra_issue`, `ainra_renew`, `ainra_revoke`) require `confirm: true` and only ever touch a registrar you control.
 
 ## Zero steps, if your client reads project config

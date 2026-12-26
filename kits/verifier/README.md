@@ -9,7 +9,7 @@ We need people from outside who check our work, and this kit is for them. It tak
 uses **only the published `@ainra/sdk`**. First you see that a real passport is valid while the **root is offline**, that a
 revoked one is refused, and that a *forged* status list can't bring it back. Then you check a **fresh set of passports** that
 the maintainer made for you and send us a **signed result**. Only we know the right answers to that set, so your result shows
-that somebody **really ran a verifier**.
+that you worked on our fresh files and didn't copy published answers.
 
 The kit uses only `@ainra/sdk` (its public `Verifier`) and what comes with Node. It makes no network calls when you run it on
 local files, and it has **no telemetry**.
@@ -26,11 +26,14 @@ that anyone can run again. We don't certify anybody. Both together take about an
 The three sample checks below use **published** files, and the right answers are public too. Anybody could write those answers
 down without running anything. (An earlier version of this kit claimed more than that; see `DECISIONS.md` D-024.)
 
-To make the attestation actually require verification, the maintainer hands you a **fresh challenge corpus**: `K`
+So that nobody can answer from published files, the maintainer hands you a **fresh challenge corpus**: `K`
 bundles whose revocation state is a **secret coin flip**, minted just for your challenge and **never published**. You
-verify each one root-dark and report your verdicts. You can only report the correct set **by verifying** — a party who
-guesses succeeds with probability `2^-K`. The maintainer checks your verdicts against a **private answer key** you
-never see.
+verify each one root-dark and report your verdicts. Somebody who guesses gets the whole set right with a chance of `2^-K`.
+The maintainer checks your verdicts against a **private answer key** you never see.
+
+**What it doesn't show yet.** Every passport in the set is either valid or revoked, and none is forged. Somebody could read
+the status lists, skip the signatures and still be right. We're going to put forged passports into the set, so that skipping
+a check gives a wrong answer.
 
 ## Quickstart (≤ 10 min)
 
@@ -68,9 +71,9 @@ node check-attestation.mjs --attestation verifier-attestation.json --challenge <
 (fail closed). Running `verify-kit.mjs` **without** `--challenge-dir` produces a *conformance-only* attestation that is
 explicitly marked non-counting.
 
-**What a pass proves — and doesn't.** It proves a party holding key *K*, answering the challenge we issued, **correctly
-verified `K` fresh bundles whose answers we never published** — i.e. they **actually performed AINRA verification**
-(not merely asserted public constants). It does **not** prove they used our exact `@ainra/sdk` *binary* vs. a
+**What a pass proves, and what it doesn't.** It proves that a party holding key *K*, answering the challenge we issued, gave
+the **right answer for `K` fresh bundles whose answers we never published**, and didn't just repeat public constants. It
+does **not** prove that they checked every signature (see "Why we send you fresh passports"). It does **not** prove they used our exact `@ainra/sdk` *binary* vs. a
 conformant reimplementation, and a fresh keypair is free so it is **not** Sybil-proof. Operator distinctness is
 established **out of band**: we mint **one** challenge per separately-vetted party. See **SECURITY.md** and
 `GENESIS-CHECKLIST.md §3`.
@@ -114,6 +117,6 @@ covers the **whole body** (recursive canonical JSON — nested objects included)
 signature, confirms the challenge matches the answer key, requires the sample corpus complete + byte-matching, and —
 decisively — requires the challenge corpus byte-identical to what we minted **and every fresh-bundle verdict to equal
 the private answer key**. `K` separately-vetted strangers producing `K` execution-bound attestations from `K` machines
-satisfies the §29 "≥3 external verifiers" bar — with no trust in any of them, and no way to fake having verified.
+is what the §29 "≥3 external verifiers" bar counts. What such a file can't show stands above.
 
 See **SECURITY.md** for how to run this isolated.

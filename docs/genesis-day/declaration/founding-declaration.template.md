@@ -27,7 +27,7 @@ public key. The root can be dark; their green was their own.
 ## Witnessed
 
 **{{WITNESS_COUNT}} independent witnesses**, operated by parties we do not control, cosigned the first production log
-checkpoints. A fork cannot reach their quorum.
+checkpoints. Two versions of a log can both reach a quorum of k among N of them only if at least 2k - N of them cheat.
 
 ## Soaked
 

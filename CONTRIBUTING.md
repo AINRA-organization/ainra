@@ -27,7 +27,7 @@ Requires Rust `1.96` (pinned in `rust-toolchain.toml`) and Node 18+.
 ```sh
 make preflight      # the board a reviewer wants to see green
 make audit          # S7 (commit messages too), license headers, gitleaks over the full history
-make ci             # what CI runs: format, lints, tests, vectors, the differential, S7, licenses, N7, fuzzing
+make ci             # most of what CI runs: format, lints, tests, vectors, the differential, S7, licenses, N7, fuzzing
 ```
 CI (`.github/workflows/ci.yml`) runs these checks on every push and every PR, together with `make repro`,
 `make verify-mirror`, `make check-freeze` and the end-to-end tests. **`make test` uses `--release` on purpose,** because in a

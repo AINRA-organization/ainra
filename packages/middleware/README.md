@@ -4,7 +4,7 @@
 This package puts a gate in front of a web service that AI agents use. It takes about five lines of code, and after that a
 request only gets through if it carries a valid [AINRA](https://ainra.org/) passport. Today AINRA is a test network.
 
-The check runs inside your own server. You need no account with us, and the gate calls nobody while it checks a request. It
+The check runs inside your own server. You need no account with us, and the gate calls nobody while it checks a request and reports nothing. It
 refuses a request that has no passport or a revoked one, and also when it can't tell from a fresh list whether the passport is
 revoked. The answer always has a reason that a program can read.
 

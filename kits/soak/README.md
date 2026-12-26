@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Soak kit: how fast does a revocation spread?
 
-Before the real root can start, we have to show that 95 out of 100 revocations arrive in under 60 seconds, across three regions
-and for 14 days (§29). This kit measures that. It revokes a passport and takes the **real time** until a verifier in each place
+Before the prototype counts as finished, 95 out of 100 revocations have to arrive in under 60 seconds, across three regions and
+for 14 days (§29). This kit measures that. It revokes a passport and takes the **real time** until a verifier in each place
 first answers `INVALID(revoked)`. The verifiers don't contact the root. Every measurement goes into a **log that can only be
 added to**, and the live page and the **signed** `soak-report.json` are made from that log. The report also works out from the
 data whether the target was met, and if it can't, the answer is no.

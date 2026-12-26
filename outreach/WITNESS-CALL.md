@@ -1,15 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Run an AINRA witness
 
-**The ask:** run a tiny always-on service that co-signs AINRA's log checkpoints, so that no one — including us — can
-show you a forked or rewritten history without a quorum of independent witnesses catching it.
+**The ask:** run a tiny always-on service that co-signs AINRA's log checkpoints. It refuses a history that rewrites the one
+it signed. With enough independent witnesses, a forked or rewritten log can't get the signatures it needs, not even from us.
 
 ## What a witness does
 AINRA's transparency log publishes signed **checkpoints** (a Merkle head). Each checkpoint is submitted to your
 witness, which checks it only ever **appends** (never rewrites or forks) and **cosigns** the ones it accepts. A relying
-party then trusts a head only if a **quorum (k-of-N)** of witnesses cosigned it. If we ever tried to equivocate — serve
-two different histories — an honest witness refuses to cosign the fork, and the quorum fails. The catch is made by
-*you*, not us.
+party then trusts a head only if a **quorum (k-of-N)** of witnesses cosigned it. Your witness signs one history and
+refuses any other. If we served two histories, both could reach `k` only when at least `2k - N` witnesses had signed both,
+and an honest one never does. So a relying party should ask for more than half of the witnesses. The more honest
+witnesses there are, the more signatures it can ask for, and that makes a fork harder. The catch is made by *you*, not us.
 
 Where this stands today: **zero independent witnesses**, and the seats are open. The witness you would run is
 ready for a stranger: one command (`kits/witness/be-a-witness.sh`) gives it a random key of its own, a memory that

@@ -2,7 +2,7 @@
 # @ainra/edge, the AINRA gate at the edge
 
 This gate checks the passports of AI agents at the CDN edge, before a request reaches your server. You give it a standard
-`Request` and it gives you a decision. Today AINRA is a test network. It uses web-standard APIs only (`Request`, `Response`, `URL`, `atob`, WebAssembly: no Node `Buffer`, no
+`Request` and it gives you a decision. Today AINRA is a test network. The gate uses web-standard APIs only (`Request`, `Response`, `URL`, `atob`, WebAssembly: no Node `Buffer`, no
 filesystem), so the same file runs in a Worker, in Deno and in Node's fetch server.
 
 **The engine is `ainra-core` itself,** compiled to WebAssembly. This is the same Rust code that generates the conformance corpus, and the package adds no

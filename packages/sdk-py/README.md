@@ -98,8 +98,9 @@ reasons are in `docs/reasons.json` in the repository, and `make reasons-check` f
 - The passport is valid now. `nbf` is included and `exp` isn't, and there is no allowance for clocks that run differently.
 - Permissions stay under their ceiling, and in a delegation chain they only get smaller.
 - The status list is fresh enough for the class you chose: F1 is 30 s, F2 is 5 min and F3 is 24 h.
-- The passport is in the log (RFC 6962), under a checkpoint signed by the root with **SLH-DSA-SHA2-128s** or by a delegate that
-  is allowed to, is still valid and isn't revoked.
+- The passport is in its registrar's own log (RFC 6962). The checkpoint names that log, and it is signed with the registrar's
+  log key (**SLH-DSA-SHA2-128s**) or by a delegate that this key certified for checkpoints and that is still valid and not
+  revoked.
 - Status deltas and fresh heads are signed, and both root keys have signed the directory.
 
 `.verify` never raises. If something goes wrong, the answer is no.

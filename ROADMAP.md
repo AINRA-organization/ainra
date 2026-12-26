@@ -79,7 +79,7 @@ and to a revocation that anyone can check. Signed decision records and online ve
 
 The root then becomes what its charter describes, a federation that its members run. Custodians hold shares of its keys and
 independent witnesses sign the log (see `GOVERNANCE.md`). In the end the network should run without the people who started it,
-and checking an agent should be as ordinary as looking at a clock. If people one day choose a better successor, the charter
-has a clause for moving everybody there in good order.
+and checking an agent should be as ordinary as looking at a clock. If people one day choose a better successor, the
+Standard has a clause (Part V.4) for moving everybody there in good order.
 
 _We update this file when a count changes or a version ships._
