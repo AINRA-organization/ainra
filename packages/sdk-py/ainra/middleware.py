@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import time
 
+from . import _settings as S
 from ._b64 import decode as b64d
 from ._canon import CanonError
 from .presentation import (
@@ -59,7 +60,7 @@ class PresentationStore:
     Only bundles that verified when they arrived are stored, and every request re-verifies what it names."""
 
     def __init__(self, max_entries: int = 1024) -> None:
-        self._max = max(1, int(max_entries))
+        self._max = S.whole_number("PresentationStore", "max_entries", max_entries, 1, "bundles") or 1024
         self._m: dict[str, tuple[dict, int]] = {}
 
     def get(self, ref: str, now: int):
@@ -125,14 +126,23 @@ class AinraGate:
     def __init__(self, app, verifier: Verifier, now=None, *, require_signature: bool = False, seen_nonce=None,
                  store: PresentationStore | None = None, prime_path: str = PRIME_PATH, decisions=None,
                  max_body: int = 1 << 20, max_prime: int = 1 << 18) -> None:
-        self.max_body, self.max_prime = max_body, max_prime
+        where = "AinraGate"
+        S.a_verifier(where, verifier)
+        self.max_body = S.whole_number(where, "max_body", max_body, 1, "bytes") or (1 << 20)
+        self.max_prime = S.whole_number(where, "max_prime", max_prime, 1, "bytes") or (1 << 18)
         self.app = app
         self.verifier = verifier
-        self.require_signature = bool(require_signature)
-        self.seen_nonce = seen_nonce
-        self.store = store
+        self.require_signature = S.yes_no(where, "require_signature", require_signature)  # read once: every line below reads this
+        self.seen_nonce = S.a_callable(where, "seen_nonce", seen_nonce)
+        if self.seen_nonce is not None and not self.require_signature:
+            raise ValueError(f"{where}: seen_nonce is given and require_signature is not True. A nonce is read only from a signed "
+                             "request, so nothing would ever ask seen_nonce. Set require_signature=True, or take seen_nonce out.")
+        self.store = S.with_calls(where, "store", store, ("get", "put"))
+        if not (isinstance(prime_path, str) and prime_path.startswith("/")):
+            raise ValueError(f'{where}: prime_path must be a path that begins with "/". {S.given_as(prime_path)} was given.')
         self.prime_path = prime_path
-        self.decisions = decisions
+        self.decisions = S.with_calls(where, "decisions", decisions, ("record",))
+        S.a_clock(where, now)
         # `now` may be an int (fixed clock, e.g. for tests) or a zero-arg callable.
         if now is None:
             self._now = lambda: int(time.time())
@@ -389,6 +399,14 @@ class AinraLinkGate:
                  decisions=None, verified_token=None) -> None:
         if (verified_key is None) == (verified_token is None):
             raise ValueError("AinraLinkGate: give verified_key or verified_token, one of them")
+        where = "AinraLinkGate"
+        S.a_verifier(where, verifier)
+        for name, value in (("verified_key", verified_key), ("verified_token", verified_token), ("source", source), ("capability", capability)):
+            S.a_callable(where, name, value)
+        if source is None:
+            raise ValueError(f"{where}: source must be a function that returns the registrar's link index and its status publication. nothing was given.")
+        S.with_calls(where, "decisions", decisions, ("record",))
+        S.a_clock(where, now)
         self.verified_token = verified_token
         self.app, self.verifier, self.verified_key, self.source = app, verifier, verified_key, source
         self.capability, self.decisions = capability, decisions
@@ -459,9 +477,15 @@ class AinraLinkGate:
         await refuse({"type": "http.response.body", "body": body})
 
 
+async def _no_app(scope, receive, send):  # stands in while the settings are read
+    return None
+
+
 # Convenience alias mirroring the TS export name.
 def ainra_gate(verifier: Verifier, now=None, **options):
     """Return an ASGI middleware factory: ``app -> AinraGate(app, verifier, **options)``."""
+    AinraGate(_no_app, verifier, now=now, **options)  # made once here and thrown away: a wrong setting stops now
+
     def factory(app):
         return AinraGate(app, verifier, now=now, **options)
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
+from . import _settings as S
 from ._canon import CanonError, canon_bytes
 from ._crypto import ed25519_verify, slh_dsa_sha2_128s_verify
 from ._wire import directory_ok
@@ -126,7 +127,8 @@ class DirectoryHolder:
     — persisting the floor across restarts is the deployment's job."""
 
     def __init__(self, root_ed25519: str, root_slh: str, min_epoch: int = 0) -> None:
-        self._ed, self._slh, self._floor = root_ed25519, root_slh, min_epoch
+        self._ed, self._slh = root_ed25519, root_slh
+        self._floor = S.whole_number("DirectoryHolder", "min_epoch", min_epoch, 0, "epochs") or 0
 
     @property
     def floor(self) -> int:

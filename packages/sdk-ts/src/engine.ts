@@ -1331,6 +1331,56 @@ function authenticateCurrency(
  * **monotonic head sequence** — so once this verifier has observed a newer head (from any presentation, or an
  * out-of-band poll), a replayed superseded snapshot is rejected. It is stateful (keeps a per-uri max seq).
  */
+// ── a verifier's own settings, read once when it is made ──────────────────────────────────────────────────────────
+// A setting written the wrong way stops the start with a sentence that names the setting, what was given and what is
+// taken. Such a setting used to be taken without a word, and the verifier then ran without the rule it was written
+// for: a deny entry in capitals denied nobody, and a limit written as text limited nothing.
+/** What was given, for the sentence that refuses it. */
+function givenAs(v: unknown): string {
+  if (v === null || v === undefined) return "nothing";
+  if (typeof v === "string") return `${JSON.stringify(v.length > 60 ? `${v.slice(0, 60)}…` : v)} (text)`;
+  if (typeof v === "number" || typeof v === "bigint") return `${String(v)} (a number)`;
+  if (typeof v === "boolean") return String(v);
+  if (typeof v === "function") return "a function";
+  return Array.isArray(v) ? "a list" : "an object";
+}
+/** Can a deny entry name any passport at all, as {@link denyMatches} compares it: a registrar id, a lineage, or an exact name? */
+function denyEntryNamesSomething(e: string): boolean {
+  if (!e.includes(":")) return validateLabel(e);
+  if (e.includes("@")) return parseName(e);
+  const p = e.split(":");
+  return p.length === 4 && p[0] === "ainra" && validateLabel(p[1]) && validateLabel(p[2]) && validateLabel(p[3]);
+}
+/** A gate's own policy as it is used: its two members, each of the right kind, or the start stops. */
+function policySettings(where: string, policy: unknown): GatePolicy {
+  if (policy === undefined || policy === null) return {};
+  if (typeof policy !== "object" || Array.isArray(policy)) throw new Error(`${where}: policy must be an object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
+  const { deny, maxDirectoryAgeS } = policy as { deny?: unknown; maxDirectoryAgeS?: unknown };
+  const out: GatePolicy = {};
+  if (deny !== undefined && deny !== null) {
+    if (!Array.isArray(deny)) throw new Error(`${where}: policy.deny must be a list of registrar ids, lineages or exact names. ${givenAs(deny)} was given.`);
+    deny.forEach((e, i) => {
+      if (typeof e !== "string" || !denyEntryNamesSomething(e))
+        throw new Error(`${where}: policy.deny[${i}] is ${givenAs(e)}, and that can match no passport. An entry is a registrar id (registrar-07), a lineage (ainra:registrar-07:acme:billing) or an exact name (ainra:registrar-07:acme:billing@1.0.0), in lower case.`);
+    });
+    out.deny = [...deny] as string[];
+  }
+  if (maxDirectoryAgeS !== undefined && maxDirectoryAgeS !== null) {
+    if (!(Number.isSafeInteger(maxDirectoryAgeS) && (maxDirectoryAgeS as number) >= 0))
+      throw new Error(`${where}: policy.maxDirectoryAgeS must be a whole number of seconds, 0 or more. ${givenAs(maxDirectoryAgeS)} was given.`);
+    out.maxDirectoryAgeS = maxDirectoryAgeS as number;
+  }
+  return out;
+}
+/** The four settings a verifier is made with. Left out, each has its default: F2, no currency, no audience, no policy. */
+function verifierSettings(where: string, freshness: unknown, currency: unknown, audience: unknown, policy: unknown): { freshness: FreshnessClass; currency: boolean; audience: string; policy: GatePolicy } {
+  const f = freshness ?? "F2", c = currency ?? false, a = audience ?? "";
+  if (f !== "F1" && f !== "F2" && f !== "F3") throw new Error(`${where}: freshness must be "F1", "F2" or "F3". ${givenAs(f)} was given.`);
+  if (c !== true && c !== false) throw new Error(`${where}: currency must be true or false. ${givenAs(c)} was given.`);
+  if (typeof a !== "string") throw new Error(`${where}: audience must be text, the address this service is known by. ${givenAs(a)} was given.`);
+  return { freshness: f, currency: c, audience: a, policy: policySettings(where, policy) };
+}
+
 /** D-100 — a gate's own policy, applied after its verdict. `deny` entries are a registrar id (`registrar-07`), a
  *  lineage (`ainra:registrar-07:acme:alpha`, every version) or an exact name (`…@1.0.0`). `maxDirectoryAgeS` refuses
  *  when the signed directory's `issued_at` is older than that (the freeze defence, PLAN-M53 step 5) — off by default,
@@ -1392,8 +1442,10 @@ export class Verifier {
     audience = "",
     policy: GatePolicy = {},
   ): Verifier | null {
+    // first: a wrong setting is wrong under any directory
+    const s = verifierSettings("Verifier.fromDirectory", freshness, currency, audience, policy);
     const acc = verifyDirectory(d, rootEd25519, rootSlh);
-    return acc === null ? null : new Verifier(acc, freshness, currency, audience, policy, Number(d.issued_at) || 0);
+    return acc === null ? null : new Verifier(acc, s.freshness, s.currency, s.audience, s.policy, Number(d.issued_at) || 0);
   }
   /** Convenience: build from a directory + the ceremony's base64url root keys (as published in `roots.json`). */
   static fromDirectoryB64(
@@ -1405,6 +1457,7 @@ export class Verifier {
     audience = "",
     policy: GatePolicy = {},
   ): Verifier | null {
+    verifierSettings("Verifier.fromDirectoryB64", freshness, currency, audience, policy);
     let ed: Uint8Array, slh: Uint8Array;
     try {
       ed = dec(rootEd25519B64);
@@ -1771,6 +1824,8 @@ export function verifyLogCheckpoint(
  *  directory; it refuses anything older than what it already accepted. A restart starts again from `minEpoch` —
  *  persisting the floor across restarts is the deployment's job. */
 export function createDirectoryHolder(o: { rootEd25519: Uint8Array; rootSlh: Uint8Array; minEpoch?: number }) {
+  if (o.minEpoch !== undefined && o.minEpoch !== null && !(Number.isSafeInteger(o.minEpoch) && o.minEpoch >= 0))
+    throw new Error(`createDirectoryHolder: minEpoch must be a whole number, 0 or more. ${givenAs(o.minEpoch)} was given.`);
   let floor = o.minEpoch ?? 0;
   return {
     /** The epoch below which a directory is refused. */
