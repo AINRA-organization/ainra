@@ -13,7 +13,7 @@ Decision: (none yet; open for comment for 14 days from the day it is published o
 
 ## What is true today
 
-Two things are true of every release up to 0.11.1 that most people would not expect.
+Two things are true of every release up to 0.11.2 that most people would not expect.
 
 - **A registrar that has switched an agent off can issue it a new passport at the next request.** The passport that was
   revoked stays revoked, but nothing stops the next version or a renewal, and neither the switch-off nor the new

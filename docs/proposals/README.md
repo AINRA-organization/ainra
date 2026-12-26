@@ -6,6 +6,9 @@ The register of proposed changes to AINRA. How it works: [../CHANGE-PROPOSALS.md
 To propose a change, copy the header of any proposal below into `ACP-NNNN-short-name.md` with the next number, set
 `Status: Draft`, and open a pull request. `make proposals-check` checks the form, nothing else.
 
+An Open proposal says in its header when it was published and until when it can be commented on, which is 14 days later.
+`node tools/proposals-check.mjs --open ACP-NNNN` enters both dates on the day of publication.
+
 | Number | Title | Kind | Status |
 |---|---|---|---|
 | [ACP-0001](ACP-0001-change-proposals.md) | Change proposals | process | Active |

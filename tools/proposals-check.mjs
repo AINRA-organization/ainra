@@ -7,15 +7,21 @@
 // named ACP-NNNN-*.md carries a header block with Number (matching its file name), Title, Kind (process, soft, hard,
 // release), Status (Draft, Open, Accepted, Rejected, Withdrawn, Active), Created (YYYY-MM-DD), Author and Decision;
 // numbers run from 0001 without gaps or repeats; an Accepted or Active proposal names its decision record (D-nnn), and
-// that record exists in docs/DECISIONS.md; and docs/proposals/README.md lists every proposal with its status.
+// that record exists in docs/DECISIONS.md; and docs/proposals/README.md lists every proposal with its status. An Open
+// proposal says until when it can be commented on, and that is at least 14 days after the day it was published
+// (docs/CHANGE-PROPOSALS.md).
 //
 //   node tools/proposals-check.mjs             check the register
 //   node tools/proposals-check.mjs --negative  plant each fault in a copy and show it is refused by name
+//   node tools/proposals-check.mjs --open ACP-NNNN [YYYY-MM-DD]
+//       enter both dates of an Open proposal in its header, on the day it is published on main: that day (today when
+//       none is given) and the day 14 days later. Run again with another day, it enters that one.
 //
 // WITNESS: --negative plants, one at a time, a number that does not match its file, an unknown status, an Active
-// proposal with no decision record, a gap in the numbering and a proposal the README does not list; each must be
-// refused by name, and the real register must pass. If any planted fault passes, this gate goes red.
-import { readFileSync, readdirSync } from "node:fs";
+// proposal with no decision record, a gap in the numbering, a proposal the README does not list, an Open proposal
+// without its dates and one that closes after 13 days; each must be refused by name, and the real register must pass.
+// If any planted fault passes, this gate goes red.
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +29,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = join(ROOT, "docs/proposals");
 const KINDS = new Set(["process", "soft", "hard", "release"]);
 const STATUSES = new Set(["Draft", "Open", "Accepted", "Rejected", "Withdrawn", "Active"]);
+const OPEN_DAYS = 14;
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const day = (iso) => { const t = Date.parse(`${iso}T00:00:00Z`); return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== iso ? NaN : t / 86400000; };
+const isoOf = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
+const datesLine = (opened) => {
+  const [y, m, d] = opened.split("-").map(Number);
+  return `(none yet; comments until ${isoOf(day(opened) + OPEN_DAYS)}, ${OPEN_DAYS} days from its publication on ${d} ${MONTHS[m - 1]} ${y})`;
+};
 
 export function check({ files, readme, decisions }) {
   const errors = [];
@@ -42,6 +56,14 @@ export function check({ files, readme, decisions }) {
       if (!d) errors.push(`${name}: ${status} without a decision record (Decision: D-nnn)`);
       else if (!decisions.includes(`## ${d[0]} `)) errors.push(`${name}: ${d[0]} is not in docs/DECISIONS.md`);
     }
+    if (status === "Open") {
+      const decision = field("Decision") ?? "";
+      const until = (decision.match(/comments until (\d{4}-\d{2}-\d{2})/) || [])[1];
+      const p = decision.match(/publication on (\d{1,2}) ([A-Z][a-z]+) (\d{4})/);
+      const from = p ? `${p[3]}-${String(MONTHS.indexOf(p[2]) + 1).padStart(2, "0")}-${p[1].padStart(2, "0")}` : created;
+      if (!until) errors.push(`${name}: Open, and its header does not say until when. On the day it is published: node tools/proposals-check.mjs --open ACP-${m[1]}`);
+      else if (!(day(until) - day(from) >= OPEN_DAYS)) errors.push(`${name}: Open from ${from} until ${until}, which is not ${OPEN_DAYS} days`);
+    }
     if (!readme.includes(`ACP-${m[1]}`) || !readme.includes(`| ${status} |`)) errors.push(`${name}: the README does not list it with its status`);
     seen.push(Number(m[1]));
   }
@@ -54,6 +76,21 @@ function real() {
   const files = {};
   for (const f of readdirSync(DIR)) if (f.startsWith("ACP-")) files[f] = readFileSync(join(DIR, f), "utf8");
   return { files, readme: readFileSync(join(DIR, "README.md"), "utf8"), decisions: readFileSync(join(ROOT, "docs/DECISIONS.md"), "utf8") };
+}
+
+const openAt = process.argv.indexOf("--open");
+if (openAt > 0) {
+  const [acp, given] = process.argv.slice(openAt + 1);
+  const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  const opened = given ?? today;
+  const die = (why) => { console.error(`  ✗ ${why}`); process.exit(2); };
+  if (!/^ACP-\d{4}$/.test(acp ?? "") || Number.isNaN(day(opened))) die("usage: node tools/proposals-check.mjs --open ACP-NNNN [YYYY-MM-DD]");
+  const name = readdirSync(DIR).find((f) => f.startsWith(`${acp}-`));
+  if (!name) die(`${acp} is not in docs/proposals/`);
+  const text = readFileSync(join(DIR, name), "utf8");
+  if (!/^Status:\s*Open$/m.test(text)) die(`${name} is not Open. Set its status there and in docs/proposals/README.md first.`);
+  writeFileSync(join(DIR, name), text.replace(/^Decision:.*$/m, () => `Decision: ${datesLine(opened)}`));
+  console.log(`docs/proposals/${name}\n  Decision: ${datesLine(opened)}`);
 }
 
 const r = real();
@@ -76,6 +113,11 @@ if (process.argv.includes("--negative")) {
       c.files[`${gap}-gap.md`] = c.files[first].replace(/ACP-0001/g, gap); c.readme += `\n| ${gap} | x | process | Active |`;
     }),
     plant("a proposal the README does not list", (c) => { c.readme = c.readme.replace(/ACP-0002/g, "ACP-XXXX"); }),
+    ...[["an Open proposal without its dates", "(none yet)"], ["an Open proposal that closes after 13 days", datesLine("2026-01-01").replace("2026-01-15", "2026-01-14")]].map(([what, line]) =>
+      plant(what, (c) => {
+        c.files[first] = c.files[first].replace(/^Status:.*$/m, "Status:   Open").replace(/^Decision:.*$/m, () => `Decision: ${line}`);
+        c.readme += "\n| ACP-0001 | x | process | Open |";
+      })),
   ];
   if (results.every(Boolean) && check(r).length === 0) { console.log("PROPOSALS-CHECK NEGATIVE OK — every planted fault refused, the real register left alone"); process.exit(0); }
   console.log("PROPOSALS-CHECK NEGATIVE FAILED"); process.exit(1);
