@@ -52,6 +52,10 @@ to its status list, and the gate refuses a head that is older than one it has se
 revocation stops working as soon as the gate has seen the revocation. A bundle primed once carries the head it was primed with,
 so under currency it is usable only while that head is fresh (30 s). Held to `vectors/v1-currency`.
 
+**Settings are read once, when the gate or a store is made.** If one is wrong, `createAinraEdgeGate` or `createStore`
+throws a sentence that names the setting, what was given and what is taken, and nothing is made. A name it does not know
+stops it too.
+
 ## Answers that stay open
 
 An answer that is still being sent when its agent is switched off goes on, unless you ask the gate to cut it:

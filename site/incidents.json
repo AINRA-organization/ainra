@@ -382,6 +382,34 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: a passport from a log nobody watches was let in"
       }
+    },
+    {
+      "id": "INC-2026-024",
+      "class": "HIGH",
+      "surface": "npm @ainra/middleware 0.8.0 to 0.10.4, and 0.11.0 and 0.11.1: ainraGate with requireSignature written as anything else than true, for example as the text \"true\" or as 1. In 0.11.1 and 0.10.4 it also takes HTTP/2 and a body parser in front of the gate that keeps no original of the body. Whoever uses it has to hold a request that an agent signed without a body, while it is fresh. Our documentation, our examples and the TypeScript types say true, and we know nobody who writes it otherwise. With it, other settings that @ainra/middleware, @ainra/edge, @ainra/sdk, PyPI ainra and the command ainra verify-request took without a word",
+      "title": "D-148: a gate's setting written as text switched a check off",
+      "opened": "2026-12-26",
+      "disclosed": "2026-12-26",
+      "fixed": "2026-12-26",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a gate's setting written as text switched a check off"
+      }
+    },
+    {
+      "id": "INC-2026-025",
+      "class": "HIGH",
+      "surface": "npm @ainra/sdk in every release before 0.11.2 and, on the 0.10 line, before 0.10.5, and @ainra/middleware through it: Verifier.verify when the time it is given is no number (left out, NaN, text that is no number, a promise), and ainraGate when it is given a clock of its own that answers with a promise. PyPI ainra when the time is nan. It touches somebody who calls verify themselves and forgets the time, or gives the gate such a clock. Every example of these packages passes the time, and a gate that is given no clock reads the machine's, which is right",
+      "title": "D-149: a check without a time said yes to a passport that had ended",
+      "opened": "2026-12-26",
+      "disclosed": "2026-12-26",
+      "fixed": "2026-12-26",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a check without a time said yes to a passport that had ended"
+      }
     }
   ],
   "not_incidents": [

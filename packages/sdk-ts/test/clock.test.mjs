@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// Every check of time is held to a clock that is a number. A clock that was left out, `NaN`, text, a `Date` or a
-// `Promise` made every comparison with it answer "no": a passport that ended ten years ago read `valid`, an old status
+// Every check of time is held to a clock that is a number. A clock that was left out, `NaN`, text that is no number
+// or a `Promise` made every comparison with it answer "no": a passport that ended ten years ago read `valid`, an old status
 // list passed, and a signed request of any age was fresh. Such a clock is refused now, and a caller that reads only
 // `verdict` reads "invalid". A fraction of a second is a time like any other.
 import test from "node:test";

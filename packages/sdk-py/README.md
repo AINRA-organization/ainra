@@ -259,6 +259,11 @@ and with `streams` close an open socket with code 1008. Releases up to 0.10.2 pa
 Send the bundle ahead (send-once, above) and name it in the handshake. With the whole passport in the header, uvicorn
 0.54 timed out before the app was asked.
 
+**Settings are read once, when the verifier or the gate is made.** `require_signature` is `True` or `False`, a limit is
+a whole number, and a deny entry is a registrar id, a lineage or an exact name. A wrong one raises a `ValueError` that
+names it, what was given and what is taken. So does a name in `policy` that it does not know. `verify` takes the time in
+seconds, as a number, and refuses `nan`.
+
 ## Be the agent (D-071)
 
 An agent written in Python can make the whole journey with this package. Keys stay with you: every function that

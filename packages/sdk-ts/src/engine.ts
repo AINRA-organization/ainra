@@ -1362,7 +1362,7 @@ function authenticateCurrency(
  * out-of-band poll), a replayed superseded snapshot is rejected. It is stateful (keeps a per-uri max seq).
  */
 /** A time a check can be held to: a finite number of seconds, 0 or more. A fraction is fine (`Date.now() / 1000`). Left
- *  out, `NaN`, text, a `Date` or a `Promise` used to make every comparison with it answer "no", so nothing was expired,
+ *  out, `NaN`, text that is no number or a `Promise` used to make every comparison with it answer "no", so nothing was expired,
  *  stale or not yet valid any more: a check with such a clock was no check. */
 function isClock(now: unknown): now is number {
   return typeof now === "number" && Number.isFinite(now) && now >= 0;

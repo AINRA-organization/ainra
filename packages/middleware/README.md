@@ -81,6 +81,13 @@ When it refuses, it answers **403** with `{ error, reason }`. Every response, al
 Options: `header` (default `x-ainra-passport`), `now` (your clock, for tests and demos), and `onDeny` for
 logging, which never receives secrets.
 
+**Settings are read once, when the gate is made.** A yes or a no is exactly `true` or `false`, a limit is a whole
+number, and a deny entry is a registrar id, a lineage or an exact name. If a setting is wrong, or has a name the gate
+does not know, `ainraGate` throws a sentence that names it, and no gate is made. A value that comes from a file or from
+the environment is text, so turn it into `true` or `false` yourself before you pass it on. If you give the gate a clock
+of your own (`now`), it must give the time in seconds, as a number. The gate asks it once at the start and is not made
+if it gives anything else.
+
 ## Answers that stay open
 
 A gate decides when a request arrives. A streamed answer can stay open for an hour after that. Turn on `streams`, and

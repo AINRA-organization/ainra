@@ -4908,3 +4908,162 @@ Each of these fails on the code of 0.11.0.
 *Not changed:* what a registrar signs, the passport, the directory, the frozen reasons, P1–P6.
 
 *Status:* ACCEPTED 2026-12-25, a security fix (INC-2026-023); released in 0.11.1 and 0.10.4.
+
+## D-148 — A gate's settings are read once at the start, and a wrong one stops the start
+
+*Problem:* a gate, a verifier and a store take their settings as names with values. They took any value, and each line
+of code that used a setting asked its own question of it. In the Node gate (`@ainra/middleware`) one line asked whether
+`requireSignature` was set, and another asked whether it was exactly `true`. The second is the line that refuses a
+signed request whose body the gate was not shown (D-134). So with `requireSignature: "true"`, which is what a text file
+or an environment variable gives, or with `1`, the gate asked for a signature and skipped that look at the body. A
+request that an agent had signed without a body was let in with a body somebody else sent behind it.
+
+It was found on 26 December 2026 by a second reader of the next version, and put to the published packages over real
+HTTP the same evening. 0.11.1 and 0.10.4 let such a request in over HTTP/2 when a body parser stands in front of the
+gate and keeps no original of the body, and refuse it over HTTP/1.1. 0.10.2 and 0.9.1 let it in over HTTP/1.1 too.
+With `true` 0.11.1 and 0.10.4 refuse it. 0.10.2 and 0.9.1 refuse it over HTTP/1.1, and over HTTP/2 a body could pass
+there with `true` as well (INC-2026-020).
+
+Other settings went the same way. A deny entry that can match no passport (`REGISTRAR-07`, `ainra:registrar-07:acme`,
+one that ends in `*`) denied nobody. A limit that is no number (the edge's `maxBodyBytes: "1mb"`, a store with `max:
+NaN`) limited nothing, and the edge's `createStore({ max: -1 })` never came back from its first `put`. In Python
+`unauthenticated_status="false"`, a setting for test files, switched the check of the status list off for a registrar
+whose status key the verifier did not have. The command `ainra verify-request`, which is the gate as a command, passed
+over `--max-directory-age 3600s`, `--now tomorrow`, a `--deny` entry of that kind and any flag it did not know. The
+gates passed over a name they did not know, so `requireSignatur: true` left requests unsigned.
+
+*Decision:*
+
+- Every setting of a gate, a verifier and a store is read from the caller's object one time, when it is made, and every
+  later line reads that copy.
+- A yes or a no is exactly `true` or `false`, in Python `True` or `False`. A limit is a whole number in its range. The
+  freshness class is `F1`, `F2` or `F3`. A deny entry is a registrar id, a lineage or an exact name, in lower case, as
+  the gate compares them. A function is a function.
+- Anything else stops the start with a sentence that names the setting, what was given and what is taken. No text is
+  read as a yes.
+- A setting that is left out or `undefined` has its default. `null` means "none" for something a gate holds or calls (a
+  store, a log, a clock, a function) and for a store's `max`, and is a wrong value for a yes or a no, a class, a policy
+  and every other limit. In Python `None` is the default, except for a yes or a no and for `prime_path`. A setting that
+  was written as the documentation has it is taken as before.
+- `checkRequest` has no start of its own. It reads its settings at each call and throws on a wrong one.
+- `ainra verify-request` reads its flags before any file. A wrong one, or one it does not know, stops it with exit 2.
+- A name that is not known stops the start as well, and the sentence lists the names that are. 0.10.5 does not have
+  this.
+
+*Rejected:*
+
+- **Reading `"true"` as `true`.** That is what the person meant in this one case. A gate that guesses has to guess for
+  `"false"`, `"0"`, `"no"` and `"off"` as well, and one wrong guess opens what this closes.
+- **A warning, and going on.** The gate would still run with a setting nobody meant.
+- **Checking at each request.** A wrong setting would then fail request by request in a service that is already
+  running. At the start it stops before the first request is taken.
+
+*Limits:*
+
+- **It checks what kind of thing a setting is, and whether a deny entry can match at all.** It cannot know what was
+  meant: `requireSignature: false` is taken as written.
+- **An upgrade can keep a service from starting.** One whose settings were wrong does not start again until they are put
+  right. The change log has the table of what was taken before and what the sentence says now. Making the gate once in a
+  test, with the new version and the real settings, shows it before a service is upgraded.
+- **A name that is not known still passes in some places.** `createDecisionLog`, `createDirectoryHolder`,
+  `verifyPresentation`, the MCP tool `ainra_verify` and the pilot's flags pass over one. The packages of 0.10.5 check no
+  names; a Python gate or `Verifier` refuses one there because Python does.
+
+*Decided by the operator on 26 December 2026:* the question was put to the operator with two answers to choose from,
+the recommended one marked as such. They chose the recommended one:
+
+- "We found a security fault in our published Node gate (AINRA 0.11.1 and 0.10.4). If somebody writes the setting that
+  demands signed requests as the text "true" instead of true, the gate skips one check. In today's versions it also
+  takes HTTP/2 and a certain kind of server. Our own rule calls anything a published gate wrongly lets in HIGH: a public
+  entry and fixed versions by 29 December, about 18:45, with you at the keys twice again. How do we treat it?" The
+  answer: "HIGH, fix by 29 Dec".
+
+What follows from the answer:
+
+- **It is an incident, INC-2026-024, of class HIGH.** The runbook's first words for that class are "a published verifier
+  or gate accepts something it should refuse", and that is what happens. What speaks against it: it takes a setting
+  that our documentation and the TypeScript types do not allow, and we know nobody who writes it so. Between two classes
+  the higher one applies. Its clock started on 26 December 2026, about 18:45, when it was found.
+- **It is a security fix, and a patch of each supported line carries it:** 0.11.2 and 0.10.5. It changes no rule
+  (D-114): the Standard and the specification do not say how a program takes its settings, and no passport gets another
+  answer from a gate whose settings were right.
+- **The entry, the post-mortem and the fixed releases come out together,** within the 72 hours the runbook gives a HIGH.
+  They end on 29 December 2026, about 18:45.
+
+*Held to:* `packages/middleware/test/settings.test.mjs`, `packages/edge/test/settings.test.mjs` and
+`packages/sdk-py/tests/test_settings.py`, which ask real servers over HTTP/1.1 and HTTP/2, and
+`crates/ainra-cli-rs/tests/verify_request_settings.rs`. On the code of 0.11.1 they fail. For the names,
+`option-names.test.mjs` in both packages, `packages/sdk-ts/test/policy-names.test.mjs` and `test_option_names.py`. The
+request of the first paragraph was put to this version over real HTTP as well: with `"true"` and with `1` no gate is
+made, and with `true` it is refused.
+
+*Not changed:* a passport, a directory, a status list, the frozen reasons, P1–P6, and every answer of a gate whose
+settings were right.
+
+*Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-024); released in 0.11.2. 0.10.5 brings it to the 0.10 line.
+
+## D-149 — A check is held to a time, and a time that is no number refuses
+
+*Problem:* `verifier.verify(bundle, now)` in `@ainra/sdk` takes the time as its second argument, in seconds. Every
+window is held to it: whether a passport has begun or ended, whether the status list is fresh enough, whether a
+certificate or a running copy's credential is inside its days, how old a signed request may be. Each of these is a
+comparison with `now`. When `now` is no number, every such comparison answers "no", so nothing had ended and nothing was
+stale. That is so when the time is left out, when it is `NaN`, when it is text that is no number, and when it is a
+promise, which is what `ainraGate` got from a clock written as `now: async () => ...`. A passport that ended ten years
+ago was valid. A status list from before a revocation counted, so a revoked agent could go on with it.
+
+It was found on 26 December 2026 by the reader who attacked the fix of D-148, and put to the published packages within
+the hour. 0.11.1, 0.10.4, 0.10.2, 0.9.1 and 0.7.0 all answer `valid` when the time is left out, and their gate lets the
+passport in when its clock answers with a promise. Told the right time, each of them says `expired`. The source of the
+releases before 0.7.0 has the same comparisons, back to 0.2.0.
+
+It touches a service whose own code calls `verify` and leaves the time out, which plain JavaScript allows and
+TypeScript does not, or gives a gate a clock that answers with a promise. A service that follows our pages is not
+touched. Every
+example of these packages passes the time, and a gate that is given no clock reads the machine's. The Python package
+takes the time by position, so it cannot be left out there. It did the same for `nan`.
+
+*Decision:*
+
+- A time a check can be held to is a finite number of seconds, 0 or more. A fraction counts, because `Date.now() / 1000`
+  is one.
+- With any other time the answer is a refusal. `verify`, `hold`, `recheck`, `verifyLink`, `verifyHeadReceipt` and
+  `applyGatePolicy` answer `invalid` with the reason `schema_violation`. `verifyPresentation` and `verifyWimseRequest`
+  answer `presentation_stale`, also when the greatest age they are given is no number.
+- No new reason: the set is frozen (D-004). The verifier says once, on the error stream, that the refusal is about its
+  own clock and no passport's fault, and what a time looks like.
+- `verify` still never throws. A caller that reads only `verdict` reads `invalid`.
+- A gate asks the clock it was given once when it is made, and if that gives no number, no gate is made. It asks again
+  at each request, and refuses the request if the clock gives no number then. The machine's clock is read as before.
+- The Python package holds the time it is given to the same rule, and so does `provePersonhood` in `kits/personhood`,
+  which took a binding of any age when its clock was left out.
+- `ainra verify` and `ainra list` check a trial registrar, and everything in one is dated 21 April 2026. Without `--now`
+  they check for that day and now say so. A `--now` that is no whole number stops the command.
+
+*Rejected:*
+
+- **An error where a refusal was.** `verify` has never thrown, and code that calls it without catching anything would
+  then let the request through or stop the service, depending on what stands around the call.
+- **The machine's time when none is given.** The verifier reads no clock of its own. The caller says what time it is,
+  and that is why a check can be repeated for any moment. A default would hide the mistake this refuses.
+- **A new reason.** See above.
+
+*Limits:*
+
+- **A wrong time that is a number is taken as it is.** A clock that runs an hour behind can let a passport in for an
+  hour after it ended.
+- **The reason does not say whose fault it is.** `schema_violation` is also what a malformed passport gets. Only the
+  line on the error stream tells the two apart.
+
+*Class:* by the runbook it is HIGH, an incident of its own (INC-2026-025): a published verifier accepted something it
+should refuse. Its clock started on 26 December 2026, about 22:05, when it was found. It goes out with D-148, in the
+same two releases, with its own entry and its own post-mortem.
+
+*Held to:* `packages/sdk-ts/test/clock.test.mjs`, the clock's tests in `settings.test.mjs` of the Node and the edge
+gate, and `packages/sdk-py/tests/test_settings.py`. They hold a passport to the right time, to a time ten years later
+and to twelve things that are no time. On the code of 0.11.1 they fail.
+
+*Not changed:* a passport, a directory, a status list, the frozen reasons, P1–P6, and every answer of a check that was
+given the time.
+
+*Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-025); released in 0.11.2. 0.10.5 brings it to the 0.10 line.
