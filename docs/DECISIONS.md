@@ -4915,10 +4915,10 @@ Each of these fails on the code of 0.11.0.
 nothing here is in force.*
 
 *Problem:* two things are true of every release up to 0.11.2. A registrar that has revoked an agent's passport issues
-that agent's next version, or renews it, at the next request, and neither act is in its log as what it is. And a
-passport that a withdrawn agent had delegated stays valid until it is withdrawn itself, which is the limit D-113 states
-of itself: a verifier is shown the passports of a chain's parties and reads their signatures and their windows, never
-their status.
+that agent's next version at the next request, and neither act is in its log as what it is (the revoked passport itself
+cannot be renewed). And a passport that a withdrawn agent had delegated stays valid until it is withdrawn itself, which
+is the limit D-113 states of itself: a verifier is shown the passports of a chain's parties and reads their signatures
+and their windows, never their status.
 
 *Proposed* (soft, D-114: old software keeps working, no published vector changes its answer):
 

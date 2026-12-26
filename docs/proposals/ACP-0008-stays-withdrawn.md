@@ -16,8 +16,9 @@ Decision: (none yet; open for comment for 14 days from the day it is published o
 Two things are true of every release up to 0.11.2 that most people would not expect.
 
 - **A registrar that has switched an agent off can issue it a new passport at the next request.** The passport that was
-  revoked stays revoked, but nothing stops the next version or a renewal, and neither the switch-off nor the new
-  passport after it leaves a trace that somebody outside the registrar can see as such.
+  revoked stays revoked and cannot be renewed. But nothing stops the registrar from issuing the next version, and that
+  one can be renewed like any other. The switch-off shows in the registrar's status list. Its log, which is what
+  somebody outside can check afterwards, says neither that the agent was withdrawn nor that it came back.
 - **An agent that was sent by another agent goes on when that agent is switched off.** A passport can carry a
   delegation chain: an owner sends a desk, the desk sends a helper. Since D-113 a verifier is shown the passports of the
   parties in that chain. No rule asks it to read their status, so none does: the helper stays valid until somebody
