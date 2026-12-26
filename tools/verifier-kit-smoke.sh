@@ -8,7 +8,7 @@
 #   3. The same challenge is answered by the Rust core and by the Python package, through the kit's --impl. Each
 #      result has to pass with every reason the same as ours, so the three implementations agree on every case.
 #   4. tools/verifier-challenge-controls.mjs: the files give no case away, and a verifier with any one check taken
-#      out, a reader of the status bit, and the rest of its list are refused. Then the same tool with --negative: four
+#      out, a reader of the status bit, and the rest of its list are refused. Then the same tool with --negative: five
 #      things broken on purpose, among them a challenge without its forged cases, each of which has to turn it red.
 #   5. Results the collector has to refuse: written from public data, wrong answers, one wrong answer, another
 #      challenge's nonce, another file, an edited result, no answer key, and everything of the first kind.

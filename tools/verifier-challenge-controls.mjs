@@ -16,11 +16,11 @@
 // A control is a piece of the verifier's built code and what stands in its place. When the piece is not found exactly
 // as written, the control stops with an error: a control that no longer fits proves nothing.
 //
-// WITNESS (the negative control of this tool itself). `--negative` takes the same challenge and breaks four things on
+// WITNESS (the negative control of this tool itself). `--negative` takes the same challenge and breaks five things on
 // purpose, and each has to turn this tool red: a challenge with its forged cases taken out, which is the first kind of
 // challenge and is answered by the status bit; a case that carries its answer; a signature that stands in two cases;
-// and a control whose copy of the verifier still makes its check. If this tool stayed green on one of them, it could
-// not tell a challenge that catches something from one that catches nothing.
+// a signature cut short; and a control whose copy of the verifier still makes its check. If this tool stayed green on
+// one of them, it could not tell a challenge that catches something from one that catches nothing.
 //
 //   node tools/verifier-challenge-controls.mjs --challenge-dir <dir> --secret <answer-key.json> [--jobs <n>] [--negative]
 //                                              [--only <control,control|none>]
@@ -199,7 +199,7 @@ if (answerAs) {
   process.exit(0);
 }
 
-// ── --negative: four things broken on purpose, and this tool has to go red on each ─────────────────────────────────
+// ── --negative: five things broken on purpose, and this tool has to go red on each ─────────────────────────────────
 if (process.argv.includes("--negative")) {
   const key = JSON.parse(readFileSync(secretPath, "utf8"));
   const work = mkdtempSync(join(tmpdir(), "ainra-controls-negative-"));
@@ -228,11 +228,13 @@ if (process.argv.includes("--negative")) {
       args: [...planted("answer-inside", all, (c, k) => { if (k === 0) c.expect = { verdict: "valid" }; }), "--only", "none"] },
     { what: "one signature that stands in two cases", says: "stand in more than one case",
       args: [...planted("shared", all, (c, k) => { if (k === 1) c.bundle.status_sig_ed25519 = cases[0].bundle.status_sig_ed25519; }), "--only", "none"] },
+    { what: "a signature cut short", says: "a length gives a case away",
+      args: [...planted("short", all, (c, k) => { if (k === 2) c.bundle.status_sig_ed25519 = c.bundle.status_sig_ed25519.slice(0, 80); }), "--only", "none"] },
     { what: "a control whose copy of the verifier still makes its check", says: "✗ issuer-ed25519",
       args: ["--challenge-dir", challengeDir, "--secret", secretPath, "--only", "issuer-ed25519", "--keep-check", "issuer-ed25519"] },
   ];
   let missed = 0;
-  console.log("the controls of the controls: four things broken on purpose, and each has to turn this tool red");
+  console.log(`the controls of the controls: ${PLANTS.length} things broken on purpose, and each has to turn this tool red`);
   try {
     for (const p of PLANTS) {
       const r = spawnSync(process.execPath, [SELF, ...p.args], { encoding: "utf8", maxBuffer: 1 << 26 });
@@ -290,35 +292,43 @@ console.log(`what the files of challenge ${challenge.nonce} show (${cases.length
     ...inEveryValid.filter((m) => !all[i].has(m)).map((m) => `${challenge.cases[i]} lacks ${m}`)]);
   say(!odd.length, "a forged case has the members a valid case has, no more and no fewer", `members give a case away: ${odd.slice(0, 4).join("; ")}`);
 
-  // 3. lengths: where every valid case has one length for a string, every other case has it too. Two members ARE what
-  //    their check reads, and only cases of that check may differ there.
-  const READ = { ".bundle.checkpoint.origin": "log-name", ".bundle.checkpoint_sig.cert.scopes[]": "cert-scope" };
-  const lengths = (c) => {
-    const at = new Map();
+  // 3. lengths. Every member that holds a key, a signature or a hash has ONE length, in every case, forged or not.
+  //    The members are named here and not found by looking: a first version took for fixed whatever all valid cases
+  //    of one challenge happened to share, and went red once in fifty runs on a member whose length is free.
+  const FIXED = {
+    ".roots.root_ed25519": 43, ".roots.root_slh": 43, ".directory.sig_root_ed25519": 86, ".directory.sig_root_slh": 10475,
+    ".directory.entries[].issuer_ed25519": 43, ".directory.entries[].issuer_mldsa65": 2603, ".directory.entries[].log_root_slh": 43,
+    ".directory.entries[].status_ed25519": 43, ".directory.entries[].status_mldsa65": 2603, ".directory.revoked_delegates[]": 43,
+    ".bundle.issuer_sig.ed25519": 86, ".bundle.issuer_sig.mldsa65": 4412, ".bundle.chain_keys[].ed25519": 43, ".bundle.chain_keys[].mldsa65": 2603,
+    ".bundle.hop_proofs[].proof[]": 43, ".bundle.inclusion_proof[]": 43, ".bundle.checkpoint.root": 43,
+    ".bundle.checkpoint_sig.cert.delegate_ed25519": 43, ".bundle.checkpoint_sig.cert.sig_slh": 10475, ".bundle.checkpoint_sig.sig_ed25519": 86,
+    ".bundle.status_sig_ed25519": 86, ".bundle.status_sig_mldsa65": 4412,
+    ".bundle.claims.keys[].ed25519": 43, ".bundle.claims.keys[].mldsa65": 2603, ".bundle.claims.cnf.jkt": 43, ".bundle.claims.log.leaf": 43, ".bundle.claims.log.root": 43,
+    ".bundle.claims.act_chain[].sig_ed25519": 86, ".bundle.claims.act_chain[].sig_mldsa65": 4412, ".bundle.claims.act_chain[].sig_child_ed25519": 86,
+    ".bundle.claims.act_chain[].sig_child_mldsa65": 4412, ".bundle.claims.act_chain[].log_leaf": 43,
+  };
+  const seen = new Set(), off = [], where = new Map();
+  let shared = 0;
+  cases.forEach((c, i) => {
     const walk = (v, p) => {
       if (Array.isArray(v)) v.forEach((x) => walk(x, `${p}[]`));
       else if (v && typeof v === "object") for (const k of Object.keys(v)) walk(v[k], `${p}.${k}`);
-      else if (typeof v === "string") at.set(p, (at.get(p) || new Set()).add(v.length));
+      else if (typeof v === "string" && p in FIXED) {
+        seen.add(p);
+        if (v.length !== FIXED[p]) off.push(`${challenge.cases[i]} ${p} has ${v.length} characters`);
+        if (where.has(v) && where.get(v) !== i) shared++;
+        where.set(v, i);
+      }
     };
     walk({ ...c, bundle: { ...c.bundle, claims: JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8")) } }, "");
-    return at;
-  };
-  const lens = cases.map(lengths);
-  const fixed = new Map();
-  for (const i of validAt) for (const [p, s] of lens[i]) fixed.set(p, new Set([...(fixed.get(p) || []), ...s]));
-  const off = [];
-  for (const i of forgedAt) for (const [p, s] of lens[i]) {
-    const f = fixed.get(p);
-    if (f && f.size === 1 && [...s].some((n) => !f.has(n)) && READ[p] !== checks[i]) off.push(`${challenge.cases[i]} ${p}`);
-  }
-  say(!off.length, "a signature, a key and a hash have one length in every case", `a length gives a case away: ${off.slice(0, 4).join("; ")}`);
+  });
+  const unseen = Object.keys(FIXED).filter((p) => !seen.has(p));
+  say(!off.length && !unseen.length, `a signature, a key and a hash have one length in every case (${Object.keys(FIXED).length} members)`,
+    off.length ? `a length gives a case away: ${off.slice(0, 4).join("; ")}` : `no case has ${unseen.slice(0, 4).join(", ")}: this check no longer fits the cases`);
 
-  // 4. nothing long stands in two cases
-  const where = new Map();
-  let shared = 0;
-  const strings = (v, f) => { if (Array.isArray(v)) v.forEach((x) => strings(x, f)); else if (v && typeof v === "object") Object.values(v).forEach((x) => strings(x, f)); else if (typeof v === "string" && v.length >= 40) f(v); };
-  cases.forEach((c, i) => strings(c, (s) => { if (where.has(s) && where.get(s) !== i) shared++; where.set(s, i); }));
-  say(shared === 0, "no key, signature or hash stands in two cases", `${shared} long strings stand in more than one case`);
+  // 4. no key, signature or hash stands in two cases: the same members, one value each across the whole challenge.
+  //    (Not every long string: two cases can hold the same status list, when the same few lineages are revoked in both.)
+  say(shared === 0, "no key, signature or hash stands in two cases", `${shared} keys, signatures or hashes stand in more than one case`);
 
   // 5. the form of a signature. Ed25519: R is a point of the curve and s is below the group order. ML-DSA-65: the
   //    hint at the end is packed as FIPS 204 packs it. A string of random bytes fails both nearly always.

@@ -5023,18 +5023,17 @@ has to pass with every reason the same as the answer key's. Then `tools/verifier
 built TypeScript verifier and, for each of the 29 checks, makes a copy with the lines of that check removed. The copy
 answers all 82 cases. It has to let in the cases of its check, answer every other case as the answer key does, reason
 and all, and be refused by the collector's rule. That every other case keeps its answer is also what shows that a
-forged case has one thing wrong. Four more copies are refused in the same way: one without ML-DSA, one without
-SLH-DSA, one without Ed25519, and one that takes either half of a hybrid signature. So are a reader of the status bit
-(56 wrong answers), a verifier that lets everything in and one that refuses everything. A verifier that makes every
-check and calls its reasons by other names passes. The same tool looks at the files: the numbering, that a forged case
-has the members a valid one has, that a signature, a key and a hash have one length everywhere, that no long string
-stands in two cases, that every Ed25519 and ML-DSA signature has the form of a good one, and that half of the valid
-cases have each shape a check needs. Run with `--negative`,
-the tool has to go red on four things broken on purpose, the first of them a challenge without its forged cases, which
-is the challenge of the first kind. The smoke ends with the results the collector has to refuse: the sample checks
-alone, wrong answers, one wrong answer, another file, another challenge's nonce, an edited result, no answer key, and
-each file of the first kind. In `tools/vector-gen` three unit tests hold the minter, and `make verifier-triple-drill`,
-`make verifier-operator-drill` and `make genesis-board-demo` run on the new kind.
+forged case has one thing wrong. Four more copies are refused in the same way: one without ML-DSA, one without SLH-DSA,
+one without Ed25519, and one that takes either half of a hybrid signature. So are a reader of the status bit (56 wrong
+answers), a verifier that lets everything in and one that refuses everything. A verifier that makes every check and
+calls its reasons by other names passes. The same tool looks at the files: the numbering, that a forged case has the
+members a valid one has, that a signature, a key and a hash have one length everywhere and stand in one case only, that
+every Ed25519 and ML-DSA signature has the form of a good one, and that half of the valid cases have each shape a check
+needs. Run with `--negative`, the tool has to go red on five things broken on purpose, the first of them a challenge
+without its forged cases, which is the challenge of the first kind. The smoke ends with the results the collector has
+to refuse: the sample checks alone, wrong answers, one wrong answer, another file, another challenge's nonce, an edited
+result, no answer key, and each file of the first kind. In `tools/vector-gen` three unit tests hold the minter, and
+`make verifier-triple-drill`, `make verifier-operator-drill` and `make genesis-board-demo` run on the new kind.
 
 *Still open, for the owner:*
 
