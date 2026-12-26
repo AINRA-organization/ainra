@@ -69,7 +69,12 @@ if (process.argv.includes("--negative")) {
     plant("a number that does not match its file", (c) => { c.files[first] = c.files[first].replace(/^Number:.*$/m, "Number:   ACP-0099"); }),
     plant("an unknown status", (c) => { c.files[first] = c.files[first].replace(/^Status:.*$/m, "Status:   Passed"); }),
     plant("an Active proposal with no decision", (c) => { c.files[first] = c.files[first].replace(/^Decision:.*$/m, "Decision: none"); }),
-    plant("a gap in the numbers", (c) => { c.files["ACP-0009-gap.md"] = c.files[first].replace(/ACP-0001/g, "ACP-0009"); c.readme += "\n| ACP-0009 | x | process | Active |"; }),
+    // Two past the last number, so that it is a gap however many proposals there are. It was ACP-0009 by name, which
+    // stopped being a gap on the day ACP-0008 was written.
+    plant("a gap in the numbers", (c) => {
+      const gap = `ACP-${String(Object.keys(r.files).length + 2).padStart(4, "0")}`;
+      c.files[`${gap}-gap.md`] = c.files[first].replace(/ACP-0001/g, gap); c.readme += `\n| ${gap} | x | process | Active |`;
+    }),
     plant("a proposal the README does not list", (c) => { c.readme = c.readme.replace(/ACP-0002/g, "ACP-XXXX"); }),
   ];
   if (results.every(Boolean) && check(r).length === 0) { console.log("PROPOSALS-CHECK NEGATIVE OK — every planted fault refused, the real register left alone"); process.exit(0); }
