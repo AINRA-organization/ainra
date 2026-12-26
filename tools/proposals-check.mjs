@@ -15,13 +15,15 @@
 //   node tools/proposals-check.mjs --negative  plant each fault in a copy and show it is refused by name
 //   node tools/proposals-check.mjs --open ACP-NNNN [YYYY-MM-DD]
 //       enter both dates of an Open proposal in its header, on the day it is published on main: that day (today when
-//       none is given) and the day 14 days later. Run again with another day, it enters that one.
+//       none is given) and the day 14 days later. The news entry that covers the proposal gets that day too, and the
+//       news page, the feed and the search index are drawn again. Run again with another day, it enters that one.
 //
 // WITNESS: --negative plants, one at a time, a number that does not match its file, an unknown status, an Active
 // proposal with no decision record, a gap in the numbering, a proposal the README does not list, an Open proposal
 // without its dates and one that closes after 13 days; each must be refused by name, and the real register must pass.
 // If any planted fault passes, this gate goes red.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -91,6 +93,16 @@ if (openAt > 0) {
   if (!/^Status:\s*Open$/m.test(text)) die(`${name} is not Open. Set its status there and in docs/proposals/README.md first.`);
   writeFileSync(join(DIR, name), text.replace(/^Decision:.*$/m, () => `Decision: ${datesLine(opened)}`));
   console.log(`docs/proposals/${name}\n  Decision: ${datesLine(opened)}`);
+  const path = join(ROOT, "site/news.json"), news = JSON.parse(readFileSync(path, "utf8"));
+  const told = news.entries.filter((e) => e.covers?.proposals?.includes(acp));
+  for (const e of told) e.date = opened;
+  if (told.length) {
+    news.entries.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); // newest first; one day keeps its order
+    writeFileSync(path, JSON.stringify(news, null, 2) + "\n");
+    (await import("./news.mjs")).draw(news);
+    for (const tool of ["search-index.mjs", "nobreak.mjs"]) execFileSync("node", [join(ROOT, "tools", tool)], { stdio: ["ignore", "ignore", "inherit"] });
+    console.log(`site/news.json, news.html, news.xml, search-index.json\n  dated ${opened}: ${told.map((e) => e.title).join(" / ")}`);
+  }
 }
 
 const r = real();

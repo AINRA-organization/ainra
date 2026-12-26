@@ -10,6 +10,8 @@
 //       – every release in CHANGELOG.md dated on or after `since` has an entry that covers it;
 //       – every HIGH or MEDIUM incident in site/incidents.json opened on or after `since` has an entry that covers it
 //         (a LOW one may have an entry, and need not);
+//       – an entry that covers a change proposal (`covers.proposals`) has the day that proposal was published, as its
+//         header in docs/proposals/ states it. `node tools/proposals-check.mjs --open ACP-NNNN` sets both;
 //       – nothing is covered that does not exist; ids are unique; dates run newest first; every link on this site
 //         points at a file that is there.
 //
@@ -18,9 +20,10 @@
 //   node tools/news.mjs --drill    → the witness
 //
 // WITNESS: --drill plants, one at a time, a release with no entry, a MEDIUM incident with no entry, an entry covering
-// a release that does not exist, two entries with one id, dates out of order and a link to a missing file — each
-// must be refused by name — and shows the real file passes.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+// a release that does not exist, one covering a proposal that does not exist, one dated another day than its
+// proposal, two entries with one id, dates out of order and a link to a missing file — each must be refused by name —
+// and shows the real file passes.
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -33,7 +36,13 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const day = (d) => { const [y, m, dd] = d.split("-").map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
 const month = (d) => { const [y, m] = d.split("-").map(Number); return `${MONTHS[m - 1]} ${y}`; };
 
-export function check({ news, changelog, incidents, exists }) {
+// The day a proposal's header says it was published, as YYYY-MM-DD; null when it does not say.
+const publishedOn = (text) => {
+  const m = text.match(/^Decision:.*publication on (\d{1,2}) ([A-Z][a-z]+) (\d{4})/m), at = m ? MONTHS.indexOf(m[2]) : -1;
+  return at < 0 ? null : `${m[3]}-${String(at + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+};
+
+export function check({ news, changelog, incidents, proposals, exists }) {
   const errors = [], E = news.entries || [];
   const seen = new Set();
   for (const [i, e] of E.entries()) {
@@ -54,6 +63,11 @@ export function check({ news, changelog, incidents, exists }) {
   const inc = incidents.entries || [];
   for (const x of inc) if (x.opened >= news.since && /^(HIGH|MEDIUM)$/.test(x.class) && !covered.incidents.has(x.id)) errors.push(`incident ${x.id} (${x.class}) has no entry`);
   for (const id of covered.incidents) if (!inc.some((x) => x.id === id)) errors.push(`an entry covers incident ${id}, which the incident log does not have`);
+  for (const e of E) for (const acp of e.covers?.proposals || []) {
+    const name = Object.keys(proposals).find((f) => f.startsWith(`${acp}-`)), on = name && publishedOn(proposals[name]);
+    if (!name) errors.push(`${e.id}: covers proposal ${acp}, which docs/proposals/ does not have`);
+    else if (on && on !== e.date) errors.push(`${e.id}: is dated ${e.date}, and ${acp} says it was published on ${on} (node tools/proposals-check.mjs --open ${acp} ${on})`);
+  }
   return errors;
 }
 
@@ -99,7 +113,16 @@ ${E.map((e) => `  <entry>
 }
 
 const START = "<!--news:start-->", END = "<!--news:end-->";
-const inputs = () => ({ news: JSON.parse(read("site/news.json")), changelog: read("CHANGELOG.md"), incidents: JSON.parse(read("site/incidents.json")), exists: (p) => existsSync(join(SITE, p)) });
+const proposals = () => Object.fromEntries(readdirSync(join(ROOT, "docs/proposals")).filter((f) => f.startsWith("ACP-")).map((f) => [f, read(`docs/proposals/${f}`)]));
+const inputs = () => ({ news: JSON.parse(read("site/news.json")), changelog: read("CHANGELOG.md"), incidents: JSON.parse(read("site/incidents.json")), proposals: proposals(), exists: (p) => existsSync(join(SITE, p)) });
+
+// Write the page's block and the feed.
+export function draw(news) {
+  const page = join(SITE, "news.html"), html = readFileSync(page, "utf8"), a = html.indexOf(START), b = html.indexOf(END);
+  if (a < 0 || b < a) throw new Error("site/news.html has no news:start / news:end markers");
+  writeFileSync(page, html.slice(0, a + START.length) + "\n" + render(news) + "\n  " + html.slice(b));
+  writeFileSync(join(SITE, "news.xml"), feed(news));
+}
 
 function main() {
   const mode = process.argv[2] || "";
@@ -121,8 +144,7 @@ function main() {
     console.log(`news: ${want.length} entries (${inp.news.entries.filter((e) => e.major).length} major), the page and the feed agree with site/news.json, and it covers every release and every HIGH or MEDIUM incident since ${inp.news.since}`);
     return;
   }
-  writeFileSync(page, html.slice(0, a + START.length) + "\n" + render(inp.news) + "\n  " + html.slice(b));
-  writeFileSync(join(SITE, "news.xml"), xml);
+  draw(inp.news);
   console.log(`news.html + news.xml: ${inp.news.entries.length} entries`);
 }
 
@@ -131,7 +153,7 @@ function drill() {
   const clean = check(base);
   if (clean.length) { console.error(`  ✗ the real file does not pass: ${clean[0]}`); bad++; } else console.log("  ok    the real file passes");
   const refused = (name, mutate, needle) => {
-    const i = structuredClone({ news: base.news, changelog: base.changelog, incidents: base.incidents }); i.exists = base.exists; mutate(i);
+    const i = structuredClone({ news: base.news, changelog: base.changelog, incidents: base.incidents, proposals: base.proposals }); i.exists = base.exists; mutate(i);
     const errs = check(i);
     if (errs.some((e) => e.includes(needle))) console.log(`  ok    ${name} — refused: ${errs.find((e) => e.includes(needle))}`);
     else { console.error(`  ✗ ${name} was NOT refused`); bad++; }
@@ -139,11 +161,13 @@ function drill() {
   refused("a release with no entry", (i) => { i.changelog = `## [9.9.9] — 2099-01-01\n` + i.changelog; }, "release 9.9.9");
   refused("a MEDIUM incident with no entry", (i) => { i.incidents.entries.push({ id: "INC-DRILL", class: "MEDIUM", opened: "2099-01-01" }); }, "incident INC-DRILL");
   refused("an entry covering a release that does not exist", (i) => { i.news.entries[0].covers = { releases: ["7.7.7"] }; }, "covers release 7.7.7");
+  refused("an entry covering a proposal that does not exist", (i) => { i.news.entries[0].covers = { proposals: ["ACP-9999"] }; }, "covers proposal ACP-9999");
+  refused("an entry dated another day than its proposal", (i) => { i.proposals["ACP-9999-drill.md"] = "Decision: (none yet; comments until 2026-01-15, 14 days from its publication on 1 January 2026)"; i.news.entries[0].covers = { proposals: ["ACP-9999"] }; }, "published on 2026-01-01");
   refused("two entries with one id", (i) => { i.news.entries[1].id = i.news.entries[0].id; }, "share this id");
   refused("dates out of order", (i) => { i.news.entries[1].date = "2099-12-31"; }, "newest first");
   refused("a link to a missing file", (i) => { i.news.entries[0].proof.push({ label: "nowhere", href: "no-such-page.html" }); }, "not on the site");
   if (bad) { console.error(`NEWS DRILL FAILED (${bad})`); process.exit(1); }
-  console.log("NEWS DRILL OK — an untold release, an untold incident, a phantom release, a doubled id, a wrong order and a dead link are each refused");
+  console.log("NEWS DRILL OK — an untold release, an untold incident, a phantom release, a phantom proposal, a day that is not its proposal's, a doubled id, a wrong order and a dead link are each refused");
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

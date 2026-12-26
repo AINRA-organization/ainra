@@ -8,6 +8,14 @@
   <updated>2026-12-27T12:00:00Z</updated>
   <author><name>AINRA</name></author>
   <entry>
+    <title>Open for comment: a switched-off agent stays off, and the passports it delegated stop with it</title>
+    <link href="https://ainra.org/news.html#n-a-switched-off-agent-stays-off"/>
+    <id>https://ainra.org/news.html#n-a-switched-off-agent-stays-off</id>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <category term="rules"/>
+    <content type="html">&lt;p&gt;Today a registrar that has switched an agent off can give the same agent a new passport at the next request. And an agent that was sent by another one keeps working after that one is switched off. We propose to change both.&lt;/p&gt;&lt;p&gt;A switched-off agent would get nothing new from that registrar until an entry in its public log, which everybody can read, lets it back in. The passports it delegated would stop with it. The registrar withdraws the ones it knows of, and where the root's directory binds a registrar's delegation chains, an updated verifier also checks whether an agent further up the chain was switched off. The proposal says what this costs and what it doesn't do. For example, the same owner can still take a new passport under another name.&lt;/p&gt;&lt;p&gt;You can comment for 14 days from the date of this entry. Tell us what would break for you, or what we got wrong. Open an issue on GitHub, send a pull request that adds your objection to the proposal, or write to info@ainra.org. An objection that gives a reason gets a written answer in the proposal before we decide, and none of this is released before the 14 days are over.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/proposals/ACP-0008-stays-withdrawn.md&quot;&gt;The proposal, ACP-0008&lt;/a&gt;, &lt;a href=&quot;https://github.com/AINRA-organization/ainra/issues&quot;&gt;Open an issue&lt;/a&gt;, &lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md&quot;&gt;Decision D-146, proposed&lt;/a&gt;, &lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/CHANGE-PROPOSALS.md&quot;&gt;How AINRA changes&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>0.11.2: a setting written as text, and a check without a time</title>
     <link href="https://ainra.org/news.html#n-a-setting-as-text-and-a-check-without-a-time"/>
     <id>https://ainra.org/news.html#n-a-setting-as-text-and-a-check-without-a-time</id>

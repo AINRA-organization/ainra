@@ -7,7 +7,8 @@ To propose a change, copy the header of any proposal below into `ACP-NNNN-short-
 `Status: Draft`, and open a pull request. `make proposals-check` checks the form, nothing else.
 
 An Open proposal says in its header when it was published and until when it can be commented on, which is 14 days later.
-`node tools/proposals-check.mjs --open ACP-NNNN` enters both dates on the day of publication.
+`node tools/proposals-check.mjs --open ACP-NNNN` enters both dates on the day of publication, and dates the news entry
+that covers the proposal.
 
 | Number | Title | Kind | Status |
 |---|---|---|---|

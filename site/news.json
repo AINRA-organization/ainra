@@ -9,6 +9,41 @@
   },
   "entries": [
     {
+      "id": "a-switched-off-agent-stays-off",
+      "date": "2026-12-27",
+      "kind": "rules",
+      "major": false,
+      "title": "Open for comment: a switched-off agent stays off, and the passports it delegated stop with it",
+      "body": [
+        "Today a registrar that has switched an agent off can give the same agent a new passport at the next request. And an agent that was sent by another one keeps working after that one is switched off. We propose to change both.",
+        "A switched-off agent would get nothing new from that registrar until an entry in its public log, which everybody can read, lets it back in. The passports it delegated would stop with it. The registrar withdraws the ones it knows of, and where the root's directory binds a registrar's delegation chains, an updated verifier also checks whether an agent further up the chain was switched off. The proposal says what this costs and what it doesn't do. For example, the same owner can still take a new passport under another name.",
+        "You can comment for 14 days from the date of this entry. Tell us what would break for you, or what we got wrong. Open an issue on GitHub, send a pull request that adds your objection to the proposal, or write to info@ainra.org. An objection that gives a reason gets a written answer in the proposal before we decide, and none of this is released before the 14 days are over."
+      ],
+      "proof": [
+        {
+          "label": "The proposal, ACP-0008",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/proposals/ACP-0008-stays-withdrawn.md"
+        },
+        {
+          "label": "Open an issue",
+          "href": "https://github.com/AINRA-organization/ainra/issues"
+        },
+        {
+          "label": "Decision D-146, proposed",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        },
+        {
+          "label": "How AINRA changes",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/CHANGE-PROPOSALS.md"
+        }
+      ],
+      "covers": {
+        "proposals": [
+          "ACP-0008"
+        ]
+      }
+    },
+    {
       "id": "a-setting-as-text-and-a-check-without-a-time",
       "date": "2026-12-27",
       "kind": "security",
