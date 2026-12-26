@@ -10,7 +10,7 @@
   "entries": [
     {
       "id": "v0.10.5",
-      "date": "2026-12-26",
+      "date": "2026-12-27",
       "kind": "security",
       "major": true,
       "title": "0.10.5: a setting written as text, and a check without a time, for the 0.10 line",
@@ -45,6 +45,9 @@
         }
       ],
       "covers": {
+        "releases": [
+          "0.10.5"
+        ],
         "incidents": [
           "INC-2026-024",
           "INC-2026-025"

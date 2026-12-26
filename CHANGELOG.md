@@ -10,6 +10,26 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.10.5] — 2026-12-27
+
+The release commit; its board is `docs/releases/v0.10.5-board.md`. A security release for the 0.10 line
+(incidents INC-2026-024 and INC-2026-025, HIGH), beside 0.11.2, published to npm (under the tag `line-0.10`, so
+`latest` stays on 0.11) and PyPI from the tag on the operator's instruction. It carries the two security fixes of
+0.11.2 and nothing else. Each needs a mistake in a service's own code before anybody can use it:
+- **a gate's setting written as text switched a check off** (D-148): with `requireSignature: "true"` or `1` the Node
+  gate asked for a signature and skipped the look at the body. Our documentation says `true`, and we know nobody who
+  writes it otherwise. A gate now reads every setting once at its start, and a wrong one stops the start. The
+  command `ainra verify-request` does the same with its flags.
+- **a check without a time said yes to a passport that had ended** (D-149): `verify` with the time left out, and a
+  gate whose clock answers with a promise. Every example of these packages passes the time. A time that is no number
+  is refused now.
+- **what they do not do:** a setting of the right kind is taken as written, and so is a time that is a number and
+  wrong. In the packages of this line a name that is not known still passes.
+- No reason is new, no test vector changes, and a gate whose settings were right answers as before. A service whose
+  settings were wrong does not start after the upgrade until they are put right.
+
+The post-mortems are in `SECURITY.md`. Versions 0.10.4 → 0.10.5 in the five packages.
+
 ### Security: a gate's setting written as text switched a check off
 
 - In the Node gate (`@ainra/middleware`) `requireSignature: "true"`, which is what a text file or an environment

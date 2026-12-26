@@ -9,12 +9,12 @@
     "source": "github",
     "subfolder": "packages/mcp"
   },
-  "version": "0.10.4",
+  "version": "0.10.5",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ainra/mcp",
-      "version": "0.10.4",
+      "version": "0.10.5",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         {
