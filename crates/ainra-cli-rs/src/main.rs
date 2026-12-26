@@ -1405,8 +1405,60 @@ fn cmd_verify_decisions(a: &[String]) -> i32 {
 /// Single use cannot be judged from one request, so the nonce is printed for the operator to compare, not cached.
 /// `--currency` checks it as a currency gate would (D-021): the fresh head is required, verified and bound to the
 /// list. Seq replay cannot be judged from one request either — the gate's memory starts empty here.
+/// What `ainra verify-request` is told of its gate: the clock if one was given, the freshness class, the deny entries
+/// and the directory's greatest age.
+type VerifyRequestSettings<'a> = (Option<u64>, &'a str, Vec<String>, Option<u64>);
+
+/// The flags of `ainra verify-request` that take a value. `--currency` takes none.
+const VERIFY_REQUEST_FLAGS: [&str; 9] = [
+    "bundle",
+    "directory",
+    "roots",
+    "request",
+    "audience",
+    "now",
+    "freshness",
+    "deny",
+    "max-directory-age",
+];
+
+/// Can a deny entry name any passport at all, as `ainra_adapter::deny_matches` compares it: a registrar id, a lineage
+/// or an exact name? Asked of the core's own grammar of names.
+fn deny_entry_names_something(e: &str) -> bool {
+    use ainra_core::AinraName;
+    if !e.contains(':') {
+        AinraName::parse(&format!("ainra:{e}:x:x@1")).is_ok()
+    } else if e.contains('@') {
+        AinraName::parse(e).is_ok()
+    } else {
+        e.starts_with("ainra:") && AinraName::parse(&format!("{e}@1")).is_ok()
+    }
+}
+
 fn cmd_verify_request(a: &[String]) -> i32 {
     let usage = "usage: ainra verify-request --bundle B --directory D --roots R --request Q --audience A [--now T] [--freshness F2] [--currency] [--deny E]… [--max-directory-age S]";
+    // Every flag is one this command knows, and each that takes a value has one. A flag it did not know used to be
+    // passed over: `--max-directory-ag 3600` left the directory's age without a limit, and nobody was told.
+    let mut i = 0;
+    while i < a.len() {
+        let name = a[i].strip_prefix("--").unwrap_or("");
+        if name == "currency" {
+            i += 1;
+            continue;
+        }
+        if !VERIFY_REQUEST_FLAGS.contains(&name) {
+            eprintln!(
+                "ainra verify-request: {} is no flag it knows\n{usage}",
+                shown(&a[i])
+            );
+            return 2;
+        }
+        if i + 1 >= a.len() {
+            eprintln!("ainra verify-request: --{name} needs a value");
+            return 2;
+        }
+        i += 2;
+    }
     let (Some(b), Some(d), Some(r), Some(q), Some(aud)) = (
         opt(a, "bundle"),
         opt(a, "directory"),
@@ -1416,6 +1468,46 @@ fn cmd_verify_request(a: &[String]) -> i32 {
     ) else {
         eprintln!("{usage}");
         return 2;
+    };
+    // The gate's own settings, read once and before any file: a wrong one stops here with a sentence that names it.
+    // `--max-directory-age 3600s` and `--now tomorrow` used to be read as if they had not been given.
+    let settings = (|| -> Result<VerifyRequestSettings<'_>, String> {
+        let whole = |flag: &str| match opt(a, flag) {
+            None => Ok(None),
+            Some(s) => s.parse::<u64>().map(Some).map_err(|_| {
+                format!(
+                    "--{flag} must be a whole number of seconds. \"{}\" was given.",
+                    shown(s)
+                )
+            }),
+        };
+        let freshness = opt(a, "freshness").unwrap_or("F2");
+        if !["F1", "F2", "F3"].contains(&freshness) {
+            return Err(format!(
+                "--freshness must be F1, F2 or F3. \"{}\" was given.",
+                shown(freshness)
+            ));
+        }
+        let deny: Vec<String> = a
+            .windows(2)
+            .filter(|w| w[0] == "--deny")
+            .map(|w| w[1].clone())
+            .collect();
+        if let Some(e) = deny.iter().find(|e| !deny_entry_names_something(e)) {
+            return Err(format!(
+                "--deny \"{}\" can match no passport. An entry is a registrar id (registrar-07), a lineage \
+                 (ainra:registrar-07:acme:billing) or an exact name (ainra:registrar-07:acme:billing@1.0.0), in lower case.",
+                shown(e)
+            ));
+        }
+        Ok((whole("now")?, freshness, deny, whole("max-directory-age")?))
+    })();
+    let (now_given, freshness, deny, max_directory_age_s) = match settings {
+        Ok(s) => s,
+        Err(why) => {
+            eprintln!("ainra verify-request: {why}");
+            return 2;
+        }
     };
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"));
     let (bundle, directory, roots, request) = match (read(b), read(d), read(r), read(q)) {
@@ -1442,15 +1534,12 @@ fn cmd_verify_request(a: &[String]) -> i32 {
             }
         }
     };
-    let now = opt(a, "now")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or_else(|| {
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs())
-                .unwrap_or(0)
-        });
-    let freshness = opt(a, "freshness").unwrap_or("F2");
+    let now = now_given.unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    });
     let acc: serde_json::Value =
         serde_json::from_str(&ainra_adapter::accredit_json(&directory, &roots)).unwrap_or_default();
     if acc["ok"] != serde_json::json!(true) {
@@ -1468,12 +1557,8 @@ fn cmd_verify_request(a: &[String]) -> i32 {
     let mut out: serde_json::Value = serde_json::from_str(&decided).unwrap_or_default();
     // D-100: the gate's own policy judges the credential, whatever then happens to the request it came on
     let policy = ainra_adapter::GatePolicy {
-        deny: a
-            .windows(2)
-            .filter(|w| w[0] == "--deny")
-            .map(|w| w[1].clone())
-            .collect(),
-        max_directory_age_s: opt(a, "max-directory-age").and_then(|s| s.parse().ok()),
+        deny,
+        max_directory_age_s,
     };
     let issued_at = serde_json::from_str::<serde_json::Value>(&directory)
         .ok()
