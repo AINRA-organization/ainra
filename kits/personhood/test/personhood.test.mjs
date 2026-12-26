@@ -122,6 +122,8 @@ test("a binding for another registrar, another agent key or another chain is wor
 test("a binding outside its window is stale", async () => {
   assert.equal((await prove(binding({ fields: { issuedAt: NOW - BINDING_MAX_AGE_SECS - 1 } }))).reason, "binding_stale");
   assert.equal((await prove(binding({ fields: { issuedAt: NOW + 3600 } }))).reason, "binding_stale");
+  for (const now of [undefined, NaN, "soon", {}]) // a clock that is none used to pass a binding of any age
+    assert.equal((await prove(binding({ fields: { issuedAt: NOW - 10 * BINDING_MAX_AGE_SECS } }), { now })).reason, "binding_stale", String(now));
 });
 
 test("an edited message breaks the signature; a malformed one is refused by name", async () => {

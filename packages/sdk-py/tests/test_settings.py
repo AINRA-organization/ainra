@@ -148,6 +148,7 @@ class AtTheStart(unittest.TestCase):
     def test_verify_refuses_a_clock_that_is_no_number(self):
         v = _verifier()
         self.assertTrue(v.verify(PASSPORT, NOW).valid and v.verify(PASSPORT, NOW + 0.5).valid)
+        self.assertEqual(v.verify(PASSPORT, 10 ** 400).reason, "expired", "a whole number of any size is a time")
         for clock in (float("nan"), float("inf"), float("-inf"), -1, True, None, "soon", str(NOW)):
             with self.subTest(clock=clock):
                 verdict = v.verify(PASSPORT, clock)

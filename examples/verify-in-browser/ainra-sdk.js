@@ -6655,7 +6655,7 @@ var DELEGATE_CERT_MAX_SECS = 92 * 24 * 60 * 60;
 var PASSPORT_VALIDITY_DEFAULT_SECS = 366 * 24 * 60 * 60;
 var RENEWAL_LEAD_SECS = 30 * 24 * 60 * 60;
 function renewalDue(exp, now) {
-  return !(now < exp - RENEWAL_LEAD_SECS);
+  return !isClock(now) || !(now < exp - RENEWAL_LEAD_SECS);
 }
 function certFingerprintB64(c) {
   const bytes = new TextEncoder().encode(
@@ -7133,7 +7133,7 @@ function denyMatches(e, sub) {
 function applyGatePolicy(v, sub, directoryIssuedAt, now, policy) {
   if (v.verdict !== "valid") return v;
   if (!isClock(now)) return invalid("schema_violation");
-  if (policy.maxDirectoryAgeS !== void 0 && now > directoryIssuedAt + policy.maxDirectoryAgeS) return invalid("denied_by_policy");
+  if (policy.maxDirectoryAgeS !== void 0 && !(now <= directoryIssuedAt + policy.maxDirectoryAgeS)) return invalid("denied_by_policy");
   if ((policy.deny ?? []).some((e) => denyMatches(e, sub))) return invalid("denied_by_policy");
   return v;
 }

@@ -102,13 +102,33 @@ fn opt_multi(args: &[String], key: &str) -> Vec<String> {
     }
     out
 }
+/// A `--key N` option. One that is left out has its default; one that is no whole number stops the command. It used to
+/// be passed over, so `--now tomorrow` checked at the default time and nobody was told.
 fn opt_u64(args: &[String], key: &str, default: u64) -> u64 {
-    opt(args, key)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(default)
+    if !args.iter().any(|a| *a == format!("--{key}")) {
+        return default;
+    }
+    let given = opt(args, key);
+    given.and_then(|s| s.parse().ok()).unwrap_or_else(|| {
+        match given {
+            Some(v) => eprintln!("--{key} must be a whole number. \"{v}\" was given."),
+            None => eprintln!("--{key} needs a value, a whole number."),
+        }
+        std::process::exit(2)
+    })
 }
 fn now_or_default(args: &[String]) -> u64 {
     opt_u64(args, "now", seed::VERIFY_NOW)
+}
+/// A check that is given no time is made for the day a trial registrar lives on, and says so. Its passports, its list
+/// and its log are all made for that day, so the machine's clock would refuse every one of them.
+fn say_the_day(args: &[String]) {
+    if !args.iter().any(|a| a == "--now") {
+        eprintln!(
+            "checked for 21 April 2026 (--now {}), the day a trial registrar lives on, and not for today",
+            seed::VERIFY_NOW
+        );
+    }
 }
 
 /// Load a persisted registrar or print a friendly error.
@@ -382,6 +402,7 @@ fn cmd_list(a: &[String]) -> i32 {
         Ok(rb) => rb,
         Err(c) => return c,
     };
+    say_the_day(a);
     let now = now_or_default(a);
     println!("registrar {} — {} credential(s)", rb.id(), rb.len());
     println!(
@@ -416,6 +437,7 @@ fn cmd_verify(a: &[String]) -> i32 {
         eprintln!("no such subject in this registrar: {sub}\n  next: list what's here with `ainra list {dir}`, or issue it with `ainra issue {dir} …`.");
         return 1;
     }
+    say_the_day(a);
     let v = rb.verify_record(sub, now_or_default(a));
     println!("{}", verdict_str(&v));
     i32::from(!v.is_valid())

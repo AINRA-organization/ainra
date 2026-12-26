@@ -21,7 +21,6 @@ Result shape mirrors the corpus ``expect``: ``{"accept": True}`` or
 
 from __future__ import annotations
 
-import math
 from . import reasons as R
 from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
@@ -34,6 +33,7 @@ from ._crypto import (
     mldsa65_verify,
     slh_dsa_sha2_128s_verify,
 )
+from ._settings import is_clock
 from .verify import DELEGATE_CERT_MAX_SECS, FRESHNESS, MAX_STATUS_BITS
 
 DELTA_SCOPE = "delta-countersign"
@@ -52,7 +52,7 @@ def _cert_ok(cert, root_slh, now, required_scope) -> bool:
     """Root-SLH-signed, in-window, correctly-scoped delegate cert."""
     if not isinstance(cert, dict):
         return False
-    if not (isinstance(now, (int, float)) and not isinstance(now, bool) and math.isfinite(now) and now >= 0):
+    if not is_clock(now):
         return False  # a clock that is no number cannot say that a certificate is inside its window
     delegate = cert.get("delegate_ed25519")
     scopes = cert.get("scopes")

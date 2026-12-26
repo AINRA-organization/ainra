@@ -40,7 +40,9 @@ def _stop(where: str, name: str, taken: str, v):
 
 def is_clock(now) -> bool:
     """A time a check can be held to: a finite number of seconds, 0 or more. A fraction is fine (``time.time()``)."""
-    return isinstance(now, (int, float)) and not isinstance(now, bool) and math.isfinite(now) and now >= 0
+    if isinstance(now, float):
+        return math.isfinite(now) and now >= 0
+    return isinstance(now, int) and not isinstance(now, bool) and now >= 0  # of any size: math.isfinite raises on a huge one
 
 
 def clock_at_start(where: str, clock) -> None:

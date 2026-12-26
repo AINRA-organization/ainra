@@ -214,7 +214,8 @@ export async function provePersonhood({ message, signature, registrar, holder, n
   if (!signer || signer !== wallet) return { ok: false, reason: "binding_invalid" };
   // Bound to THIS registrar, THIS agent key and THIS chain: a proof shown elsewhere, or for another key, is worthless.
   if (b.registrar !== registrar || b.holder !== holder || b.chainId !== source.chainId) return { ok: false, reason: "binding_mismatch" };
-  if (now - b.issuedAt > BINDING_MAX_AGE_SECS || b.issuedAt - now > BINDING_MAX_FUTURE_SECS) return { ok: false, reason: "binding_stale" };
+  // Written so that a clock that is no number, or none, answers "stale": such a clock used to pass a binding of any age.
+  if (!(now - b.issuedAt <= BINDING_MAX_AGE_SECS && b.issuedAt - now <= BINDING_MAX_FUTURE_SECS)) return { ok: false, reason: "binding_stale" };
   let looked;
   try { looked = await lookupHuman(wallet, source, { fetchImpl }); }
   catch { return { ok: false, reason: "lookup_failed" }; }
