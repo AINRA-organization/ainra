@@ -17,7 +17,7 @@ the count prints as `—`, never as zero.
 | Gate | What it tests | Bar | Where the count comes from |
 |---|---|---|---|
 | **K1** | Demand evidence — structured operator interviews | 8 — completed 25-minute interviews with people who run agents that act | the local tracker (campaign/tracker.local.json) — the count is publishable, the people are not (D-036) |
-| **K4** | Independent verification — external attestations | 3 — distinct external parties who each verified a fresh challenge and signed an execution-bound attestation | tools/genesis-board/board.mjs — it re-verifies each attestation's signature and only counts ones the maintainer confirmed against the private answer key |
+| **K4** | Independent verification — external attestations | 3 — distinct external parties who each answered every case of a fresh challenge right, forged cases included, and signed the result | tools/genesis-board/board.mjs — it re-verifies each attestation's signature and only counts ones the maintainer confirmed against the private answer key |
 
 ### Readings
 
@@ -34,9 +34,9 @@ is a small number, chosen to be answerable rather than to be passable. If eight 
 agent-trust problem in their own words, the honest response is not more engineering.
 
 **K4 asks whether anyone can check us.** A root that only its author can verify is not a root. Three distinct
-parties, three separate challenges, three machines — and the bar is deliberately *execution-bound*: an attestation
-counts only if the party produced verdicts on inputs they could not have precomputed. What that does and does not
-prove is stated precisely in [`evidence/README.md`](../evidence/README.md).
+parties, three separate challenges, three machines. A result counts only if every answer is right, and each forged
+case of a challenge is wrong in one place, so a verifier that leaves a check out fails. What that shows and what it
+does not is in [`evidence/README.md`](../evidence/README.md).
 
 Both are kill-gates in the original sense: a reading is information, and the response to a bad one is a written
 decision, not a quiet extension.

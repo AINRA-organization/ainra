@@ -21,8 +21,8 @@ only signature-checked evidence. A green CI comment means "well-formed", never "
 
 ## 1. Verifier attestations (`evidence/verifier/`)
 
-**The ask:** ~10 minutes, on your machine, offline. You get a challenge — a small folder of fresh artifacts whose
-answers you cannot precompute — verify it with the published tooling, and send back the signed result.
+**The ask:** ~10 minutes, on your machine, offline. You get a challenge, a folder of 82 fresh cases whose answers
+only the maintainer knows. You answer it with the published tooling and send back the signed result.
 
 ```sh
 git clone https://github.com/AINRA-organization/ainra && cd ainra
@@ -37,9 +37,10 @@ Don't have a challenge? Ask for one in a public issue (title: *"verifier challen
 party, minted fresh. Your standing as a **distinct** verifier comes from that out-of-band issuance, not from the
 file.
 
-**What a valid attestation proves, stated precisely (D-024):** a party holding your key performed AINRA
-verification on inputs they could not have precomputed. It does **not** prove you ran our exact binary — a
-conformant reimplementation passes too, and that is fine — and it is not a proof of personhood.
+**What an accepted attestation shows (D-147):** whoever holds your key gave the right answer for every case of the
+challenge. Each forged case is wrong in one place, so that takes every check the challenge asks. It does **not** show
+which program gave the answers (a verifier of your own that makes these checks passes too, and that is fine), it does
+not show who ran it, and it is not a proof of personhood.
 
 **Flip condition for the DoD row:** three or more attestations, from three separately-vetted parties, each passing
 `kits/verifier/check-attestation.mjs --secret <answer-key>` against the challenge issued to that party. Current

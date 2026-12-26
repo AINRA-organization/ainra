@@ -20,9 +20,10 @@ component (ADR-001), across custodians in **{{JURISDICTIONS}} jurisdictions**, r
 
 ## Independently verified
 
-**{{VERIFIER_COUNT}} external verifiers**, on their own machines, ran the published `@ainra/sdk` against a fresh
-unpublishable challenge and produced execution-bound attestations we accepted without trusting them — distinct by
-public key. The root can be dark; their green was their own.
+**{{VERIFIER_COUNT}} external verifiers**, on their own machines, each answered a fresh challenge whose answers only
+we knew, and gave the right answer for every case. Every forged case in a challenge is wrong in one place, so a
+verifier that leaves a check out fails it. Their results are signed with {{VERIFIER_COUNT}} different keys. A result
+does not show which program gave the answers, and we gave one challenge to each person we had looked at.
 
 ## Witnessed
 

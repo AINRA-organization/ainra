@@ -1,13 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
-# Verifier kit — troubleshooting
+# Verifier kit: troubleshooting
 
 > **`@ainra/sdk` is published.** `npm i @ainra/sdk` installs the latest release from the public registry, with a
-> Sigstore provenance attestation built on a GitHub-hosted runner — so you can verify where it was built
-> before you trust it: `npm audit signatures`. The in-repo route (`git clone` + `make verifier-kit-smoke`)
-> still works and still needs no registry, if you would rather read the source you are running.
+> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` shows you where it was built. If you'd
+> rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no registry.
 
-The ten failure modes strangers actually hit, and the fix. Every check here **fails closed**: if something is wrong
-the kit exits nonzero and writes no attestation — that is by design, not a bug.
+These are the problems people run into, and what to do about each. When something is wrong the kit exits nonzero and
+writes no result. That is meant so.
 
 ### 1. `Cannot find package '@ainra/sdk'`
 The kit's only dependency isn't installed. Run `npm install` inside `kits/verifier/`. As an outsider, first set
@@ -15,42 +14,56 @@ The kit's only dependency isn't installed. Run `npm install` inside `kits/verifi
 won't have). If you cloned the whole repo, run `make sdk-build` once at the root first.
 
 ### 2. `the directory is not trust-anchored by the given roots`
-Your `directory.json` and `roots.json` don't match — usually a mixed-up or partially-copied challenge folder.
-Re-download the **entire** `challenge/` folder from the maintainer; don't hand-assemble it.
+The sample `directory.json` and `roots.json` don't belong together, so your copy of `sample-artifacts/` is damaged or
+mixed up. Get the kit again. (A challenge has no directory of its own beside the cases: each case carries one.)
 
 ### 3. `--challenge <X> does not match the challenge corpus nonce <Y>`
-You passed a nonce that isn't the one inside `challenge.json`. Easiest fix: use `make verify-as-external
-CHALLENGE=<dir>` (it reads the nonce for you), or copy the `nonce` field out of `challenge.json` verbatim.
+You passed a nonce that isn't the one inside `challenge.json`. Use `make verify-as-external CHALLENGE=<dir>`, which
+reads the nonce for you, or leave `--challenge` out.
 
-### 4. A sample check prints `✗ … → valid` on the forged bundle
-Your SDK returned `valid` for a forged all-clear status — a **revocation bypass**. That's a real finding, not your
-mistake: the kit correctly refuses to write an attestation. Please report it (repo `SECURITY.md`). Do not "work around" it.
+### 4. A sample check prints `✗`
+Your verifier let a revoked passport in, or refused the genuine one. If it let in the one with the edited status list,
+that is a **revocation bypass** and a real finding. The kit writes no result. Please report it (repo `SECURITY.md`),
+and don't work around it.
 
-### 5. Collector says `attestation is NOT execution-bound`
-You produced a conformance-only attestation (no `--challenge-dir`). Re-run with `--challenge-dir /path/to/challenge`
-so your fresh-bundle verdicts are included. A conformance-only run cannot count as an external verifier — on purpose.
+### 5. `this folder holds a challenge of kind "ainra/verifier-challenge/v1"`
+You were sent a challenge of the first kind. It held only valid and revoked passports and is not counted any more
+(`DECISIONS.md` D-147). Ask the maintainer for a new one.
 
-### 6. Collector says `N/K challenge verdicts WRONG`
-The verdicts you reported don't match the maintainer's answer key. Almost always: you verified a **different** or
-**modified** corpus, or edited the attestation. Re-run the kit unmodified against the exact folder you were sent. (If
-you're certain your corpus is untouched and verdicts are still wrong, that's a conformance bug — report it.)
+### 6. Collector says `the result answers no challenge`
+You ran the kit without `--challenge-dir`, so the result holds the three sample checks only. Their answers are
+public. Run it again with `--challenge-dir /path/to/challenge`.
 
-### 7. Collector says `refuses to certify without the private answer key`
-That's the maintainer's side — they must pass `--secret <answer-key.json>`. Nothing for you to do; it means they ran
-the check without the key. It's fail-closed, not a rejection of your attestation.
+### 7. Collector says `N of K cases answered WRONG`
+Some of your answers let in a passport that the answer key refuses, or the other way round. With `@ainra/sdk` this
+nearly always means an SDK older than 0.11.1 (0.10.4 on the 0.10 line): it does not read the name of the log and gets
+two cases wrong. With a verifier of your own it means that a check is missing or decides differently. The maintainer
+does not tell you which cases were wrong, because that would help somebody who guesses. Update or repair the verifier
+and ask for a new challenge. If you are sure that `@ainra/sdk` at the current version gave a wrong answer, that is a
+bug in it or in the minter, and we want to hear of it.
 
-### 8. `challenge corpus set differs from the answer key`
-The set of files you hashed isn't the set that was minted — a truncated download, or an extra file dropped into the
-folder. Re-download the folder; verify it has exactly `challenge.json`, `directory.json`, `roots.json`, and the
-`bundle-*.json` listed in `challenge.json`.
+### 8. Collector says `--secret is required`
+That is the maintainer's side: they ran the check without the answer key. There is nothing for you to do, and your
+result was not refused.
 
-### 9. Timestamps / freshness (`invalid:expired` or unexpected verdicts)
-The kit verifies the challenge at the `now` recorded in `challenge.json` (not your wall clock), so this is rare. If you
-verify **your own** live artifacts instead, pass `--now $(date +%s)`.
+### 9. `challenge corpus set differs from the answer key`, or `challenge files are not the ones we minted`
+The files you answered aren't the files that were minted: a download that stopped early, a file added to the folder,
+or a file that was changed (an editor that reformats JSON is enough). Get the folder again. It has `challenge.json`
+and exactly the `case-NN.json` files that `challenge.json` lists.
 
-### 10. Corporate proxy / offline box
-The kit makes **no** network calls when run against local files — verified: `grep -rIn "fetch\|http\|net" verify-kit.mjs`
-finds nothing. If `npm install` is blocked, install `@ainra/sdk` from an internal mirror or copy `node_modules` in from
-a machine that can reach npm. Running fully air-gapped is supported and encouraged (see `SECURITY.md`).
+### 10. Times
+The kit decides each case at the clock written into that case (`now`), and never at your wall clock, so the time on
+your machine does not matter. If you check files of your **own** in place of the samples, pass `--now $(date +%s)`.
 
-Still stuck? Open an issue with the exact command and the full output (it contains no secrets — your key is throwaway).
+### 11. `the verifier gave no readable answer for N of K cases` (only with `--impl`)
+Your command has to print one line for each case it reads: the case's `name`, a tab, and the result as JSON
+(`{"verdict":"valid"}`, `{"verdict":"invalid","reason":"…"}` or `{"verdict":"no_gate"}`). See
+`tools/conformance/CONTRACT.md`, kind `gate`.
+
+### 12. Corporate proxy, or a machine without a network
+The kit makes **no** network calls: `grep -rIn "fetch\|http\|net" verify-kit.mjs` finds nothing. If `npm install` is
+blocked, install `@ainra/sdk` from an internal mirror, or copy `node_modules` from a machine that can reach npm. You
+can run the kit on a machine with no network at all (see `SECURITY.md`).
+
+If you're still stuck, open an issue with the exact command and the full output. It holds no secret: your key is made
+for one run.

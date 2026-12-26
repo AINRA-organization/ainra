@@ -37,20 +37,20 @@ Nothing here is faked. A step is ✅ only when its artifact exists and independe
   plus the recording; ≥2 mirrors byte-verify (`make verify-mirror`).
 
 ### 3. Enroll ≥3 independent external verifiers (⏳ real-world) — the easiest row; **operator runbook: `kits/verifier/OPERATOR.md`**
-- [ ] For **each** separately-vetted operator, `mint-challenge.mjs --party <id>` a **fresh challenge corpus** (K bundles,
-  secret coin-flip revocations, K≥8 so 2^-K is negligible) + a **private answer key** (stored under the gitignored
-  `ops-verifier/<id>/`). Hand them the public corpus + the one-pager `outreach/EXTERNAL-VERIFIER-CALL.md`; keep the
-  answer key. Record who got which challenge, out of band (this is what makes them count as *distinct*).
-- [ ] Three unaffiliated operators, on three different machines, each run
-  `kits/verifier/verify-kit.mjs --challenge <their-nonce> --challenge-dir <their-corpus>` and send us a signed
-  `verifier-attestation.json`.
-- **Proof:** three attestations that each pass
-  `kits/verifier/check-attestation.mjs --challenge <nonce> --secret <that operator's answer key> --party <id>` — the
-  decisive gate being that their verdicts on the fresh, **never-published** bundles match the answer key exactly (a
-  non-executor must guess all K). Each success writes a durable `evidence/verifier/<id>.json` that `make genesis-status`
-  counts; the row turns ✅ at three **distinct** verifier keys. Honest scope: this proves *actual verification was
-  performed* on un-precomputable inputs (not the exact binary, not Sybil-resistance — distinctness is the
-  one-challenge-per-party issuance). Rehearse the whole loop with `make verifier-operator-drill`. (Kill-gate K4.)
+- [ ] For **each** person you have looked at, `mint-challenge.mjs --party <id>` a **fresh challenge** (82 cases: 24
+  valid, and two behind each of 29 checks, every forged case wrong in one place, D-147) and its **private answer key**
+  (stored under the gitignored `ops-verifier/<id>/`). Give them the public folder and the one-pager
+  `outreach/EXTERNAL-VERIFIER-CALL.md`, and keep the answer key. Write down who got which challenge, outside the
+  repository: that is what makes three results three people.
+- [ ] Three people who have nothing to do with each other, on three machines, each run
+  `kits/verifier/verify-kit.mjs --challenge-dir <their-folder>` and send us a signed `verifier-attestation.json`.
+- **Proof:** three results that each pass
+  `kits/verifier/check-attestation.mjs --challenge <nonce> --secret <that person's answer key> --party <id>`: every
+  answer lets in what the answer key lets in and refuses what it refuses. Each pass writes a durable
+  `evidence/verifier/<id>.json` that `make genesis-status` counts, and the row turns ✅ at three **different** verifier
+  keys. What this shows: the right answer for every case, which takes every check the challenge asks. What it does not
+  show: which program answered, who ran it, or that three keys are three people (that is the one challenge for each
+  person). Try the whole loop with `make verifier-operator-drill`. (Kill-gate K4.)
 
 ### 4. Stand up witnesses on independent infra (⏳ real-world)
 - [ ] ≥3 `witnessd` run by separate operators (TLS-fronted); a relying party assembles a quorum certificate over the

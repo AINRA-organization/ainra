@@ -1,49 +1,69 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Running the Verifier Kit safely
 
-The whole point of AINRA is *verify, don't trust* — including not having to trust this kit or its authors. Here is
-how to run it in isolation and confirm it behaves.
+AINRA asks you to check things yourself, and that goes for this kit and for the people who wrote it. This page says how
+to run the kit apart from everything else on your machine, and what its result shows.
 
-## It is offline and silent by design
-- Run against local `--artifacts` and the kit makes **zero network calls** — it reads files, calls the SDK, writes
-  one attestation. There is **no telemetry, no phone-home**, in the kit or in `@ainra/sdk` (verify: `grep -rIn
-  "fetch\|http\|net\|telemetry\|analytics" verify-kit.mjs check-attestation.mjs` finds nothing).
-- The only time the kit touches the network is if *you* pass a remote `--artifacts`/URL to fetch a live registrar's
-  published files — that's your choice, over plain HTTPS, to a host you pick.
+## What the kit does on your machine
+- It reads the files you give it, asks the verifier for an answer to each, and writes one signed result. It makes **no
+  network calls**, and there is **no telemetry** in the kit or in `@ainra/sdk`. You can look:
+  `grep -rIn "fetch\|http\|net\|telemetry\|analytics" verify-kit.mjs check-attestation.mjs grade.mjs` finds nothing.
+- With `--impl "<command>"` it starts that command, which is your own verifier, and gives it the cases on its standard
+  input. It starts no other program.
 
 ## Run it isolated
-- Use a throwaway container or VM with no inbound ports and only outbound HTTPS if you fetch live artifacts:
+- Use a throwaway container or VM with no inbound ports. Once `npm install` is done it needs no outbound ones either:
   ```sh
-  # example: a disposable container, no secrets mounted (NONCE = the challenge the maintainer issued you)
-  docker run --rm -v "$PWD":/kit -w /kit node:22-alpine sh -c 'npm install && node verify-kit.mjs --challenge <NONCE>'
+  # example: a disposable container, no secrets mounted (the challenge folder is the one the maintainer sent you)
+  docker run --rm -v "$PWD":/kit -v /path/to/challenge:/challenge:ro -w /kit node:22-alpine \
+    sh -c 'npm install && node verify-kit.mjs --challenge-dir /challenge'
   ```
-- Nothing here needs root, secrets, or your real identity. The signing key is a **fresh throwaway** Ed25519 key
-  generated per run; if you want a stable verifier identity across runs, keep your key material outside the container
-  and adapt the kit to load it — never commit it.
+- Nothing here needs root, secrets or your real identity. The signing key is an Ed25519 key that the kit makes for one
+  run and never writes down. If you want one verifier identity across runs, keep your key outside the container and
+  change the kit to load it. Never commit it.
 
 ## Verify what you install
-- Pin `@ainra/sdk` to a known version and check its integrity (`npm install` records a lockfile hash). The SDK's
-  behaviour is itself checkable: it is byte-differential-tested against the Rust core over the public CC0 vectors
-  (`make diff` in the main repo), so "does my SDK agree with the spec" is answerable without trusting us.
+- Pin `@ainra/sdk` to a version you know and check its integrity (`npm install` records a lockfile hash). You can check
+  what the SDK does as well: it is tested against the Rust core on the public CC0 vectors (`make diff` in the main
+  repository), so you can find out whether your SDK agrees with the specification, and you don't need us for it.
 
-## What a valid result proves (and doesn't)
-- A passing **execution-bound** run (`--challenge-dir` + the maintainer's `--secret` answer key) proves that a party
-  holding key *K*, answering the challenge we issued, **correctly verified `K` fresh bundles whose revocation state we
-  never published** — i.e. they actually *performed* AINRA verification, root dark. Because the answers were a secret
-  coin flip, a party who did not verify must guess all `K` (success `2^-K`). It does **not** ask you to trust our
-  infrastructure: the challenge corpus is hashed into your attestation and we re-check it against exactly what we minted.
-- Precise limits, stated plainly (an earlier version of this kit over-claimed "the cryptography enforces execution" —
-  corrected, see the main repo `DECISIONS.md` D-024):
-  - It does **not** prove you ran our exact `@ainra/sdk` *binary* — a conformant reimplementation that computes the
-    correct verdicts would also pass. What it proves is that *some* correct AINRA verification was performed on inputs
-    you could not have precomputed. (Binding the specific binary would need TEE/ZK attestation — out of scope here.)
-  - It does **not** prove you are a *distinct* person. A fresh Ed25519 key is free, so the crypto cannot be Sybil-proof.
-    Distinctness is out of band: the maintainer mints **one** challenge per separately-vetted party.
-  - A *conformance-only* attestation (no `--challenge-dir`) proves only agreement on the public sample verdicts and is
-    explicitly marked non-counting; the collector refuses to certify it, and refuses to certify at all without `--secret`.
-- If any check fails, the kit exits nonzero and writes **no** attestation. A failure is a finding — please report it
-  (see the main repo's `SECURITY.md`).
+## What a result shows, and what it doesn't
+A challenge is 82 cases. 24 are valid and 2 are revoked. Each of the other 56 is forged in one place, and only the
+check for that place refuses it (the list is in the main repository, `docs/DECISIONS.md` D-147). The maintainer accepts
+your result when every answer lets in what the private answer key lets in and refuses what it refuses.
+
+So an accepted result shows that whoever holds the key that signed it gave the right answer for every case, and that
+takes every check the challenge asks. A verifier that leaves one check out answers `valid` for the two cases of that
+check and is refused. If it guessed those two among the cases that look valid to it, it would pass about once in 325
+tries, and once in 91 for the eight checks where the shape of a passport or a member of the directory narrows the
+search. A reader of the status bit gets 56 cases wrong.
+
+An accepted result does **not** show:
+
+- **which program gave the answers.** `@ainra/sdk` and any other verifier that makes these checks pass alike. The result
+  names a verifier, and that name is your word. Tying a result to one binary would take a TEE or a proof system, and we
+  have built neither.
+- **that two results come from two people.** A fresh key costs nothing. The maintainer mints **one** challenge for each
+  person they have looked at, and that is done by hand.
+- **who did the work.** You can pass the folder to somebody else, or to a service, that runs a verifier and gives you
+  the answers.
+- **that the same verifier makes these checks anywhere else.** The result is about one run.
+- **the checks a challenge does not ask.** The list is in D-147: among them the running copy's credential, bound
+  delegation parties, pinned heads and the name grammar. The conformance corpus asks those, and its answers are public.
+
+Three more things you should know:
+
+- A result of the three sample checks alone (no `--challenge-dir`) has public answers. The collector does not count it,
+  and it counts nothing at all without `--secret`.
+- The collector compares your reasons with ours and tells the maintainer every difference. A refusal under another
+  reason does not fail your result, because one thing is wrong in a case and you found it.
+- If a sample check fails, the kit exits nonzero and writes **no** result. That is a finding, and we'd like to hear of
+  it (see the main repository's `SECURITY.md`).
+
+An earlier version of this page said that a result proves verification was performed, because the answers were a
+secret coin flip. Every passport was valid or revoked then, so one bit of the status list answered all of it, and the
+sentence was wrong. Results of that first kind are not counted.
 
 ## Reporting
-Security issues in AINRA go to the process in the repository root `SECURITY.md`. Fail-closed is the posture: if you
-can make a revoked or forged passport verify VALID, that is a critical bug and we want it.
+Security issues in AINRA go to the process in the repository root `SECURITY.md`. If you can make a revoked or a forged
+passport come out VALID, that is a critical bug and we want to know.

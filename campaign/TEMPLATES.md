@@ -45,8 +45,8 @@ message carries no attachment and asks only a question; the material travels onl
 
 **Subject:** re: the verifier kit
 
-> Thank you. Attached is a challenge set minted for you alone, so a passing result proves the run was yours and
-> not a replay of someone else's.
+> Thank you. Attached is a challenge set minted for you alone, so a result that passes is an answer to your set and
+> not a copy of somebody else's.
 >
 > The archive holds JSON files and a short note — no programs. Every line of code you would run comes from the
 > public repository above, not from this message, and the kit is `kits/verifier/` there. If you would rather not

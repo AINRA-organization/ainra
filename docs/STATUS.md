@@ -28,7 +28,7 @@ A stranger clones, runs `make test && make vectors && make diff`, all green in <
 | `make mirror` / `make verify-mirror` | **M7** byte-verify a mirror against the manifest (fail-closed on tamper/missing/extra/symlink/subdir-manifest); 2 mirrors proven | ✅ green |
 | `make check-freeze` | **M7** the normative docs (Standard · MTS · DESIGN) are frozen; drift fails | ✅ green |
 | `make genesis-local` | **M8** the whole stack on one laptop (§29/N9): dual root → 2 distinct registrar classes → issue+log → 5-line verify root-dark → revoke/forge fail closed → witness-quorum fork caught → transcript | ✅ green |
-| `make verifier-kit-smoke` | **M9** a stranger verifies root-dark + rejects revoked/forged + verifies a fresh secret-coin-flip challenge corpus with only `@ainra/sdk` → **execution-bound** attestation certified against a private answer key; hand-authored/wrong-answer/replay/answer-key-less all fail closed | ✅ green |
+| `make verifier-kit-smoke` | **M9, D-147** a fresh challenge (24 valid cases and two behind each of 29 checks, every forged case wrong in one place) is answered right by `@ainra/sdk`, the Rust core and the Python package with one reason for every case; a verifier with any one check taken out, a reader of the status bit, and a result that is wrong, borrowed, edited, without answers or of the first kind are refused | ✅ green |
 | `make ceremony-dry-run` | **M9** N custodians rehearse the commit-reveal choreography; real dual-root ceremony (TEST-ROOT); a witness recomputes the transcript hash; a skipped step fails loud | ✅ green |
 | `make soak-smoke` | **M9** revocation-propagation instrument: 3 vantage points, p50/95/99 into a hash-chained log, signed report, SLO computed + fail-closed | ✅ green |
 | `make drill-networked` | **M9** the witness quorum over HTTP — N independently-keyed `witnessd` processes; injected fork refused; k stays the relying party's (D-021 transport) | ✅ green |
@@ -211,7 +211,7 @@ to the ladder + owns the fixed security bugs publicly; `RELEASING.md` gives the 
 (3) **Community health:** issue forms (security routed **privately**, bug, vector-discrepancy) + a PR template
 (tests/preflight/audit/SPDX/DCO). (4) **Operator loop** for the highest-leverage ⏳ row: `mint-challenge --party` (answer
 key under gitignored `ops-verifier/`), `check-attestation --party` → durable `evidence/verifier/<party>.json` the board
-reads, `kits/verifier/OPERATOR.md`; `make verifier-operator-drill` proves it on 3 dry-run parties (forgery refused).
+reads, `kits/verifier/OPERATOR.md`; `make verifier-operator-drill` proves it on 3 dry-run parties (a result without answers refused).
 (5) **Durability:** `TOOLCHAIN.md` + `make doctor`, golden-path scripts point a missing toolchain at `make doctor`,
 and `status-consistency.mjs` now also pins the board's ✅/⏳ counts to `docs/DOD.md`. The CI badge is one find/replace
 (`<owner>`); the ordered **pre-push checklist** is in `_archive/PUBLISH-AUDIT.md`.
@@ -239,9 +239,10 @@ milestone-mapped commits. **Acceptance proven:** a fresh `git clone` runs `make 
 genesis-local` green (re-proven after every kit change). **CI** (`.github/workflows/ci.yml`) runs every gate on push —
 fmt/clippy/test(release)/vectors, the 1221/1221 differential, wedge, **integration** (drill/testbed/genesis-local),
 **reproducibility** (repro + verify-mirror tamper), check-freeze, fuzz, S7/license/N7. Four **kits** let outsiders run
-the pending real-world DoD events without us: **`kits/verifier/`** (verify root-dark + reject revoked/forged with only
-`@ainra/sdk`, then verify a **fresh challenge corpus** with secret coin-flip revocations → an **execution-bound**
-signed attestation the maintainer certifies against a private answer key, so a party who never verified can't fake it),
+the pending real-world DoD events without us: **`kits/verifier/`** (three sample checks with only `@ainra/sdk`, then
+a **fresh challenge** whose forged cases each need a check of their own, and a signed result that the maintainer
+checks against a private answer key; since D-147 a verifier that leaves a check out fails it, which the first
+challenge, of valid and revoked passports only, did not ensure),
 **`kits/ceremony/`** (the 5-of-9 RUNBOOK + a witness-reproducible dry-run that fails loud on a skipped step **or a
 copied/aliased custodian part**), **`kits/soak/`** (revocation-propagation measured into a signed, hash-chained,
 tamper-evident report — SLO **pinned by the collector**, never read from the report, fail-closed), and

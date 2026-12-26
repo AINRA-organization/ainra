@@ -10,6 +10,28 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Fixed: one bit of the status list answered the verifier kit's whole challenge
+
+- A challenge of the verifier kit held only valid and revoked passports. Reading the passport's bit in the status
+  list gave every answer, and no signature, proof or date had to be looked at. The kit's pages said that the answers
+  could only come from verifying ("execution-bound", "no way to fake having verified"). That was not true, and a
+  reviewer showed it on two sample bundles. No result from outside had been counted (D-147).
+- A challenge is now 82 cases, each a small network of its own with keys that exist only while it is minted. 24 cases
+  are valid, and two stand behind each of 29 checks: a forged case is wrong in one place, and a wrong signature is a
+  real one over other bytes. `make verifier-kit-smoke` has `@ainra/sdk`, the Rust core and the Python package answer a
+  fresh challenge with one reason for every case. It also shows that 36 verifiers which do less than that are
+  refused: one for each of the 29 checks, one each without ML-DSA, SLH-DSA or Ed25519, one that takes either half of
+  a hybrid signature, a reader of the status bit, one that lets everything in and one that refuses everything.
+- An answer is judged on whether it lets the passport in. Reasons are compared and every difference is listed, and
+  another reason does not fail a result. So a verifier of somebody's own can answer: `verify-kit.mjs --impl "<command>"`
+  puts the cases to it through the conformance contract.
+- Challenges, answer keys, results and evidence of the first kind are counted nowhere any more. The kinds are
+  `ainra/verifier-challenge/v2`, `ainra/verifier-challenge-secret/v2`, `ainra/verifier-attestation/v2` and
+  `ainra/verifier-evidence/v2`. The founding declaration read a member of the evidence that nothing ever wrote, so it
+  would have counted no verifier; it reads the evidence as it is written now.
+- A result still does not show which program answered, who ran it, or that two results are two people.
+- No package changes. The kit wants `@ainra/sdk` 0.11.1 or later, or 0.10.4 on the 0.10 line.
+
 ## [0.11.2] — 2026-12-27
 
 The release commit; its board is `docs/releases/v0.11.2-board.md`. A security release, published to npm and

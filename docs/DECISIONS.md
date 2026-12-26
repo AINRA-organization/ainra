@@ -4963,7 +4963,7 @@ counted yet, so the words are all that has to be taken back.
 - **A wrong signature is a real one.** It is made with the right key over other bytes. It has the form of a good
   signature, and only checking it against the case's own bytes shows that it is none. Nothing is cut, zeroed or filled
   with random bytes.
-- **How many.** Two cases for each of the 29 checks and 24 valid ones: 82 cases, about 4 MB. `--per-check` and
+- **How many.** Two cases for each of the 29 checks and 24 valid ones: 82 cases, about 4.5 MB. `--per-check` and
   `--valid` raise the numbers.
 - **What the files do not show.** The cases are numbered in a shuffled order, written by one writer, one line each,
   with the same members in every case. The gate's clock, its class, the names, the length of the log and the place in
@@ -4975,8 +4975,10 @@ counted yet, so the words are all that has to be taken back.
 - **The answer** to a case is `valid`, `invalid` with a reason, or `no_gate` when the directory is not the roots'.
   The collector decides on one question: does the verifier let the passport in? It compares the reasons too and
   prints every difference, and a different reason does not fail a result. One thing is wrong in a case, so a verifier
-  that refuses it has found that thing, whatever it calls it. Our three implementations give the same reason for
-  every case, and the minter hands out no case on which they would not.
+  that refuses it has found that thing, whatever it calls it. If it refused the case for anything else, it would find
+  the same in the valid cases, which are made in the same way. Our three implementations give the same reason for
+  every case. The minter asks the Rust core and the TypeScript package and writes no challenge on which they differ,
+  and the smoke asks the Python package as well.
 - **Somebody's own verifier** answers through the conformance contract (`tools/conformance/CONTRACT.md`):
   `verify-kit.mjs --impl "<command>"` gives the cases to `<command> gate` and signs what comes back.
 - **The chance that is left**, for one try with the numbers above:
@@ -4992,9 +4994,9 @@ counted yet, so the words are all that has to be taken back.
 
 - **Old challenges and results.** The kinds are now `ainra/verifier-challenge/v2`, with `-secret/v2`,
   `ainra/verifier-attestation/v2` and `ainra/verifier-evidence/v2`. The kit answers no challenge of the first kind,
-  and the collector, the intake check and the genesis board count no result of it. No evidence file of the first kind
-  exists. The eight packets minted on 26 September 2026 are of the first kind and are minted again before anybody is
-  asked to run one.
+  and the collector, the intake check, the genesis board and the founding declaration count no result of it. No
+  evidence file of the first kind exists. Every packet minted before this change is of the first kind and is minted
+  again before anybody is asked to run one.
 
 *Limits:* a pass shows that somebody holding the key that signed the result gave the right answer for every case of
 one challenge, and that this takes every check in the table. It does not show:
@@ -5002,7 +5004,7 @@ one challenge, and that this takes every check in the table. It does not show:
 - **which program was used.** Ours and any other that makes these checks pass alike. The result names a program, and
   that is the sender's word.
 - **that two results come from two people.** A key costs nothing. We give one challenge to each person we have looked
-  at, and that is done by hand.
+  at, and that is done by hand. The board counts a challenge once, whatever keys signed its results.
 - **who did the work.** A person can pass the folder to somebody else, or to a service, that runs our verifier and
   hands the answers back.
 - **that the verifier does the same anywhere else.** A pass is about one run on one machine.
@@ -5015,26 +5017,36 @@ one challenge, and that this takes every check in the table. It does not show:
 - **anything about the published test network.** A challenge's passports are of networks made for it. The three sample
   checks before it run on the published samples, whose answers are public.
 
-*Held to:* `make verifier-kit-smoke`. It mints a challenge, has the TypeScript package, the Rust core and the Python
-package answer it, and wants the same verdict and reason from all three for every case. Then
-`tools/verifier-challenge-controls.mjs` builds, for each check, a copy of the TypeScript verifier with that one check
-taken out, and wants it to answer `valid` for the cases of its check, to answer every other case as before, and to be
-refused by the collector. A reader of the status bit, a verifier without ML-DSA, one without SLH-DSA, one without
-Ed25519, one that takes either half of a hybrid signature, one that lets everything in and one that refuses
-everything are refused too. A verifier that calls its reasons by other names passes.
+*Held to:* `make verifier-kit-smoke`, a row of the board, which CI runs in the job that has Python. It mints a
+challenge and has the TypeScript package, the Rust core and the Python package answer it through the kit. Each result
+has to pass with every reason the same as the answer key's. Then `tools/verifier-challenge-controls.mjs` takes the
+built TypeScript verifier and, for each of the 29 checks, makes a copy with the lines of that check removed. The copy
+answers all 82 cases. It has to let in the cases of its check, answer every other case as the answer key does, reason
+and all, and be refused by the collector's rule. That every other case keeps its answer is also what shows that a
+forged case has one thing wrong. Four more copies are refused in the same way: one without ML-DSA, one without
+SLH-DSA, one without Ed25519, and one that takes either half of a hybrid signature. So are a reader of the status bit
+(56 wrong answers), a verifier that lets everything in and one that refuses everything. A verifier that makes every
+check and calls its reasons by other names passes. The same tool looks at the files: the numbering, that a forged case
+has the members a valid one has, that a signature, a key and a hash have one length everywhere, that no long string
+stands in two cases, and that every Ed25519 and ML-DSA signature has the form of a good one. Run with `--negative`,
+the tool has to go red on four things broken on purpose, the first of them a challenge without its forged cases, which
+is the challenge of the first kind. The smoke ends with the results the collector has to refuse: the sample checks
+alone, wrong answers, one wrong answer, another file, another challenge's nonce, an edited result, no answer key, and
+each file of the first kind. In `tools/vector-gen` three unit tests hold the minter, and `make verifier-triple-drill`,
+`make verifier-operator-drill` and `make genesis-board-demo` run on the new kind.
 
 *Still open, for the owner:*
 
 - whether a result with other reasons passes, as built, or is sent back;
 - how many tries a person gets. A failed result names its wrong cases to the operator. Sending that list back would
   help a guesser, so a second try is a new challenge;
-- whether the eight packets are minted again now or when the next person says yes;
+- whether the packets that exist are minted again now or when the next person says yes;
 - whether a challenge should also ask the checks listed under the limits.
 
-*Not changed:* the verify path, the frozen reasons, the packages. The kit needs `@ainra/sdk` 0.11.1 or, on the 0.10
-line, 0.10.4: an older one passes over the log's name and fails the two `log-name` cases.
+*Not changed:* the verify path, the frozen reasons, the vectors, the packages. The kit needs `@ainra/sdk` 0.11.1 or,
+on the 0.10 line, 0.10.4: an older one passes over the log's name and fails the two `log-name` cases.
 
-*Status:* PROPOSED 2026-12-26. Built on `fix/verifier-challenge`.
+*Status:* PROPOSED 2026-12-26. Built on `fix/verifier-challenge`; `make verifier-kit-smoke` passes.
 
 ## D-148 — A gate's settings are read once at the start, and a wrong one stops the start
 

@@ -5,23 +5,25 @@
 signed file. That's it.
 
 ## What you'd do
-1. We mint you a **challenge** (a small folder of fresh artifacts) and send it over. One challenge per person.
+1. We mint you a **challenge** (a folder of 82 fresh cases, about 4.5 MB) and send it over. One challenge per person.
 2. You run one command (`make verify-as-external CHALLENGE=<folder>`) from a clone of the repo; it builds the
    in-repo `@ainra/sdk`, the kit's only AINRA dependency — so you verify the source you are running, not a
    download. (It is also on npm, with Sigstore provenance, if you prefer the registry: `@ainra/sdk`.)
-3. It verifies — with the **root offline** — that a genuine passport is valid, a revoked one is rejected, a forged
-   all-clear can't un-revoke it, and that your fresh challenge bundles get the right verdicts.
+3. With the **root offline** it verifies that a genuine passport is valid, a revoked one is rejected and a forged
+   all-clear can't un-revoke it. Then it answers each case of your challenge: 24 are valid, 2 are revoked, and each
+   of the other 56 is forged in one place.
 4. You send back `verifier-attestation.json`. **Nothing else leaves your machine** (the kit makes no network calls;
    your signing key is a throwaway).
 
 Full steps: `kits/verifier/QUICKSTART.md`. Stuck: `kits/verifier/TROUBLESHOOTING.md`.
 
 ## What your attestation publicly means
-That a party holding your key **actually performed AINRA verification** on inputs you couldn't have precomputed —
-independent confirmation the system does what it claims, root-dark. Stated precisely so no one overstates it: it does
-**not** prove you ran our exact binary (a conformant reimplementation would also pass), and it isn't a proof of
-personhood. Your standing as a *distinct* verifier comes from us issuing you your own challenge, out of band. (This is
-the honest scope from `docs/DECISIONS.md` D-024 — we won't claim more from your work than it shows.)
+That whoever holds your key gave the right answer for every case of a challenge whose answers only we knew. Each
+forged case is wrong in one place, so that takes every check the challenge asks, and a verifier that leaves one out
+fails. It does **not** show which program gave the answers (ours and any other verifier that makes these checks pass
+alike), it does **not** show who ran it, and it isn't a proof of personhood: that you are another person than the
+last one rests on our giving you a challenge of your own. `docs/DECISIONS.md` D-147 has the whole list, and we won't
+claim more from your work than that.
 
 ## Building your own verifier?
 If you've written (or want to write) your own AINRA verifier, the same afternoon gets you a **conformance

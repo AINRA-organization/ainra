@@ -21,7 +21,7 @@
     {
       "id": "K4",
       "name": "Independent verification — external attestations",
-      "target": "distinct external parties who each verified a fresh challenge and signed an execution-bound attestation",
+      "target": "distinct external parties who each answered every case of a fresh challenge right, forged cases included, and signed the result",
       "metric": "verifiers_confirmed",
       "threshold": 3,
       "status": "open",
