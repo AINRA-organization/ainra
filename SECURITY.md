@@ -534,15 +534,19 @@ comparison. A credential with `"exp": "never"` had not ended, and a proof with `
 | a proof with `ts` written as `"now"` | **VALID** | refused: `schema_violation` |
 | a good copy under a passport whose end is the word `tomorrow` | **VALID** | refused: `expired` |
 
-Three other commands of the tool read more out of a file than it was:
+The other commands of the tool read more out of a file than it was, too:
 
 - `ainra revoke <name>` could take its passport from such a file. It then revoked a serial that nobody has, said that
   the passport was revoked, and the real one stayed valid.
 - `ainra migrate`, which gives old passports a second signature, made a new passport from what such a file said, and
-  the registrar signed it. It also gave a successor to a passport that had been revoked. `ainra verify` calls both
-  VALID.
-- `ainra verify` accepted a passport that one accredited registrar had signed in another registrar's name, and one that
-  points at another passport's entry in the log. Both take the key of an accredited registrar.
+  the registrar signed it. It also gave a successor to a passport that had been revoked, and a new passport for 366
+  days to whoever took the second signature off one that had ended. `ainra verify` calls all three VALID.
+- `ainra revoke` found nothing to revoke when the passport's file was gone or spoiled, and with the file back the
+  passport was valid again.
+- `ainra verify` accepted a passport that one accredited registrar had signed in another registrar's name. That takes
+  the key of an accredited registrar. It also accepted one that points at another passport's entry in the log. That
+  takes no key, because the registrar's signature does not cover where in the log a passport stands. Somebody gains by
+  it only with a passport that was never logged.
 
 And the text of a file could reach the screen as it stood. A line break in it could write a line `✓ VALID` under a
 refusal, or into the error for a file that is no JSON. The exit code said "refused" each time.
@@ -572,26 +576,32 @@ on 23 August 2026, before a release could check a running copy, and nobody asked
   credential and the proof count. The answer VALID says what was checked and what was not.
 - A passport is what lies in a file named after its own serial. A copy's credential and its proof are never taken for
   one, and no name out of a file is used as a path. `verify <file>` reads the path its caller typed and no other.
-- `revoke` and `migrate` take only passports that a registrar of the folder signed. `revoke` by a name reaches every
-  passport of that name, and `migrate` gives none to a revoked one. A registrar signs in its own name alone, and an
-  entry in the log counts for the passport whose serial it holds.
+- `revoke` goes by the log and asks no file, so a passport whose file is gone or spoiled is switched off all the same.
+  By a name it reaches every passport of that name. `migrate` takes only passports that a registrar of the folder
+  signed, reads from the signed part which kind they are, and gives no successor to one that is revoked or has ended. A
+  registrar signs in its own name alone, and an entry in the log counts for the passport whose serial it holds.
 - A time is a whole number of seconds. A file that is no JSON, or in which something is missing or is not what it must
-  be, is `schema_violation`, and nothing of a file reaches the screen unescaped.
+  be, is `schema_violation`. So is a named pipe, a link or a file of more than 1 MiB where a passport or a copy's file
+  belongs. What the tool prints out of a file, the log and the suite policy included, it prints with escapes.
 
-`make cli-check` asks 42 new questions, and 39 of them fail on the zip of 0.4.0. By our runbook the class is HIGH: a
+`make cli-check` asks 60 new questions, and 55 of them fail on the zip of 0.4.0. By our runbook the class is HIGH: a
 published verifier accepted something it should refuse.
 
 **What it does not fix.** The tool keeps no memory. It does not know whether a proof was shown before, and it believes
 a list of revoked passports that the root signed, also an old one. It does not check whether a passport has begun. The
-conformance vectors do not ask it anything about running copies, because its files have a form of their own.
+conformance vectors do not ask it anything about running copies, because its files have a form of their own. And it
+trusts what lies in its folder: a service that lets a presenter write the root there has given its trust away, whatever
+the tool checks.
 
 **What you should do.** If you use the reference CLI, download 0.4.1 from ainra.org. The link is at the foot of every
 page, and 0.4.0 is no longer there. `instance verify` now needs what `verify` needs in the folder: the root, the log
-and the passport. If you let copies in by the answer of 0.4.0, that answer does not tell you who they were. If you
-revoked by name or ran `migrate` in a folder with files from others, ask 0.4.1 about each passport by its serial, with
-`ainra verify`. No passport has to be issued again. A credential and a proof read as before when their times are whole
-numbers and nothing is missing in them. For a service of yours, use one of the packages or `ainra verify-request` from
-the release pages.
+and the passport. The files count under these names only: a passport is `passports/<serial>.json`, and a copy's files
+are `<iid>.instance.json` and `<iid>.pop.json`. The [quickstart](docs/quickstarts/cli.md) says what a presenter may
+write in that folder and what never. If you let copies in by the answer of 0.4.0, that answer does not tell you who
+they were. If you revoked by name or ran `migrate` in a folder with files from others, ask 0.4.1 about each passport by
+its serial, with `ainra verify`. No passport has to be issued again. A credential and a proof read as before when their
+times are whole numbers and nothing is missing in them. For a service of yours, use one of the packages or `ainra
+verify-request` from the release pages.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

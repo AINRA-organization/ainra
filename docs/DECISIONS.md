@@ -5352,7 +5352,9 @@ the signatures were not checked. So a switched-off agent wrote its old passport 
 file and got VALID for the next copy. Keys made on the spot got VALID under a name that never had a passport.
 
 `revoke` and `migrate` looked for passports in the same way. A revocation by name could go to a serial out of such a
-file while the passport stayed valid, and `migrate` had the registrar sign what such a file said.
+file while the passport stayed valid, and `migrate` had the registrar sign what such a file said. `migrate` also took a
+passport for an old one when its second signature was missing. Whoever holds a passport can take that signature off,
+and got a new passport for one that had ended.
 
 The same command compared the times in the two files as they stood. In JavaScript a text that is no number answers "no"
 to every comparison with one, so a credential signed with `"exp": "never"` had not ended, and a proof signed with
@@ -5367,13 +5369,19 @@ to every comparison with one, so a credential signed with `"exp": "never"` had n
   when the root signed it and it is such a list.
 - **A passport is what lies in `<its own serial>.json`** in that folder. A file that ends in `.instance.json` or
   `.pop.json` never is one. A name or a serial out of a file is no path: a serial, a copy's name and a witness's name
-  are letters, digits, `.`, `_` and `-`. Only `verify` reads a path, the one its caller typed.
+  are letters, digits, `.`, `_` and `-`, with a letter or a digit in front. `issue` makes no other serial. One that an
+  earlier version made with a space or a dot in front is found and revoked as before, because the file has that name.
+  Only `verify` reads a path, the one its caller typed. An honest passport or copy's file under another file name is
+  refused, and the answer says what the file has to be called.
+- **A file that somebody else may have put there is a regular file of at most 1 MiB.** A named pipe is not waited for
+  and a link is not followed. What the program writes it puts in place of whatever had that name.
 - **The passport that vouches is the one the credential is bound to**, among those by the name it gives. It is asked
   about first, once the two files have the right form. So a copy under a revoked passport is `revoked`, whatever else
   is wrong with it.
-- **What changes something takes only passports that a registrar of the folder signed:** `revoke`, `migrate` and
-  `instance issue`. A name means every passport by it for `revoke`. A revoked passport gets no successor from
-  `migrate`.
+- **`revoke` goes by the log**, which names every serial that was issued, and asks no file. An agent that spoils its
+  own file cannot stop it. A name means every passport by it.
+- **`migrate` and `instance issue` take only passports that a registrar of the folder signed.** Which suite a passport
+  is of says its member `fmt`, which the registrar signed. One that is revoked or has ended gets no successor.
 - **Form comes before use.** `nbf`, `exp` and `ts` are whole numbers of seconds. A file that is no JSON, or lacks
   something, is `schema_violation`, the reason the core and the SDKs give. The answer names the file and the member and
   prints nothing of what stands in it. A question about an end is asked as "is it later than now", so that whatever is
@@ -5391,11 +5399,13 @@ to every comparison with one, so a credential signed with `"exp": "never"` had n
 
 *Limits:*
 
-- The tool keeps no memory. A proof can be shown twice while it is fresh, for 30 seconds, and a list that the root
-  signed is believed also when it is an old one.
+- The tool keeps no memory. A proof can be shown twice while it is fresh, for 35 seconds at most (30 of age, and 5 for
+  a clock that runs ahead), and a list that the root signed is believed also when it is an old one.
 - It does not check whether the passport has begun, and it says so.
 - A service needs the root, the log and the passport in the folder now, as for `verify`. Where they are missing the
   answer is a refusal.
+- It trusts what lies in its folder. Whoever can write `root/` and `log/` there decides what is VALID. The quickstart
+  says what a service must not let a presenter write.
 - No conformance vector asks these commands about a running copy, because the files of this tool have a form of their
   own. `make cli-check` holds them, and nothing else does.
 
@@ -5405,8 +5415,8 @@ entry is due on 29 December. The larger fault was found in the night after it, b
 belongs to the same command and the same entry. No package has either, so no package gets a new version. The entry, the
 post-mortem and the new download come out together.
 
-*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): 42 questions about running copies, their files and the
-commands beside them. 39 of them fail on the zip of 0.4.0 that the site served.
+*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): 60 questions about running copies, their files and the
+commands beside them. 55 of them fail on the zip of 0.4.0 that the site served.
 
 *Not changed:* the form of any file, a passport, the frozen reasons, the wire format, P1–P6, and every package.
 

@@ -21,14 +21,23 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   with such a `ts`: the credential never ended, and the proof was never too old. That is `schema_violation` now. A copy
   under a passport whose own end is no date reads `expired`.
 - `ainra revoke <name>` could take its passport from a copy's file, revoke a serial that nobody has and leave the
-  passport valid. It takes only passports that a registrar of the folder signed, and a name reaches every passport by
-  it.
-- `ainra migrate` had the registrar sign a new passport from what such a file said, and gave a revoked passport a valid
-  successor. It does neither now.
+  passport valid. With the passport's file gone or spoiled it revoked nothing. It goes by the log now and asks no file,
+  and a name reaches every passport by it.
+- `ainra migrate` had the registrar sign a new passport from what such a file said. It gave a valid successor to a
+  passport that was revoked, and to one that had ended when somebody took its second signature off. It does none of
+  these now: `fmt`, which the registrar signed, says which suite a passport is of.
 - `ainra verify` refuses a passport that one accredited registrar signed in another's name (`name_malformed`), and one
   that points at another passport's entry in the log (`not_logged`).
-- What stands in a file is printed with escapes, and nothing at all of a file that is no JSON. A line break could write
-  a line `✓ VALID` of its own under a refusal; the exit code was right.
+- What stands in a file, the log and the suite policy included, is printed with escapes, and nothing at all of a file
+  that is no JSON. A line break could write a line `✓ VALID` of its own under a refusal; the exit code was right.
+- A named pipe, a link, a folder or a file of more than 1 MiB is refused where a passport or a copy's file belongs. A
+  pipe made the tool wait for ever.
+- **What changes for you:** a file counts under its own name only. A passport is `passports/<serial>.json`, and a
+  copy's files are `<iid>.instance.json` and `<iid>.pop.json`. Under another name it is refused, and the answer says
+  what the file has to be called. `issue --serial` takes letters, digits, `.`, `_` and `-`; a passport from before with
+  another serial is still found and can be revoked.
+- The [quickstart](docs/quickstarts/cli.md) says what a service must never let a presenter write in its folder: the
+  root, the log, a key, another agent's file.
 - `ainra instance issue --ttl` stops at anything that is no whole number of seconds. `--ttl 15m` used to give a
   credential of fifteen seconds.
 - The packages on npm and PyPI and the Rust command `ainra` get the passport with the request and check all of it, so
@@ -36,7 +45,7 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   the root, the log and the passport in the folder now, as `verify` does. No passport has to be issued again. If you
   revoked by name or ran `migrate` in a folder with files that others wrote, ask 0.4.1 about each passport by its
   serial.
-- `make cli-check` asks 42 new questions. 39 of them fail on the zip of 0.4.0.
+- `make cli-check` asks 60 new questions. 55 of them fail on the zip of 0.4.0.
 
 ### Fixed: one bit of the status list answered the verifier kit's whole challenge
 
