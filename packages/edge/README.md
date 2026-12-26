@@ -53,6 +53,10 @@ to its status list, and the gate refuses a head older than one it has seen — s
 stops working the moment the gate sees the revocation. A bundle primed once carries the head it was primed with,
 so under currency it is usable only while that head is fresh (30 s). Held to `vectors/v1-currency`.
 
+**Settings are read once, when the gate or a store is made.** If one is wrong, `createAinraEdgeGate` or `createStore`
+throws a sentence that names the setting, what was given and what is taken, and nothing is made. A name it does not know
+is still passed over on this line.
+
 ## Replaying the test vectors is a different import
 
 `@ainra/edge/conformance` holds the corpus runners (`runPresentationVector`, `runGateVector`, `runCurrencyVector`,

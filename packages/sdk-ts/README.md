@@ -48,6 +48,12 @@ gloss for each, is [`docs/reasons.json`](https://github.com/AINRA-organization/a
 repository, and `make reasons-check` fails the build if that file and this type ever differ. A closed set, so you can
 branch on it. So far every new reason has arrived in a minor release, never in a patch.
 
+**`verify` needs the time,** in seconds, as its second argument: `verifier.verify(bundle, Math.floor(Date.now() /
+1000))`. If it is left out, or is anything but a number, the answer is `invalid` with the reason `schema_violation`, and
+the verifier says once on the error stream that it was given no time. A policy's settings are read where the verifier is
+made. The freshness class is `F1`, `F2` or `F3`, a deny entry is a registrar id, a lineage or an exact name, and a wrong
+one throws a sentence that names it.
+
 ## What it checks
 
 Signature and hybrid-suite integrity (Ed25519 **and** ML-DSA-65 — one alone is `alg_downgrade`), the validity

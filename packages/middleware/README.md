@@ -81,6 +81,13 @@ On refusal the gate answers **403** with `{ error, reason }`. Every response —
 Options: `header` (default `x-ainra-passport`), `now` (your clock, for tests and fixed demo windows), and `onDeny`
 for logging. It never receives secrets and never throws.
 
+**Settings are read once, when the gate is made.** A yes or a no is exactly `true` or `false`, a limit is a whole
+number, and a deny entry is a registrar id, a lineage or an exact name. If a setting is wrong, `ainraGate` throws a
+sentence that names it, and no gate is made. A name the gate does not know is still passed over on this line. A value
+that comes from a file or from the environment is text, so turn it into `true` or `false` yourself before you pass it
+on. If you give the gate a clock of your own (`now`), it must give the time in seconds, as a number. The gate asks it
+once at the start and is not made if it gives anything else.
+
 ## Any other framework
 
 `checkRequest` is the same decision without the Connect shape — hand it the bundle, get a result:

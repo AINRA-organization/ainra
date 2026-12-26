@@ -9,6 +9,49 @@
   },
   "entries": [
     {
+      "id": "v0.10.5",
+      "date": "2026-12-26",
+      "kind": "security",
+      "major": true,
+      "title": "0.10.5: a setting written as text, and a check without a time, for the 0.10 line",
+      "body": [
+        "If you run our packages on the 0.10 line and don't want to move to 0.11 yet, this release has the same two security fixes as 0.11.2 and nothing else.",
+        "Both faults in this release need a mistake in a service's own code before anybody can use them. Our pages and examples don't make either mistake. We still treat both as serious, because our rule is simple: when a published gate lets in something it should refuse, we say so in public within three days and ship the fix with it.",
+        "The first is in the Node gate. You switch on signed requests with requireSignature: true. If the setting was written as the text \"true\", which is what a settings file or an environment variable gives you, the gate still asked for a signature, and it skipped one check: the one that refuses a signed request when the gate has not seen its body. So a request that an agent had signed without a body could be let in with a body that somebody else added. In 0.10.4 that also takes HTTP/2 and a body parser in front of the gate. Whoever uses it has to hold such a request while it is fresh. Our documentation and our examples say true, and we know nobody who writes it as text.",
+        "The second is in the verifier. verify takes a passport and the time. If your code left the time out, or passed NaN or a promise, every comparison with it failed, so nothing counted as ended or out of date. A passport that ended ten years ago was valid. An old status list counted too, so a revoked agent could go on with the list from before it was revoked. A gate that was given a clock of its own which answers with a promise did the same. If you give our gates no clock, they read the machine's, which is right, and every example of these packages passes the time. This touches you if you call verify yourself and forgot the time, or wrote such a clock.",
+        "From 0.10.5 on a gate reads all its settings once, when it starts. A yes is true and a no is false, and nothing else counts. If a setting is wrong, the gate does not start and tells you which setting it is, what you gave it and what it takes. A name the gate doesn't know is still passed over on this line; 0.11.2 stops at it. Give verify no time, or something that is no number, and it says no. A gate asks its clock when it starts, and doesn't start if the answer is no number.",
+        "Please upgrade every AINRA package you run to 0.10.5. If your settings were right, nothing changes. If one was wrong, your service won't start after the upgrade until you put it right, so install 0.10.5 in a test first and make your gate there. The fix checks what kind of thing a setting is. It can't know what you meant: requireSignature: false is still taken as written."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortems",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incident INC-2026-024",
+          "href": "incidents.json"
+        },
+        {
+          "label": "Incident INC-2026-025",
+          "href": "incidents.json"
+        },
+        {
+          "label": "What changes for you",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/CHANGELOG.md"
+        },
+        {
+          "label": "Decisions D-148 and D-149",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        }
+      ],
+      "covers": {
+        "incidents": [
+          "INC-2026-024",
+          "INC-2026-025"
+        ]
+      }
+    },
+    {
       "id": "v0.10.4",
       "date": "2026-12-26",
       "kind": "security",

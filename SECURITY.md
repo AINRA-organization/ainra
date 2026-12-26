@@ -403,6 +403,106 @@ fix finds such a history. Only outside witnesses would, whose signatures a gate 
 your setup changes. If you wrote a verifier of your own, run the test vectors of the newest line again. If you run a
 registrar with software of your own, see that it signs its checkpoints as `ainra-log/` and your registrar id.
 
+## Post-mortem: a gate's setting written as text switched a check off (INC-2026-024, D-148, fixed in 0.10.5 and 0.11.2)
+
+**What was wrong.** `ainraGate` in `@ainra/middleware` has a setting, `requireSignature`. With it the gate asks that
+each request is signed by the running copy of the agent, and it refuses a signed request whose body it was not shown,
+because a signature made without a body says nothing about one (INC-2026-020). The gate asked about the setting in more
+than one place. Where it asks for the signature, any value that counts as yes was enough. Where it refuses the body it
+was not shown, the value had to be exactly `true`. Written as the text `"true"`, which is what a settings file or an
+environment variable gives, or as `1`, the setting did the first and not the second.
+
+The gates took their other settings as they came, too. A deny entry that can match no passport (`REGISTRAR-07`,
+`ainra:registrar-07:acme`, one that ends in `*`) denied nobody. A limit that is no number (`maxBodyBytes: "1mb"` in
+`@ainra/edge`, a store with `max: NaN`) limited nothing, and `createStore({ max: -1 })` in `@ainra/edge` never came back
+from its first `put`. In the Python package `unauthenticated_status="false"`, a setting for test files, switched the
+check of the status list off for a registrar whose status key the verifier did not have. The command `ainra
+verify-request` passed over `--max-directory-age 3600s`, `--now tomorrow`, a deny entry of that kind and any flag it did
+not know.
+
+**What it allowed.** A request that an agent had signed without a body could be let in with a body that somebody else
+sent behind it. We put such a request to the published packages over real HTTP:
+
+| Version | `requireSignature: true` | `"true"` or `1` |
+|---|---|---|
+| 0.11.1 and 0.10.4 | refused | let in over HTTP/2, when a body parser stands in front of the gate and keeps no original of the body. Refused over HTTP/1.1 |
+| 0.10.2 and 0.9.1 | refused over HTTP/1.1. Over HTTP/2 a body could pass with `true` as well (INC-2026-020, fixed in 0.11.0 and 0.10.3) | let in over HTTP/1.1 as well, with a body parser in front and without one |
+
+**Who is affected.** A service that runs the Node gate with `requireSignature` written as anything else than `true`.
+To use it, somebody has to hold a request that the agent signed without a body, while it is still fresh, and send it on
+with a body of their own. Our documentation, our examples and the TypeScript types say `true`. Plain JavaScript takes
+anything, and so does a value that is read from a file or from the environment and passed on as it is. We know nobody
+who writes it so.
+
+**How it was found.** By us, on 26 December 2026, when a second reader went through the next version and saw the two
+questions side by side. Our tests and examples gave the gate `true` or left the setting out, and never anything else.
+
+**The fix.** Every setting of a gate, a verifier and a store is read once, when it is made, and every later line reads
+that copy (D-148). A yes or a no is exactly `true` or `false`. A limit is a whole number in its range. The freshness
+class is `F1`, `F2` or `F3`. A deny entry is a registrar id, a lineage or an exact name, in lower case. Anything else
+stops the start with a sentence that names the setting, what was given and what is taken: `ainraGate: requireSignature
+must be true or false. "true" (text) was given.` On the newest line a name the gate does not know stops the start too.
+The packages of this line do not have that. `ainra verify-request` reads its flags before any file, and a wrong one or
+one it does not know stops it with exit 2. The tests ask real servers over HTTP/1.1 and HTTP/2. By our runbook the class
+is HIGH: a published gate accepted something it should refuse.
+
+**What it does not fix.** It checks what kind of thing a setting is. It cannot know what you meant, and
+`requireSignature: false` is taken as written. A name that is not known still passes in `createDecisionLog`,
+`createDirectoryHolder`, `verifyPresentation`, the MCP tool `ainra_verify` and the pilot's flags. The packages of 0.10.5
+check no names, apart from what Python itself refuses.
+
+**What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge`, `@ainra/sdk` and the Python package `ainra` to
+0.10.5, or to 0.11.2 on the newest line. Before you upgrade a service, install 0.10.5 in a test and make your gate there
+with the settings you run. If it is made, nothing changes for you. If it is not, the sentence says which setting to put
+right, and the change log has the table. Until you have upgraded, write `requireSignature` as `true`, and turn a value
+from a file or from the environment into a yes or a no before you pass it on. Up to 0.10.2 that is not enough over
+HTTP/2 (INC-2026-020), so upgrade.
+
+## Post-mortem: a check without a time said yes to a passport that had ended (INC-2026-025, D-149, fixed in 0.10.5 and 0.11.2)
+
+**What was wrong.** `verifier.verify(bundle, now)` in `@ainra/sdk` takes the time as its second argument. Every question
+about time is a comparison with it: has the passport ended, is the status list fresh enough, is a signed request too
+old. When the time is no number, each comparison answers "no", so nothing had ended and nothing was stale. That is the
+case when the time is left out, when it is `NaN` or text that is no number, and when it is a promise, which is what a
+gate got from a clock written as `now: async () => ...`.
+
+**What it allowed.** We put one passport to the published packages:
+
+| Version | the right time | ten years later | the time left out, or `NaN` | a gate whose clock answers with a promise |
+|---|---|---|---|---|
+| 0.11.1, 0.10.4, 0.10.2, 0.9.1, 0.7.0 | valid | refused: `expired` | **valid** | **let in** |
+
+The releases before 0.7.0 have the same comparisons in their source, back to 0.2.0. An old status list counted in the
+same way, so a revoked agent could go on with the list from before it was revoked.
+
+**Who is affected.** A service whose own code calls `verify` and leaves the time out, or gives `ainraGate` a clock that
+answers with a promise. Plain JavaScript allows the first, and TypeScript does not. A service that follows our pages is
+not affected: every example of these packages passes the time, and a gate that is given no clock reads the machine's,
+which is right. `@ainra/mcp` passes the time. The Python package did it for `nan` only, and `@ainra/edge` refused.
+
+**How it was found.** By us, on 26 December 2026, about 22:05, by the reader whose task was to break the fix of
+INC-2026-024. Our tests always passed a time.
+
+**The fix.** A time is a finite number of seconds, 0 or more (D-149). With anything else `verify` answers `invalid` with
+the reason `schema_violation`, and so do the other checks of the SDK that take a time; a signed request is
+`presentation_stale`. The verifier says once, on the error stream, that the refusal is about its own clock. `verify`
+still never throws. A gate asks the clock it was given once at its start, and is not made if that gives no number. It
+asks again at each request and refuses the request if the clock gives none then. The Python package refuses `nan` in the
+same way. Two things beside the packages had the same mistake and are mended with them: `provePersonhood` in
+`kits/personhood` took a binding of any age without a clock, and the command `ainra verify` checked a trial registrar
+for 21 April 2026, the day everything in one is dated, and did not say so. By our runbook the class is HIGH: a published
+verifier accepted something it should refuse.
+
+**What it does not fix.** A wrong time that is a number is taken as it is. A clock that runs an hour behind can let a
+passport in for an hour after it ended. And the reason does not say whose fault a refusal is: `schema_violation` is
+also what a malformed passport gets, and only the line on the error stream tells the two apart.
+
+**What you should do.** Upgrade `@ainra/sdk`, `@ainra/middleware`, `@ainra/edge`, `@ainra/mcp` and the Python package
+`ainra` to 0.10.5, or to 0.11.2 on the newest line. Look at every place where your own code calls `verify`: the second
+argument is the time in seconds, a number, as `Math.floor(Date.now() / 1000)` is. If you give a gate a clock, it must
+answer with that number and not with a promise. After the upgrade a call without a time is refused, so a service that
+had the mistake refuses every passport until the time is passed.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key
