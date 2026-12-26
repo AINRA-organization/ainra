@@ -116,7 +116,8 @@ touched. The public diff is the commit itself; the entry names it once it exists
 
 - **Era:** operator-run
 - **Approved by:** the operator, with this public record. The operator was shown the proposed sentence on
-  25 December 2026 and replied "Yes, I approve it".
+  25 December 2026 with two answers to choose from, the recommended one marked as such, and chose the recommended one:
+  "Yes, I approve it".
 - **Files touched:** `docs/AINRA_Master_Technical_Specification_v1.md` §8 (one sentence in the verify path);
   `docs/FREEZE.sha256`. Decision record: `D-145` in `docs/DECISIONS.md`.
 - **Rationale:** the verify path said that a passport is proven to a log by a checkpoint its key signed, and not to which

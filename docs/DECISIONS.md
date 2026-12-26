@@ -4847,7 +4847,7 @@ Two honest cases are refused, or would be:
   about the log of that name.
 
 *Decided by the operator on 25 December 2026:* both questions were put to the operator with two answers to choose from,
-the recommended one marked as such. They chose:
+the recommended one marked as such. Both times they chose the recommended one:
 
 - "Do you decide that the fault in our checkers (they never read which log a passport comes from) is a security incident
   of class HIGH, and that both repaired versions, 0.11.1 and 0.10.4, go out today? You already said yes to this at
@@ -4855,6 +4855,9 @@ the recommended one marked as such. They chose:
 - "Our own rules say that a change to the rules stays open for public comment for at least 14 days. May this repair go
   out without those 14 days, as a security repair? It adds one sentence to the locked specification, so somebody could
   say it is a rule change." The answer: "Yes, without the 14 days".
+
+Both versions were ready that evening, and their tags were not signed before midnight. So both carry the day on which
+they went out, which is later than the "today" of the first answer.
 
 What follows from the two answers:
 
