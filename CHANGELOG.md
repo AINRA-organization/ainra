@@ -50,6 +50,14 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   proposes five rules that close both, and says what they change for a verifier and for an agent that was sent by
   another, what they cost and what they do not do. Nothing changes in any release until it is decided (D-146).
 
+### Corrected: what a passport says about spending
+
+- The Verify page said that a person signs a mandate which states how much the agent may spend. No passport holds that.
+  It lists what the agent may do (`capabilities`, inside `scope_ceiling`) and when it ends (`exp`), and the registrar
+  signs it. A limit is one more word in that list, and the service that reads the passport has to hold the agent to it.
+  A mandate in a passport is an id and the id of the mandate above it, and it cannot be withdrawn by itself yet. The
+  page says so now. `apps/landing`, an older page that is not part of the published site, is corrected as well.
+
 ## [0.11.2] — 2026-12-27
 
 The release commit; its board is `docs/releases/v0.11.2-board.md`. A security release, published to npm and

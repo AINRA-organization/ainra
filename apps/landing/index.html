@@ -611,7 +611,7 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
       </div>
       <div class="rail-info">
         <b id="authTier">A1 · HUMAN-DELEGATED</b>
-        <p id="authText">A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings; the person can revoke it at any moment, everywhere at once.</p>
+        <p id="authText">A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. The passport lists what the agent may do and when it ends. It has no field for how much the agent may spend. A mandate in it is only an id and the id of the mandate above it, and it can’t be withdrawn by itself yet.</p>
       </div>
       <div class="mini-code">act_chain: [<span class="g">principal</span> → <span class="g">agent:orchestrator@3</span> → <span class="g">agent:invoicing@4.2.1</span>]   <span class="m">// scopes may only narrow — provable to the anchor at any depth</span></div>
     </div>
@@ -737,11 +737,11 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
       <div class="g-cell rv"><b>DECENTRALIZED IDENTIFIERS (DID)</b><p>A standard name format any system can resolve. Every <span style="font-family:var(--mono);font-size:11px">ainra:</span> name is a DID underneath, so existing tooling understands it out of the box.</p><div class="role">ROLE · UNIVERSAL ADDRESSING</div></div>
       <div class="g-cell rv"><b>MTLS + SHORT-LIVED CREDENTIALS</b><p>Running copies carry minutes-long credentials minted locally under the passport, bound to the connection. A stolen token expires before it matters.</p><div class="role">ROLE · THEFT CONTAINMENT AT SCALE</div></div>
       <div class="g-cell rv"><b>CHECKED PRINCIPAL PROOFS</b><p>The registrar checks that a verified human authorized this agent and keeps the evidence; the root and every verifier see only a digest. Accountability, with the person kept private.</p><div class="role">ROLE · HUMAN BACKING WITH PRIVACY INTACT</div></div>
-      <div class="g-cell rv"><b>CONSENT MANDATES</b><p>A signed permission slip from the principal — scopes, time limits, spend ceilings, a revocation address — that every downstream delegation can only narrow.</p><div class="role">ROLE · AUTHORITY YOU CAN AUDIT AND RECALL</div></div>
+      <div class="g-cell rv"><b>CONSENT MANDATES</b><p>The Standard describes a signed permission slip from the principal, with scopes, time limits, spend ceilings and a revocation address. It isn’t built yet: a passport carries only a mandate’s id and the id of the one above it.</p><div class="role">ROLE · AUTHORITY YOU CAN AUDIT AND RECALL</div></div>
       <div class="g-cell rv"><b>MERKLE TRANSPARENCY LOGS</b><p>Append-only records where altering history breaks the math, and independent witnesses cosign every checkpoint. Honesty is checkable, always.</p><div class="role">ROLE · A RECORD THAT KEEPS ITSELF HONEST</div></div>
       <div class="g-cell rv"><b>THRESHOLD KEY CEREMONIES</b><p>The root key is split so signing takes a quorum of custodians across jurisdictions; used only in public, recorded ceremonies, with a standby in escrow.</p><div class="role">ROLE · POWER SHARED BY CONSTRUCTION</div></div>
       <div class="g-cell rv"><b>STATUS PROOFS + PUSH REVOCATION</b><p>Compressed revocation sets update in seconds, and high-assurance interactions require a fresh proof — so the switch works even when someone blocks the feed.</p><div class="role">ROLE · THE SWITCH, GUARANTEED</div></div>
-      <div class="g-cell rv"><b>THE TRUST GRAPH</b><p>The log-derivable map of who acts for whom — delegation edges only, behavior stays private. Agents with expired mandates surface ecosystem-wide.</p><div class="role">ROLE · STRUCTURE WITH PRIVACY INTACT</div></div>
+      <div class="g-cell rv"><b>THE TRUST GRAPH</b><p>The log-derivable map of who acts for whom — delegation edges only, behavior stays private.</p><div class="role">ROLE · STRUCTURE WITH PRIVACY INTACT</div></div>
     </div>
   </div>
 </section>
@@ -831,7 +831,7 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
       <div class="step rv"><h3>Register</h3><p>Through an independent registrar of your class. The lineage gets a soulbound passport, authority class declared, event sealed in the public log.</p></div>
       <div class="step rv"><h3>Present</h3><p>The passport rides in the signed requests the agent already sends, disclosing exactly what each counterparty needs.</p></div>
       <div class="step rv"><h3>Verify</h3><p>Anyone checks chain, authority, mandate, and live status against cached root keys — milliseconds, works offline.</p></div>
-      <div class="step rv"><h3>Revoke</h3><p>One logged event stops a version's entire fleet — or a principal recalls a mandate and its whole subtree — refused by every verifier within its freshness window, under a minute at the strict setting.</p></div>
+      <div class="step rv"><h3>Revoke</h3><p>One logged event stops a version's entire fleet — refused by every verifier within its freshness window, under a minute at the strict setting.</p></div>
     </div>
   </div>
 </section>
@@ -1142,7 +1142,7 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
 
   /* authority rail */
   const authData=[
-    ['A1 · HUMAN-DELEGATED','A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. A signed consent mandate sets scopes, time limits, and spend ceilings; the person can revoke it at any moment, everywhere at once.'],
+    ['A1 · HUMAN-DELEGATED','A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. The passport lists what the agent may do and when it ends. It has no field for how much the agent may spend. A mandate in it is only an id and the id of the mandate above it, and it can’t be withdrawn by itself yet.'],
     ['A2 · ORGANIZATION-DELEGATED','A verified legal entity is the principal. The mandate is an organizational authorization whose accountability resolves to responsible officers through the registrar of record.'],
     ['A3 · AGENT-DELEGATED','Another passported agent is the principal. Every hop is dual-signed, scopes can only narrow, depth is capped — and the whole chain stays provable back to its ultimate anchor from the credential alone.'],
     ['A4 · AUTONOMOUS','Fully self-directed — and declared truthfully as such. Requirements: a reachable governance endpoint, a dead-man renewal timer, and a bond, insurance, or steward of record to climb the tiers. Verifiers choose how much A4 to accept; honest existence is always guaranteed.']
