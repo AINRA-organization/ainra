@@ -584,7 +584,7 @@ on 23 August 2026, before a release could check a running copy, and nobody asked
   be, is `schema_violation`. So is a named pipe, a link or a file of more than 1 MiB where a passport or a copy's file
   belongs. What the tool prints out of a file, the log and the suite policy included, it prints with escapes.
 
-`make cli-check` asks 60 new questions, and 55 of them fail on the zip of 0.4.0. By our runbook the class is HIGH: a
+`make cli-check` asks 63 new questions, and 56 of them fail on the zip of 0.4.0. By our runbook the class is HIGH: a
 published verifier accepted something it should refuse.
 
 **What it does not fix.** The tool keeps no memory. It does not know whether a proof was shown before, and it believes
@@ -599,9 +599,9 @@ and the passport. The files count under these names only: a passport is `passpor
 are `<iid>.instance.json` and `<iid>.pop.json`. The [quickstart](docs/quickstarts/cli.md) says what a presenter may
 write in that folder and what never. If you let copies in by the answer of 0.4.0, that answer does not tell you who
 they were. If you revoked by name or ran `migrate` in a folder with files from others, ask 0.4.1 about each passport by
-its serial, with `ainra verify`. No passport has to be issued again. A credential and a proof read as before when their
-times are whole numbers and nothing is missing in them. For a service of yours, use one of the packages or `ainra
-verify-request` from the release pages.
+its serial, with `ainra verify`. No passport has to be issued again, unless its serial ends in `.instance` or `.pop`. A
+credential and a proof read as before when their times are whole numbers and nothing is missing in them. For a service
+of yours, use one of the packages or `ainra verify-request` from the release pages.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

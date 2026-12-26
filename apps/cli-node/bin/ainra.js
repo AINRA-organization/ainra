@@ -90,11 +90,16 @@ const verify = (bytes, sig, pub) => verifyReason(bytes, sig, pub) === null;
 
 // `mode` matters: without it writeFileSync lands at the umask default (0644 here), which is how M28 measured a
 // world-readable agent key on a shared host. Secrets pass 0o600 explicitly.
-// Written beside its place and then put there, so a link that somebody left under that name is replaced, never written through.
+// In passports/, where somebody else's files can lie, a file is written beside its place and then put there: a link that was
+// left under that name is replaced, never written through. The other folders are the operator's. There a link is written
+// through and a file keeps its permissions (a key is 0600), for the list of revoked passports may be a link to the file
+// that a web server hands out.
 const save = (p, o, mode) => {
-  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const dir = path.dirname(p), text = typeof o === 'string' ? o : JSON.stringify(o, null, 2), how = mode ? { mode } : {};
+  fs.mkdirSync(dir, { recursive: true });
+  if (dir !== P('passports')) { fs.writeFileSync(p, text, how); if (mode) { try { fs.chmodSync(p, mode); } catch {} } return; }
   const beside = `${p}.${hex(crypto.randomBytes(6))}.tmp`;
-  try { fs.writeFileSync(beside, typeof o === 'string' ? o : JSON.stringify(o, null, 2), { flag: 'wx', ...(mode ? { mode } : {}) }); fs.renameSync(beside, p); }
+  try { fs.writeFileSync(beside, text, { flag: 'wx', ...how }); fs.renameSync(beside, p); }
   catch (e) { try { fs.unlinkSync(beside); } catch {} throw e; }
 };
 // A file that is no JSON is said to be that, and nothing of it is printed: Node's own error quotes the text as it stands,
@@ -301,10 +306,14 @@ function passportFiles() {
     try { const d = loadTheirs(path.join(dir, f)); return passportProblem(d) === null ? [[f, d]] : []; } catch { return []; }
   });
 }
-// Why an honest passport is passed over: one that a registrar of this folder signed, in a file by another name.
+// Why an honest passport is passed over: its file is a link, or a registrar of this folder signed it and the file has another
+// name. What a link leads to is not read, so for a name the answer is only that there is a link.
 function passedOver(ref) {
+  const links = !exists(P('passports')) ? [] : fs.readdirSync(P('passports'), { withFileTypes: true }).filter(e => e.isSymbolicLink() && e.name.endsWith('.json') && !isCopysFile(e.name)).map(e => e.name).sort();
+  const isLink = f => `. ${shown(f)} is a link and no regular file`;
+  if (links.includes(ref + '.json')) return isLink(ref + '.json');
   const root = rootHere(), at = passportFiles().find(([f, d]) => (d.name === ref || d.serial === ref) && (f !== d.serial + '.json' || isCopysFile(f)) && isOurs(d, root));
-  if (!at) return '';
+  if (!at) return links.length ? isLink(links[0]) : '';
   const [f, d] = at;
   return f === d.serial + '.json' ? `. Its serial "${shown(d.serial)}" ends like the name of a running copy's file, so ${shown(f)} is not read as a passport: issue it again under another serial`
     : `. The file ${shown(f)} holds one, and a passport counts only in the file named after its serial: ${shown(d.serial)}.json`;

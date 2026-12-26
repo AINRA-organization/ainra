@@ -15,7 +15,7 @@
 //   run:  node tools/cli-hybrid-check.mjs      (or `make cli-check`)
 import { execFileSync } from 'node:child_process';
 import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign as signEd } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
@@ -179,8 +179,9 @@ apply(null); // leave the testbed clean
 // that was switched off put its old passport beside its credential under another serial and `instance verify` said VALID;
 // so it did for a name that never had a passport. `revoke` and `migrate` took their passports from the same files: a
 // revocation went to a serial nobody has, and the registrar signed what a stranger had written. WITNESS: with AINRA_CLI
-// pointing at the 0.4.0 source every check below but three fails: a credential that the passport's key did not sign was
-// always refused, and 0.4.0 found the two serials that it still allowed `issue` to make.
+// pointing at the 0.4.0 source every check below but five fails: a credential that the passport's key did not sign was
+// always refused, 0.4.0 found the two serials that it still allowed `issue` to make, and it wrote the list of revoked
+// passports through a link and left its permissions alone.
 {
   const say = (label, pass, note) => { checks++; if (!pass) fails++; console.log(`  ${pass ? '✓' : '✗'} ${label}${pass ? '' : '  — ' + note}`); };
   const { ml_dsa65 } = createRequire(join(ROOT, 'packages/sdk-ts/package.json'))('@noble/post-quantum/ml-dsa');
@@ -276,7 +277,13 @@ apply(null); // leave the testbed clean
     w = world(); spoil(w); r = w.run('revoke', by === 'serial' ? w.serial : NAME); w.put(`${w.serial}.json`, w.doc); const copy = w.copy('1', w.doc, w.key);
     say(`\`revoke\` by ${by} works while the passport's file is ${how}, and with the file back it is revoked`, r.code === 0 && refused(copy, 'revoked') && !w.holds(w.serial), `${told(r)} ${told(copy)}`);
   }
-  r = w.run('revoke', NOBODY); say('  and a name that the log never issued is refused', refused(r, 'has issued none'), told(r));
+  // the operator's own folders: the list may be a link to the file that a web server hands out, with permissions of its own
+  const LIST = 'log/revocations.json', shared = (w) => { const f = w.at('published.json'); renameSync(w.at(LIST), f); symlinkSync(f, w.at(LIST)); return f; };
+  w = world(); const list = shared(w); r = w.run('revoke', w.serial);
+  say('`revoke` writes through a link at log/revocations.json, so the list that is handed out names the passport', r.code === 0 && JSON.parse(readFileSync(list, 'utf8')).revoked.includes(w.serial) && lstatSync(w.at(LIST)).isSymbolicLink() && !w.holds(w.serial), told(r));
+  w = world(); chmodSync(w.at(LIST), 0o606); r = w.run('revoke', w.serial); const mode = statSync(w.at(LIST)).mode & 0o777;
+  say('  and the list keeps the permissions that the operator gave it', r.code === 0 && mode === 0o606 && !w.holds(w.serial), `mode ${mode.toString(8)} ${told(r)}`);
+  w = world(); r = w.run('revoke', NOBODY); say('  and a name that the log never issued is refused', refused(r, 'has issued none'), told(r));
 
   // an honest user who is refused is told why
   w = world(); renameSync(w.at('passports', `${w.serial}.json`), w.at('passports', 'bot.json')); r = w.run('verify', NAME);
@@ -284,6 +291,9 @@ apply(null); // leave the testbed clean
   r = w.copy('1', w.doc, w.key); say('  and so does `instance verify`', refused(r, `${w.serial}.json`), told(r));
   w = world(); w.copy('1', w.doc, w.key); for (const f of ['instance', 'pop']) renameSync(w.at('passports', `1.${f}.json`), w.at('passports', `mine.${f}.json`));
   r = w.run('instance', 'verify', 'mine', '--aud', AUD); say('a copy\'s files under another name: the answer says what they have to be called', refused(r, 'its files are 1.instance.json and 1.pop.json'), told(r));
+  w = world(); const real = w.at('elsewhere.json'), its = w.at('passports', `${w.serial}.json`); renameSync(its, real); symlinkSync(real, its);
+  const asked = [['verify', w.serial], ['verify', NAME], ['instance', 'issue', w.serial, '--aud', AUD]].map((a) => w.run(...a)); asked.push(w.copy('1', w.doc, w.key));
+  say('a passport that is a link: the answer says that it is one', asked.every((x) => refused(x, `${w.serial}.json is a link and no regular file`)), asked.map(told).join(' | '));
   for (const serial of ['AP 1', '.hidden']) {
     w = world(); const name = 'ainra:registrar-07:acme:odd@1.0.0'; issuedBefore(w, { name, serial }); const held = w.holds(name) && w.holds(serial); r = w.run('revoke', serial);
     say(`a passport with the serial "${serial}", which \`issue\` once allowed, is found and can be revoked`, held && r.code === 0 && !w.holds(name), told(r));

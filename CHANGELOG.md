@@ -35,17 +35,18 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - **What changes for you:** a file counts under its own name only. A passport is `passports/<serial>.json`, and a
   copy's files are `<iid>.instance.json` and `<iid>.pop.json`. Under another name it is refused, and the answer says
   what the file has to be called. `issue --serial` takes letters, digits, `.`, `_` and `-`; a passport from before with
-  another serial is still found and can be revoked.
+  another serial is still found and can be revoked, but one whose serial ends in `.instance` or `.pop` can only be
+  revoked, and has to be issued again.
 - The [quickstart](docs/quickstarts/cli.md) says what a service must never let a presenter write in its folder: the
   root, the log, a key, another agent's file.
 - `ainra instance issue --ttl` stops at anything that is no whole number of seconds. `--ttl 15m` used to give a
   credential of fifteen seconds.
 - The packages on npm and PyPI and the Rust command `ainra` get the passport with the request and check all of it, so
   they get no new version. **What you should do:** download reference CLI 0.4.1 from ainra.org. `instance verify` needs
-  the root, the log and the passport in the folder now, as `verify` does. No passport has to be issued again. If you
-  revoked by name or ran `migrate` in a folder with files that others wrote, ask 0.4.1 about each passport by its
+  the root, the log and the passport in the folder now, as `verify` does. No other passport has to be issued again. If
+  you revoked by name or ran `migrate` in a folder with files that others wrote, ask 0.4.1 about each passport by its
   serial.
-- `make cli-check` asks 60 new questions. 55 of them fail on the zip of 0.4.0.
+- `make cli-check` asks 63 new questions. 56 of them fail on the zip of 0.4.0.
 
 ### Fixed: one bit of the status list answered the verifier kit's whole challenge
 

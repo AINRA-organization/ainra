@@ -5374,7 +5374,9 @@ to every comparison with one, so a credential signed with `"exp": "never"` had n
   Only `verify` reads a path, the one its caller typed. An honest passport or copy's file under another file name is
   refused, and the answer says what the file has to be called.
 - **A file that somebody else may have put there is a regular file of at most 1 MiB.** A named pipe is not waited for
-  and a link is not followed. What the program writes it puts in place of whatever had that name.
+  and a link is not followed. What the program writes in `passports/` it puts in place of whatever had that name. The
+  other folders are the operator's. There it writes through a link and a file keeps its permissions (a key is `0600`),
+  because the list of revoked passports may be a link to the file that a web server hands out.
 - **The passport that vouches is the one the credential is bound to**, among those by the name it gives. It is asked
   about first, once the two files have the right form. So a copy under a revoked passport is `revoked`, whatever else
   is wrong with it.
@@ -5415,8 +5417,8 @@ entry is due on 29 December. The larger fault was found in the night after it, b
 belongs to the same command and the same entry. No package has either, so no package gets a new version. The entry, the
 post-mortem and the new download come out together.
 
-*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): 60 questions about running copies, their files and the
-commands beside them. 55 of them fail on the zip of 0.4.0 that the site served.
+*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): 63 questions about running copies, their files and the
+commands beside them. 56 of them fail on the zip of 0.4.0 that the site served.
 
 *Not changed:* the form of any file, a passport, the frozen reasons, the wire format, P1–P6, and every package.
 
