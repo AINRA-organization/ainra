@@ -52,6 +52,10 @@ def _verifier(**settings):
     return Verifier.from_directory(DIRECTORY, ROOTS["root_ed25519"], ROOTS["root_slh"], **settings)
 
 
+async def _later():  # a clock written as a coroutine: what it gives back is no number
+    return NOW
+
+
 async def _service(scope, receive, send):
     """What stands behind the gate: it says so when a request reaches it."""
     if scope["type"] == "http":
@@ -121,15 +125,34 @@ class OverRealHttp(unittest.TestCase):
             with self.subTest(http2=http2):
                 self.assertEqual(_ask(lambda: AinraGate(_service, v, NOW, require_signature=True), http2), "refused 403: presentation_unsigned")
                 self.assertEqual(_ask(lambda: AinraGate(_service, v, NOW, require_signature=False), http2), "LET IN")
-                for wrong in ("true", "false", 1, 0, "", "yes"):
+                for wrong in ("true", "false", 1, 0, "", "yes", None):
                     self.assertRegex(_ask(lambda: AinraGate(_service, v, NOW, require_signature=wrong), http2),  # noqa: B023
                                      r"^no start: AinraGate: require_signature must be True or False\. .* was given\.$", repr(wrong))
-                for wrong in ("1mb", "1000", 1.5, 0, -1, True):
+                for wrong in ("1mb", "1000", 1.5, -1, True):
                     self.assertRegex(_ask(lambda: AinraGate(_service, v, NOW, max_body=wrong), http2, "POST", b"y" * 5000),  # noqa: B023
-                                     r"^no start: AinraGate: max_body must be a whole number of bytes, 1 or more\. .* was given\.$", repr(wrong))
+                                     r"^no start: AinraGate: max_body must be a whole number of bytes, 0 or more\. .* was given\.$", repr(wrong))
+
+
+    def test_a_clock_that_gives_no_number(self):
+        v, ten_years = _verifier(), NOW + 10 * 366 * 86400
+        for http2 in (False, True):
+            with self.subTest(http2=http2):
+                self.assertEqual(_ask(lambda: AinraGate(_service, v, lambda: ten_years), http2), "refused 403: expired")
+                self.assertRegex(_ask(lambda: AinraGate(_service, v, lambda: float("nan")), http2), r"^no start: AinraGate: now\(\) must give the time in seconds")
+                asked = []
+                later = lambda: NOW if not asked.append(1) and len(asked) == 1 else float("nan")  # noqa: E731 - right at the start, nan afterwards
+                self.assertEqual(_ask(lambda: AinraGate(_service, v, later), http2), "refused 403: schema_violation")  # noqa: B023
 
 
 class AtTheStart(unittest.TestCase):
+    def test_verify_refuses_a_clock_that_is_no_number(self):
+        v = _verifier()
+        self.assertTrue(v.verify(PASSPORT, NOW).valid and v.verify(PASSPORT, NOW + 0.5).valid)
+        for clock in (float("nan"), float("inf"), float("-inf"), -1, True, None, "soon", str(NOW)):
+            with self.subTest(clock=clock):
+                verdict = v.verify(PASSPORT, clock)
+                self.assertEqual((verdict.valid, verdict.reason), (False, "schema_violation"))
+
     def test_each_wrong_setting_is_named(self):
         v, key, source = _verifier(), (lambda scope, headers: None), (lambda: ({}, {}))
         for what, make, says in [
@@ -145,11 +168,20 @@ class AtTheStart(unittest.TestCase):
             ("a nonce cache that nothing would ask", lambda: AinraGate(_service, v, seen_nonce=lambda n: False), r"AinraGate: seen_nonce is given and require_signature is not True"),
             ("the same, where the gate is described", lambda: ainra_gate(v, seen_nonce=lambda n: False), r"seen_nonce is given and require_signature is not True"),
             ("a limit as text, where the gate is described", lambda: ainra_gate(v, max_body="1mb"), r"max_body must be a whole number of bytes"),
-            ("a prime limit of nothing", lambda: AinraGate(_service, v, max_prime=0), r"max_prime must be a whole number of bytes, 1 or more"),
+            ("a prime limit below nothing", lambda: AinraGate(_service, v, max_prime=-1), r"max_prime must be a whole number of bytes, 0 or more"),
             ("a store that is none", lambda: AinraGate(_service, v, store={}), r"store must be an object with get\(\) and put\(\)"),
             ("a log that is none", lambda: AinraGate(_service, v, decisions={}), r"decisions must be an object with record\(\)"),
             ("a prime path that is no path", lambda: AinraGate(_service, v, prime_path="prime"), r'prime_path must be a path that begins with "/"'),
-            ("a clock as text", lambda: AinraGate(_service, v, "noon"), r"now must be a function, or a whole number of seconds"),
+            ("a clock as text", lambda: AinraGate(_service, v, "noon"), r"now must be a function, or a number of seconds"),
+            ("a clock that gives nan", lambda: AinraGate(_service, v, lambda: float("nan")), r"AinraGate: now\(\) must give the time in seconds, a number, as time\.time\(\) does\. nan \(a number\) was given back\."),
+            ("a clock that gives nothing", lambda: AinraGate(_service, v, lambda: None), r"now\(\) must give the time in seconds"),
+            ("an async clock", lambda: AinraGate(_service, v, _later), r"now\(\) must give the time in seconds.*a coroutine was given back"),
+            ("a link gate's clock that gives nan", lambda: AinraLinkGate(_service, v, key, source, lambda: float("nan")), r"AinraLinkGate: now\(\) must give the time in seconds"),
+            ("a verifier that is none", lambda: AinraGate(_service, object()), r"AinraGate: the verifier must be a Verifier"),
+            ("the class where its object should stand", lambda: AinraGate(_service, Verifier), r"AinraGate: the verifier must be a Verifier"),
+            ("a store that is the class", lambda: AinraGate(_service, v, store=PresentationStore), r"store must be an object with get\(\) and put\(\)"),
+            ("the signature setting of nothing", lambda: AinraGate(_service, v, require_signature=None), r"require_signature must be True or False\. nothing was given\."),
+            ("a blank audience", lambda: _verifier(audience=" "), r"audience must be text.*not blank"),
             ("no verifier", lambda: AinraGate(_service, None), r"AinraGate: the verifier must be a Verifier\. nothing was given"),
             ("a link gate without a source", lambda: AinraLinkGate(_service, v, key, None), r"AinraLinkGate: source must be a function"),
             ("a store of text", lambda: PresentationStore("2"), r'PresentationStore: max_entries must be a whole number of bundles, 1 or more\. "2" \(text\) was given\.'),
@@ -166,13 +198,15 @@ class AtTheStart(unittest.TestCase):
 
     def test_every_setting_that_was_right_is_taken_as_before(self):
         v, key, source = _verifier(), (lambda scope, headers: None), (lambda: ({}, {}))
-        for settings in ({}, {"freshness": "F1"}, {"freshness": None, "currency": None, "policy": None}, {"currency": True, "audience": "https://shop.example"},
+        for settings in ({}, {"freshness": "F1"}, {"freshness": None, "policy": None}, {"currency": True, "audience": "https://shop.example"},
                          {"policy": {"deny": ["registrar-08", "ainra:registrar-08:acme:x", "ainra:registrar-08:acme:x@2.1"], "max_directory_age_s": 0}}):
             with self.subTest(settings=settings):
                 self.assertIsNotNone(_verifier(**settings))
         self.assertFalse(Verifier({}, unauthenticated_status=True)._status_mandatory)
         self.assertTrue(Verifier({})._status_mandatory and Verifier({}, unauthenticated_status=False)._status_mandatory)
         self.assertIsInstance(AinraGate(_service, v), AinraGate)
+        self.assertIsInstance(AinraGate(_service, v, NOW + 0.5, max_body=0, max_prime=0), AinraGate, "a fraction is a time, and a limit of nothing is a limit")
+        self.assertIsInstance(AinraGate(_service, v, lambda: NOW + 0.5), AinraGate)
         self.assertIsInstance(AinraGate(_service, v, lambda: NOW, require_signature=True, seen_nonce=lambda n: False, store=PresentationStore(2),
                                         prime_path="/prime", decisions=None, max_body=1, max_prime=1024), AinraGate)
         self.assertIsInstance(ainra_gate(v, NOW, require_signature=True)(_service), AinraGate)

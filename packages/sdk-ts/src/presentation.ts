@@ -363,8 +363,13 @@ export function verifyPresentation(args: {
   if (bodyNotAtHand(args.req.headers, args.req.body)) return { ok: false, reason: "presentation_sig_invalid" };
 
   const created = Number(createdRaw);
+  // The clock and the greatest age are numbers, or nothing here is fresh: `NaN`, text or a clock left out made both
+  // comparisons below answer "no", and a signature of any age passed.
+  const maxAge = args.maxAgeSecs ?? MAX_AGE_SECS;
+  const number = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+  if (!number(args.now) || !number(maxAge) || !Number.isFinite(created)) return { ok: false, reason: "presentation_stale" };
   const age = args.now - created;
-  if (age > (args.maxAgeSecs ?? MAX_AGE_SECS) || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
+  if (age > maxAge || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
 
   if (hasBody) {
     const expected = contentDigest(body as Uint8Array);

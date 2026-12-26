@@ -18,6 +18,7 @@ the name), and it says nothing about the agent a token names.
 
 from __future__ import annotations
 
+import math
 import json
 import zlib
 
@@ -293,6 +294,8 @@ def _bit(bits: bytes, n: int, idx: int) -> bool:
 
 def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: bytes, now: int,
             freshness: str, capability: str | None, issuer: str | None = None) -> dict:
+    if not (isinstance(now, (int, float)) and not isinstance(now, bool) and math.isfinite(now) and now >= 0):
+        raise _Reject(R.SCHEMA_VIOLATION)  # a clock that is no number can say nothing of any window
     if not link_ok(link):
         raise _Reject(R.SCHEMA_VIOLATION)
     raw = b64d(link.get("claims"))

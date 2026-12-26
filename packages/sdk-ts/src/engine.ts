@@ -666,6 +666,7 @@ const SCOPE_FRESH_HEAD = "fresh-head";
 
 /** Verify an ADR-002 delegate cert for a given scope. Fail closed → false. Mirrors DelegateCert::verify. */
 function verifyDelegateCert(cert: DelegateCert, rootKey: Uint8Array, now: number, scope: string): boolean {
+  if (!isClock(now)) return false; // nor that a certificate is inside its window
   // A cert with no canonical encoding (a time beyond 2^53) was signed by nobody: false, as Rust and Python answer —
   // never a thrown CanonError, which the Verifier would report as schema_violation (PLAN-M51 review; vector c18).
   let certMsg: Uint8Array;
@@ -687,6 +688,7 @@ function verifyDelegateCert(cert: DelegateCert, rootKey: Uint8Array, now: number
  *  unrecognized class ⇒ stale. In Rust `Freshness` is a closed enum so an unknown class cannot exist; here it
  *  arrives as a string, so an unrecognized value must fail CLOSED (stale), never accept. */
 function freshnessStale(freshness: string, now: number, issuedAt: number): boolean {
+  if (!isClock(now)) return true; // a clock that is none cannot say that anything is fresh
   const max = FRESHNESS_MAX[freshness];
   if (max === undefined) return true; // unknown class → fail closed (review #7)
   if (issuedAt > now) return true; // future-dated → suspect → stale
@@ -733,6 +735,7 @@ export function verifyDelta(
   cert: DelegateCert,
   now: number,
 ): Reason | null {
+  if (!isClock(now)) return "stale_status";
   // (1) structure: single-step monotonic advance, strictly-ascending indices.
   if (d.seq !== d.fromSeq + 1 || d.seq === 0) return "stale_status";
   for (let i = 1; i < d.idx.length; i++) if (!(d.idx[i - 1] < d.idx[i])) return "stale_status";
@@ -792,6 +795,7 @@ export function verify(pres: Presentation, anchors: TrustAnchors): Verdict {
 }
 
 function verifyInner(pres: Presentation, anchors: TrustAnchors): void {
+  if (!isClock(pres.now)) throw new Reject("schema_violation"); // every window below is held to this clock
   // 1. schema gate
   const p = parseChecked(pres.claims);
 
@@ -1357,6 +1361,21 @@ function authenticateCurrency(
  * **monotonic head sequence** — so once this verifier has observed a newer head (from any presentation, or an
  * out-of-band poll), a replayed superseded snapshot is rejected. It is stateful (keeps a per-uri max seq).
  */
+/** A time a check can be held to: a finite number of seconds, 0 or more. A fraction is fine (`Date.now() / 1000`). Left
+ *  out, `NaN`, text, a `Date` or a `Promise` used to make every comparison with it answer "no", so nothing was expired,
+ *  stale or not yet valid any more: a check with such a clock was no check. */
+function isClock(now: unknown): now is number {
+  return typeof now === "number" && Number.isFinite(now) && now >= 0;
+}
+let saidNoClock = false;
+/** Said once, to whoever runs the verifier: the refusal that follows is about its own clock, and no passport's fault.
+ *  A refusal and no error, because `verify` never throws and a caller that reads only `verdict` must read "invalid". */
+function noClock(where: string, now: unknown): void {
+  if (saidNoClock) return;
+  saidNoClock = true;
+  console.error(`ainra: ${where} was given a time that is no number (${givenAs(now)}), and refuses. Give it the time in seconds, a number, as Date.now() / 1000 is.`);
+}
+
 // ── a verifier's own settings, read once when it is made ──────────────────────────────────────────────────────────
 // A setting written the wrong way stops the start with a sentence that names the setting, what was given and what is
 // taken. Such a setting used to be taken without a word, and the verifier then ran without the rule it was written
@@ -1368,6 +1387,7 @@ function givenAs(v: unknown): string {
   if (typeof v === "number" || typeof v === "bigint") return `${String(v)} (a number)`;
   if (typeof v === "boolean") return String(v);
   if (typeof v === "function") return "a function";
+  if (typeof (v as { then?: unknown }).then === "function") return "a promise";
   return Array.isArray(v) ? "a list" : "an object";
 }
 /** Can a deny entry name any passport at all, as {@link denyMatches} compares it: a registrar id, a lineage, or an exact name? */
@@ -1379,24 +1399,29 @@ function denyEntryNamesSomething(e: string): boolean {
 }
 /** A gate's own policy as it is used: its two members, each of the right kind, or the start stops. */
 function policySettings(where: string, policy: unknown): GatePolicy {
-  if (policy === undefined || policy === null) return {};
-  if (typeof policy !== "object" || Array.isArray(policy)) throw new Error(`${where}: policy must be an object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
-  for (const k in policy as object) {
+  if (policy === undefined) return {};
+  // a plain object: a Map or a Date has no `deny` to read, and a policy that says nothing would pass for one
+  if (policy === null || typeof policy !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(policy)))
+    throw new Error(`${where}: policy must be a plain object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
+  for (const k of Object.getOwnPropertyNames(policy)) {
     if (k === "deny" || k === "maxDirectoryAgeS") continue;
     const own = ["freshness", "currency", "audience"].includes(k) ? ` "${k}" is an argument of the verifier itself.` : "";
     throw new Error(`${where}: "${k}" is no policy option. A policy knows: deny, maxDirectoryAgeS.${own}`);
   }
   const { deny, maxDirectoryAgeS } = policy as { deny?: unknown; maxDirectoryAgeS?: unknown };
   const out: GatePolicy = {};
-  if (deny !== undefined && deny !== null) {
+  if (deny !== undefined) {
     if (!Array.isArray(deny)) throw new Error(`${where}: policy.deny must be a list of registrar ids, lineages or exact names. ${givenAs(deny)} was given.`);
-    deny.forEach((e, i) => {
+    const entries: string[] = [];
+    for (let i = 0; i < deny.length; i++) { // by number, so that a hole in the list is asked like any entry
+      const e: unknown = deny[i];
       if (typeof e !== "string" || !denyEntryNamesSomething(e))
         throw new Error(`${where}: policy.deny[${i}] is ${givenAs(e)}, and that can match no passport. An entry is a registrar id (registrar-07), a lineage (ainra:registrar-07:acme:billing) or an exact name (ainra:registrar-07:acme:billing@1.0.0), in lower case.`);
-    });
-    out.deny = [...deny] as string[];
+      entries.push(e);
+    }
+    out.deny = entries;
   }
-  if (maxDirectoryAgeS !== undefined && maxDirectoryAgeS !== null) {
+  if (maxDirectoryAgeS !== undefined) {
     if (!(Number.isSafeInteger(maxDirectoryAgeS) && (maxDirectoryAgeS as number) >= 0))
       throw new Error(`${where}: policy.maxDirectoryAgeS must be a whole number of seconds, 0 or more. ${givenAs(maxDirectoryAgeS)} was given.`);
     out.maxDirectoryAgeS = maxDirectoryAgeS as number;
@@ -1405,10 +1430,13 @@ function policySettings(where: string, policy: unknown): GatePolicy {
 }
 /** The four settings a verifier is made with. Left out, each has its default: F2, no currency, no audience, no policy. */
 function verifierSettings(where: string, freshness: unknown, currency: unknown, audience: unknown, policy: unknown): { freshness: FreshnessClass; currency: boolean; audience: string; policy: GatePolicy } {
-  const f = freshness ?? "F2", c = currency ?? false, a = audience ?? "";
+  // Left out, each has its default. `null` is a wrong value for a class and for a yes or no; for the audience it says
+  // "none", as it always did.
+  const f = freshness === undefined ? "F2" : freshness, c = currency === undefined ? false : currency, a = audience ?? "";
   if (f !== "F1" && f !== "F2" && f !== "F3") throw new Error(`${where}: freshness must be "F1", "F2" or "F3". ${givenAs(f)} was given.`);
   if (c !== true && c !== false) throw new Error(`${where}: currency must be true or false. ${givenAs(c)} was given.`);
-  if (typeof a !== "string") throw new Error(`${where}: audience must be text, the address this service is known by. ${givenAs(a)} was given.`);
+  if (typeof a !== "string" || (a !== "" && a.trim() === ""))
+    throw new Error(`${where}: audience must be text, the address this service is known by, and not blank. ${givenAs(a)} was given.`);
   return { freshness: f, currency: c, audience: a, policy: policySettings(where, policy) };
 }
 
@@ -1428,6 +1456,7 @@ export function denyMatches(e: string, sub: string): boolean {
 /** Apply a {@link GatePolicy} to the verdict a gate already reached: it can only turn `valid` into `denied_by_policy`. */
 export function applyGatePolicy(v: Verdict, sub: string, directoryIssuedAt: number, now: number, policy: GatePolicy): Verdict {
   if (v.verdict !== "valid") return v;
+  if (!isClock(now)) return invalid("schema_violation");
   if (policy.maxDirectoryAgeS !== undefined && now > directoryIssuedAt + policy.maxDirectoryAgeS) return invalid("denied_by_policy");
   if ((policy.deny ?? []).some((e) => denyMatches(e, sub))) return invalid("denied_by_policy");
   return v;
@@ -1519,6 +1548,7 @@ export class Verifier {
    * authenticates the presented status list against the registrar's directory status key before trusting any bit.
    * The presenter cannot dictate any of these. Never throws. */
   verify(bundle: PresentedBundle, now: number): Verdict {
+    if (!isClock(now)) { noClock("verify", now); return invalid("schema_violation"); }
     try {
       // Steps 1–2 up front, on CHEAP inputs only — decode the small claims blob, resolve the registrar, and
       // AUTHENTICATE the status signature over the *compressed* bytes (a signature over the b64 string; no inflate).
@@ -1576,6 +1606,7 @@ export class Verifier {
    *  `Verifier`: hold the passport again with that one. The running copy's proof is made per request and is not looked
    *  at again; its credential's own end is the caller's to enforce. In currency mode every look is a full check. */
   hold(bundle: PresentedBundle, now: number): { verdict: "valid"; held: HeldPassport } | { verdict: "invalid"; reason: Reason } {
+    if (!isClock(now)) { noClock("hold", now); return { verdict: "invalid", reason: "schema_violation" }; }
     // A copy: what is held is what was verified, whatever the caller does to its object afterwards.
     let copy: PresentedBundle;
     try { copy = structuredClone(bundle); } catch { return { verdict: "invalid", reason: "schema_violation" }; }
@@ -1591,6 +1622,7 @@ export class Verifier {
     // Shown only where the directory binds chains, or the full check would have refused the passport.
     const parties = (passport.chain_parties ?? []).map((q) => parseChecked(dec(q.claims)));
     const recheck = (status: StatusFields, t: number): Verdict => {
+      if (!isClock(t)) { noClock("recheck", t); return invalid("schema_violation"); }
       const b: PresentedBundle = { ...passport, ...status };
       if (this.currency) return this.verify(b, t); // it compares fresh heads across presentations
       try {
@@ -1630,6 +1662,7 @@ export class Verifier {
    *  registrars: the statement names and was signed by `gateKey`, and it is logged under a checkpoint the
    *  registrar's log key signed. Never throws. */
   verifyHeadReceipt(receipt: WireHeadReceipt, gateKey: Uint8Array, now: number): HeadVerdict {
+    if (!isClock(now)) { noClock("verifyHeadReceipt", now); return { verdict: "invalid", reason: "schema_violation" }; }
     try {
       return { verdict: "valid", statement: verifyHeadReceiptInner(receipt, this.anchors, this.revokedDelegates, gateKey, now) };
     } catch (e) {
@@ -1651,6 +1684,7 @@ export class Verifier {
    *  A valid issuer answer says who answers for the ISSUER; it says nothing about the agent the token names. Take
    *  the key from the issuer, never from a link, and find the link by that key, never by the issuer's name. */
   verifyLink(link: WireLink, presentedKey: Uint8Array, now: number, capability?: string, issuer?: string): LinkVerdict {
+    if (!isClock(now)) { noClock("verifyLink", now); return { verdict: "invalid", reason: "schema_violation" }; }
     try {
       return { verdict: "valid", ...verifyLinkInner(link, this.anchors, this.revokedDelegates, presentedKey, now, this.freshness, capability, issuer) };
     } catch (e) {
@@ -1901,6 +1935,7 @@ export type DirectoryAcceptance =
 
 /** {@link verifyDirectory}, then refuse an authentic directory whose epoch is below `minEpoch`. */
 export function verifyDirectoryAtLeast(d: WireDirectory, rootEd25519: Uint8Array, rootSlh: Uint8Array, minEpoch: number): DirectoryAcceptance {
+  if (!(Number.isSafeInteger(minEpoch) && minEpoch >= 0)) throw new Error(`verifyDirectoryAtLeast: minEpoch must be a whole number, 0 or more. ${givenAs(minEpoch)} was given.`);
   const acc = verifyDirectory(d, rootEd25519, rootSlh);
   if (acc === null) return { ok: false, refusal: "unauthentic" };
   if (acc.epoch < minEpoch) return { ok: false, refusal: "rollback", epoch: acc.epoch, floor: minEpoch };
@@ -1939,7 +1974,7 @@ export function verifyLogCheckpoint(
  *  directory; it refuses anything older than what it already accepted. A restart starts again from `minEpoch` —
  *  persisting the floor across restarts is the deployment's job. */
 export function createDirectoryHolder(o: { rootEd25519: Uint8Array; rootSlh: Uint8Array; minEpoch?: number }) {
-  if (o.minEpoch !== undefined && o.minEpoch !== null && !(Number.isSafeInteger(o.minEpoch) && o.minEpoch >= 0))
+  if (o.minEpoch !== undefined && !(Number.isSafeInteger(o.minEpoch) && o.minEpoch >= 0))
     throw new Error(`createDirectoryHolder: minEpoch must be a whole number, 0 or more. ${givenAs(o.minEpoch)} was given.`);
   let floor = o.minEpoch ?? 0;
   return {

@@ -21,8 +21,8 @@ test("a policy name the verifier does not know stops the start, and the sentence
     [{ deny: [7] }, /policy\.deny\[0\] is 7 \(a number\), and that can match no passport/],
     [{ maxDirectoryAgeS: "60" }, /policy\.maxDirectoryAgeS must be a whole number of seconds/],
     [{ maxDirectoryAgeS: -1 }, /policy\.maxDirectoryAgeS must be a whole number of seconds/],
-    [["deny"], /policy must be an object/],
-    ["deny", /policy must be an object/],
+    [["deny"], /policy must be a plain object/],
+    ["deny", /policy must be a plain object/],
   ]) {
     assert.throws(() => make(policy), says, JSON.stringify(policy));
     // under a directory that does not verify too: the policy is wrong whatever the directory is

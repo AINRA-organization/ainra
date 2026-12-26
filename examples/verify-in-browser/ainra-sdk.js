@@ -6089,8 +6089,11 @@ function verifyPresentation(args) {
     return { ok: false, reason: "presentation_sig_invalid" };
   if (bodyNotAtHand(args.req.headers, args.req.body)) return { ok: false, reason: "presentation_sig_invalid" };
   const created = Number(createdRaw);
+  const maxAge = args.maxAgeSecs ?? MAX_AGE_SECS;
+  const number = (x) => typeof x === "number" && Number.isFinite(x) && x >= 0;
+  if (!number(args.now) || !number(maxAge) || !Number.isFinite(created)) return { ok: false, reason: "presentation_stale" };
   const age = args.now - created;
-  if (age > (args.maxAgeSecs ?? MAX_AGE_SECS) || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
+  if (age > maxAge || -age > MAX_FUTURE_SECS) return { ok: false, reason: "presentation_stale" };
   if (hasBody) {
     const expected = contentDigest(body);
     if (headerValue(args.req.headers, "content-digest") !== expected)
@@ -6260,6 +6263,7 @@ function params(rest) {
   return out;
 }
 function verifyWimseRequest(args) {
+  if (!(typeof args.now === "number" && Number.isFinite(args.now) && args.now >= 0)) return { ok: false, reason: "presentation_stale" };
   const v = args.verifier.verify(args.bundle, args.now);
   if (v.verdict !== "valid") return { ok: false, reason: v.reason };
   const passport = passportOf(args.bundle);
@@ -6706,6 +6710,7 @@ function verifyCheckpointSig(logRootKey, cp, sig, now) {
 var SCOPE_DELTA = "delta-countersign";
 var SCOPE_FRESH_HEAD = "fresh-head";
 function verifyDelegateCert(cert, rootKey, now, scope) {
+  if (!isClock(now)) return false;
   let certMsg;
   try {
     certMsg = new TextEncoder().encode(
@@ -6721,6 +6726,7 @@ function verifyDelegateCert(cert, rootKey, now, scope) {
   return true;
 }
 function freshnessStale(freshness, now, issuedAt) {
+  if (!isClock(now)) return true;
   const max = FRESHNESS_MAX[freshness];
   if (max === void 0) return true;
   if (issuedAt > now) return true;
@@ -6737,6 +6743,7 @@ function freshHeadSigningBytes(h) {
   );
 }
 function verifyDelta(d, registrarPub, rootKey, cert, now) {
+  if (!isClock(now)) return "stale_status";
   if (d.seq !== d.fromSeq + 1 || d.seq === 0) return "stale_status";
   for (let i = 1; i < d.idx.length; i++) if (!(d.idx[i - 1] < d.idx[i])) return "stale_status";
   let msg;
@@ -6774,6 +6781,7 @@ function verify(pres, anchors) {
   }
 }
 function verifyInner(pres, anchors) {
+  if (!isClock(pres.now)) throw new Reject("schema_violation");
   const p = parseChecked(pres.claims);
   const registrar = parseDidRegistrar(p.iss);
   if (registrar === null) throw new Reject("name_malformed");
@@ -7079,12 +7087,22 @@ function authenticateCurrency(info, bundle, now, seqSeen, revokedDelegates) {
   if (seen !== void 0 && head.seq < seen) throw new Reject("stale_status");
   seqSeen.set(head.uri, seen === void 0 ? head.seq : Math.max(seen, head.seq));
 }
+function isClock(now) {
+  return typeof now === "number" && Number.isFinite(now) && now >= 0;
+}
+var saidNoClock = false;
+function noClock(where, now) {
+  if (saidNoClock) return;
+  saidNoClock = true;
+  console.error(`ainra: ${where} was given a time that is no number (${givenAs(now)}), and refuses. Give it the time in seconds, a number, as Date.now() / 1000 is.`);
+}
 function givenAs(v) {
   if (v === null || v === void 0) return "nothing";
   if (typeof v === "string") return `${JSON.stringify(v.length > 60 ? `${v.slice(0, 60)}\u2026` : v)} (text)`;
   if (typeof v === "number" || typeof v === "bigint") return `${String(v)} (a number)`;
   if (typeof v === "boolean") return String(v);
   if (typeof v === "function") return "a function";
+  if (typeof v.then === "function") return "a promise";
   return Array.isArray(v) ? "a list" : "an object";
 }
 function denyEntryNamesSomething(e) {
@@ -7094,24 +7112,28 @@ function denyEntryNamesSomething(e) {
   return p.length === 4 && p[0] === "ainra" && validateLabel(p[1]) && validateLabel(p[2]) && validateLabel(p[3]);
 }
 function policySettings(where, policy) {
-  if (policy === void 0 || policy === null) return {};
-  if (typeof policy !== "object" || Array.isArray(policy)) throw new Error(`${where}: policy must be an object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
-  for (const k in policy) {
+  if (policy === void 0) return {};
+  if (policy === null || typeof policy !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(policy)))
+    throw new Error(`${where}: policy must be a plain object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
+  for (const k of Object.getOwnPropertyNames(policy)) {
     if (k === "deny" || k === "maxDirectoryAgeS") continue;
     const own = ["freshness", "currency", "audience"].includes(k) ? ` "${k}" is an argument of the verifier itself.` : "";
     throw new Error(`${where}: "${k}" is no policy option. A policy knows: deny, maxDirectoryAgeS.${own}`);
   }
   const { deny, maxDirectoryAgeS } = policy;
   const out = {};
-  if (deny !== void 0 && deny !== null) {
+  if (deny !== void 0) {
     if (!Array.isArray(deny)) throw new Error(`${where}: policy.deny must be a list of registrar ids, lineages or exact names. ${givenAs(deny)} was given.`);
-    deny.forEach((e, i) => {
+    const entries = [];
+    for (let i = 0; i < deny.length; i++) {
+      const e = deny[i];
       if (typeof e !== "string" || !denyEntryNamesSomething(e))
         throw new Error(`${where}: policy.deny[${i}] is ${givenAs(e)}, and that can match no passport. An entry is a registrar id (registrar-07), a lineage (ainra:registrar-07:acme:billing) or an exact name (ainra:registrar-07:acme:billing@1.0.0), in lower case.`);
-    });
-    out.deny = [...deny];
+      entries.push(e);
+    }
+    out.deny = entries;
   }
-  if (maxDirectoryAgeS !== void 0 && maxDirectoryAgeS !== null) {
+  if (maxDirectoryAgeS !== void 0) {
     if (!(Number.isSafeInteger(maxDirectoryAgeS) && maxDirectoryAgeS >= 0))
       throw new Error(`${where}: policy.maxDirectoryAgeS must be a whole number of seconds, 0 or more. ${givenAs(maxDirectoryAgeS)} was given.`);
     out.maxDirectoryAgeS = maxDirectoryAgeS;
@@ -7119,10 +7141,11 @@ function policySettings(where, policy) {
   return out;
 }
 function verifierSettings(where, freshness, currency, audience, policy) {
-  const f = freshness ?? "F2", c = currency ?? false, a = audience ?? "";
+  const f = freshness === void 0 ? "F2" : freshness, c = currency === void 0 ? false : currency, a = audience ?? "";
   if (f !== "F1" && f !== "F2" && f !== "F3") throw new Error(`${where}: freshness must be "F1", "F2" or "F3". ${givenAs(f)} was given.`);
   if (c !== true && c !== false) throw new Error(`${where}: currency must be true or false. ${givenAs(c)} was given.`);
-  if (typeof a !== "string") throw new Error(`${where}: audience must be text, the address this service is known by. ${givenAs(a)} was given.`);
+  if (typeof a !== "string" || a !== "" && a.trim() === "")
+    throw new Error(`${where}: audience must be text, the address this service is known by, and not blank. ${givenAs(a)} was given.`);
   return { freshness: f, currency: c, audience: a, policy: policySettings(where, policy) };
 }
 function denyMatches(e, sub) {
@@ -7132,6 +7155,7 @@ function denyMatches(e, sub) {
 }
 function applyGatePolicy(v, sub, directoryIssuedAt, now, policy) {
   if (v.verdict !== "valid") return v;
+  if (!isClock(now)) return invalid("schema_violation");
   if (policy.maxDirectoryAgeS !== void 0 && now > directoryIssuedAt + policy.maxDirectoryAgeS) return invalid("denied_by_policy");
   if ((policy.deny ?? []).some((e) => denyMatches(e, sub))) return invalid("denied_by_policy");
   return v;
@@ -7191,6 +7215,10 @@ var Verifier = class _Verifier {
    * authenticates the presented status list against the registrar's directory status key before trusting any bit.
    * The presenter cannot dictate any of these. Never throws. */
   verify(bundle, now) {
+    if (!isClock(now)) {
+      noClock("verify", now);
+      return invalid("schema_violation");
+    }
     try {
       bundleShape(bundle);
       const p = parseChecked(dec(bundle.claims));
@@ -7220,6 +7248,10 @@ var Verifier = class _Verifier {
    *  `Verifier`: hold the passport again with that one. The running copy's proof is made per request and is not looked
    *  at again; its credential's own end is the caller's to enforce. In currency mode every look is a full check. */
   hold(bundle, now) {
+    if (!isClock(now)) {
+      noClock("hold", now);
+      return { verdict: "invalid", reason: "schema_violation" };
+    }
     let copy;
     try {
       copy = structuredClone(bundle);
@@ -7235,6 +7267,10 @@ var Verifier = class _Verifier {
     const cert = signed.mode === "delegate" && info.distrustRoot === void 0 ? signed.cert : null;
     const parties = (passport.chain_parties ?? []).map((q) => parseChecked(dec(q.claims)));
     const recheck = (status, t) => {
+      if (!isClock(t)) {
+        noClock("recheck", t);
+        return invalid("schema_violation");
+      }
       const b = { ...passport, ...status };
       if (this.currency) return this.verify(b, t);
       try {
@@ -7279,6 +7315,10 @@ var Verifier = class _Verifier {
    *  registrars: the statement names and was signed by `gateKey`, and it is logged under a checkpoint the
    *  registrar's log key signed. Never throws. */
   verifyHeadReceipt(receipt, gateKey, now) {
+    if (!isClock(now)) {
+      noClock("verifyHeadReceipt", now);
+      return { verdict: "invalid", reason: "schema_violation" };
+    }
     try {
       return { verdict: "valid", statement: verifyHeadReceiptInner(receipt, this.anchors, this.revokedDelegates, gateKey, now) };
     } catch (e) {
@@ -7299,6 +7339,10 @@ var Verifier = class _Verifier {
    *  A valid issuer answer says who answers for the ISSUER; it says nothing about the agent the token names. Take
    *  the key from the issuer, never from a link, and find the link by that key, never by the issuer's name. */
   verifyLink(link, presentedKey, now, capability, issuer) {
+    if (!isClock(now)) {
+      noClock("verifyLink", now);
+      return { verdict: "invalid", reason: "schema_violation" };
+    }
     try {
       return { verdict: "valid", ...verifyLinkInner(link, this.anchors, this.revokedDelegates, presentedKey, now, this.freshness, capability, issuer) };
     } catch (e) {
@@ -7425,6 +7469,7 @@ function verifyDirectory(d, rootEd25519, rootSlh) {
   return { anchors, revokedDelegates: new Set(revNorm), epoch: d.epoch };
 }
 function verifyDirectoryAtLeast(d, rootEd25519, rootSlh, minEpoch) {
+  if (!(Number.isSafeInteger(minEpoch) && minEpoch >= 0)) throw new Error(`verifyDirectoryAtLeast: minEpoch must be a whole number, 0 or more. ${givenAs(minEpoch)} was given.`);
   const acc = verifyDirectory(d, rootEd25519, rootSlh);
   if (acc === null) return { ok: false, refusal: "unauthentic" };
   if (acc.epoch < minEpoch) return { ok: false, refusal: "rollback", epoch: acc.epoch, floor: minEpoch };
@@ -7447,7 +7492,7 @@ function verifyLogCheckpoint(d, rootEd25519, rootSlh, checkpoint, checkpointSig,
   return registrar;
 }
 function createDirectoryHolder(o) {
-  if (o.minEpoch !== void 0 && o.minEpoch !== null && !(Number.isSafeInteger(o.minEpoch) && o.minEpoch >= 0))
+  if (o.minEpoch !== void 0 && !(Number.isSafeInteger(o.minEpoch) && o.minEpoch >= 0))
     throw new Error(`createDirectoryHolder: minEpoch must be a whole number, 0 or more. ${givenAs(o.minEpoch)} was given.`);
   let floor = o.minEpoch ?? 0;
   return {

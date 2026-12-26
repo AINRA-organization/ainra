@@ -72,9 +72,9 @@ test("a limit that is no whole number stops the start: over HTTP/1.1 and HTTP/2 
   for (const kind of ["h1", "h2"]) {
     assert.equal(await ask(make({ maxBodyBytes: 1000 }), kind, { headers: withPassport, method: "POST", body }), "refused 413: schema_violation", `${kind}: a body over the limit`);
     assert.equal(await ask(make({ maxPrimeBytes: 1000 }), kind, { method: "POST", path: PRIME_PATH, body }), "refused 413: schema_violation", `${kind}: a bundle over the limit`);
-    for (const wrong of ["1mb", "1000", NaN, -1, 0, 1.5, Infinity, true]) for (const name of ["maxBodyBytes", "maxPrimeBytes"]) {
+    for (const wrong of ["1mb", "1000", NaN, -1, 1.5, Infinity, true, null]) for (const name of ["maxBodyBytes", "maxPrimeBytes"]) {
       const got = await ask(make({ [name]: wrong }), kind, { headers: withPassport, method: "POST", path: name === "maxPrimeBytes" ? PRIME_PATH : "/orders", body });
-      assert.match(got, new RegExp(`^no start: createAinraEdgeGate: ${name} must be a whole number of bytes, 1 or more\\. .* was given\\.$`), `${kind}: ${name} ${String(wrong)}: ${got}`);
+      assert.match(got, new RegExp(`^no start: createAinraEdgeGate: ${name} must be a whole number of bytes, 0 or more\\. .* was given\\.$`), `${kind}: ${name} ${String(wrong)}: ${got}`);
     }
   }
 });
@@ -91,17 +91,24 @@ test("a yes or a no is true or false, a limit is a whole number in its range, an
     ["a log that is none", { decisions: {} }, /decisions must be an object with record\(\)/],
     ["a blank audience", { audience: " " }, /audience must be text and not empty/],
     ["a prime path that is no path", { primePath: "prime" }, /primePath must be a path that begins with "\/"/],
-    ["a policy that is no object", { policy: "strict" }, /policy must be an object/],
+    ["a policy that is no object", { policy: "strict" }, /policy must be a plain object/],
+    ["a policy that is a Map", { policy: new Map([["deny", ["registrar-07"]]]) }, /policy must be a plain object/],
+    ["no policy where one was meant", { policy: null }, /policy must be a plain object/],
+    ["a deny list with a hole", { policy: { deny: [, "registrar-07"] } }, /policy\.deny\[0\] is nothing, and that can match no passport/],
+    ["a floor of nothing", { minEpoch: null }, /minEpoch must be a non-negative integer/],
+    ["currency of nothing", { currency: null }, /currency must be true or false/],
+    ["a class of nothing", { freshness: null }, /freshness must be "F1", "F2" or "F3"/],
     ["a deny that is no list", { policy: { deny: "registrar-07" } }, /policy\.deny must be a list/],
     ["a directory's age as text", { policy: { maxDirectoryAgeS: "3600" } }, /policy\.maxDirectoryAgeS must be a whole number of seconds, 0 or more\. "3600" \(text\) was given\./],
     ["a floor as text", { minEpoch: "3" }, /minEpoch must be a non-negative integer/],
     ["streams without a source", { streams: {} }, /streams\.source must be a function/],
-    ["a period as text", { streams: { source, everyMs: "10s" } }, /streams\.everyMs must be a whole number of milliseconds, 1 or more\. "10s" \(text\) was given\./],
+    ["a period as text", { streams: { source, everyMs: "10s" } }, /streams\.everyMs must be a number of milliseconds, more than 0\. "10s" \(text\) was given\./],
   ]) await assert.rejects(make(o)(), says, what);
   await assert.rejects(createAinraLinkCheck({ directory, roots, freshness: "f1" }), /createAinraLinkCheck: freshness must be "F1", "F2" or "F3"/);
   await assert.rejects(createAinraLinkCheck({ directory, roots, now: 5 }), /createAinraLinkCheck: now must be a function/);
+  await assert.rejects(createAinraLinkCheck({ directory, roots, minEpoch: null }), /minEpoch must be a non-negative integer/);
   // A store of -1 never came back from its first put: it is asked here whether it can be made, and never used.
-  for (const wrong of [-1, 0, "2", NaN, Infinity, 1.5]) {
+  for (const wrong of [-1, 0, "2", NaN, Infinity, 1.5, true]) {
     assert.throws(() => createStore({ max: wrong }), /createStore: max must be a whole number of bundles, 1 or more/, `createStore ${String(wrong)}`);
     assert.throws(() => createNonceCache({ max: wrong }), /createNonceCache: max must be a whole number of nonces, 1 or more/, `createNonceCache ${String(wrong)}`);
   }
@@ -118,7 +125,33 @@ test("every setting that was right is taken as before", async () => {
   assert.ok(createStore() && createStore({ max: 1 }) && createNonceCache() && createNonceCache({ max: 1 }));
 });
 
-test("a setting given as null has its default, like one that is left out", async () => {
-  const gate = await make({ freshness: null, store: null, nonces: null, primePath: null, maxPrimeBytes: null, maxBodyBytes: null, decisions: null, minEpoch: null, currency: null, policy: null })();
+test("null says none for what the gate holds, and is a wrong value for everything else", async () => {
+  const gate = await make({ store: null, nonces: null, decisions: null })();
   assert.equal(await ask(() => gate, "h1", { headers: withPassport }), "refused 403: presentation_unsigned");
+  assert.ok(createStore({ max: null }) && createNonceCache({ max: null }));
+});
+
+test("a clock that gives no number: no gate is made with it, and one that goes wrong later refuses every request", async () => {
+  for (const [what, clock] of [["an async clock", async () => T], ["a clock that gives nothing", () => undefined], ["NaN", () => NaN], ["text", () => "soon"], ["a Date", () => new Date(T * 1000)], ["a time before the beginning", () => -1]]) {
+    await assert.rejects(make({ now: clock })(), /createAinraEdgeGate: now\(\) must give the time in seconds, a number, as Date\.now\(\) \/ 1000 is\. .* was given back\./, what);
+    await assert.rejects(createAinraLinkCheck({ directory, roots, now: clock }), /createAinraLinkCheck: now\(\) must give the time in seconds/, what);
+  }
+  for (const kind of ["h1", "h2"]) {
+    let asked = 0;
+    assert.equal(await ask(make({ now: () => (asked++ === 0 ? T : NaN) }), kind, { headers: withPassport }), "refused 403: schema_violation", kind);
+  }
+  let asked = 0;
+  const check = await createAinraLinkCheck({ directory, roots, now: () => (asked++ === 0 ? T : NaN) });
+  assert.deepEqual(check({}, "AAAA"), { verdict: "invalid", reason: "schema_violation" });
+});
+
+test("each setting is read one time: a policy that answers differently later denies as it did when it was checked", async () => {
+  for (const kind of ["h1", "h2"]) {
+    let reads = 0;
+    const policy = { get deny() { return reads++ < 3 ? ["registrar-07"] : []; } };
+    assert.equal(await ask(make({ policy }), kind, { headers: withPassport }), "refused 403: denied_by_policy", kind);
+    assert.equal(reads, 1, "asked once");
+  }
+  // a limit of nothing is a limit: no body at all
+  assert.equal(await ask(make({ maxBodyBytes: 0 }), "h1", { headers: withPassport, method: "POST", body: "x" }), "refused 413: schema_violation");
 });

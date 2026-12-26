@@ -84,7 +84,7 @@ test("a request signed without a body and sent with one is never let in, however
   for (const kind of KINDS) for (const parser of [true, false]) {
     const where = `${kind}${parser ? ", a body parser in front" : ""}`;
     assert.match(await ask(signing(true), kind, { headers: signedWithoutBody, body: '{"pay":1000}', parser }), /^refused: /, `true, ${where}`);
-    for (const wrong of ["true", 1, "yes", "false", 0, "", {}, []]) {
+    for (const wrong of ["true", 1, "yes", "false", 0, "", {}, [], null]) {
       const got = await ask(signing(wrong), kind, { headers: signedWithoutBody, body: '{"pay":1000}', parser });
       assert.match(got, /^no start: ainraGate: requireSignature must be true or false\. .* was given\.$/, `${JSON.stringify(wrong)}, ${where}: ${got}`);
     }
@@ -123,6 +123,9 @@ test("a yes or a no is true or false, a limit is a whole number in its range, an
     ["a store that is none", () => ainraGate(v, { store: {} }), /ainraGate: store must be an object with get\(\) and put\(\)\. an object was given\./],
     ["a clock that is no function", () => ainraGate(v, { now: 5 }), /ainraGate: now must be a function\. 5 \(a number\) was given\./],
     ["no verifier", () => ainraGate(null), /ainraGate: the verifier must be a Verifier.*nothing was given/],
+    ["a verifier that is none", () => ainraGate({}), /ainraGate: the verifier must be a Verifier.*an object was given/],
+    ["a promise of a verifier", () => ainraGate(Promise.resolve(v)), /ainraGate: the verifier must be a Verifier.*a promise was given/],
+    ["a verifier that cannot read a link", () => ainraLinkGate({ verify() {}, hold() {} }, { verifiedKey: () => null, source }), /ainraLinkGate: the verifier must be a Verifier/],
     ["prime without a store", () => ainraPrime(v, {}), /ainraPrime: store must be an object with get\(\) and put\(\)/],
     ["a link gate without a source", () => ainraLinkGate(v, { verifiedKey: () => null }), /ainraLinkGate: source must be a function/],
     ["a store of text", () => createPresentationStore({ max: "2" }), /createPresentationStore: max must be a whole number of bundles, 1 or more\. "2" \(text\) was given\./],
@@ -135,25 +138,77 @@ test("a yes or a no is true or false, a limit is a whole number in its range, an
     ["the policy where the audience stands", () => V("F2", false, { deny: ["registrar-07"] }), /audience must be text/],
     ["a directory's age as text", () => V("F2", false, "", { maxDirectoryAgeS: "3600" }), /policy\.maxDirectoryAgeS must be a whole number of seconds, 0 or more\. "3600" \(text\) was given\./],
     ["a deny that is no list", () => V("F2", false, "", { deny: "registrar-07" }), /policy\.deny must be a list/],
-    ["a policy that is no object", () => V("F2", false, "", "strict"), /policy must be an object/],
+    ["a policy that is no object", () => V("F2", false, "", "strict"), /policy must be a plain object/],
+    ["a policy that is a Map", () => V("F2", false, "", new Map([["deny", ["registrar-07"]]])), /policy must be a plain object/],
+    ["no policy where one was meant", () => V("F2", false, "", null), /policy must be a plain object/],
+    ["a deny list with a hole", () => V("F2", false, "", { deny: [, "registrar-07"] }), /policy\.deny\[0\] is nothing, and that can match no passport/],
+    ["a blank audience", () => V("F2", false, " "), /audience must be text.*not blank/],
+    ["a class of nothing", () => V(null), /freshness must be "F1", "F2" or "F3"/],
+    ["currency of nothing", () => V("F2", null), /currency must be true or false/],
     ["a floor that is no number", () => createDirectoryHolder({ rootEd25519: new Uint8Array(32), rootSlh: new Uint8Array(32), minEpoch: NaN }), /createDirectoryHolder: minEpoch must be a whole number, 0 or more/],
     ["streams without a source", () => ainraGate(v, { streams: {} }), /ainraGate: streams\.source must be a function/],
-    ["a period as text", () => ainraGate(v, { streams: { source, everyMs: "10s" } }), /ainraGate: streams\.everyMs must be a whole number of milliseconds, 1 or more\. "10s" \(text\) was given\./],
-    ["a period of nothing", () => ainraLinkGate(v, { verifiedKey: () => null, source, streams: { everyMs: 0 } }), /ainraLinkGate: streams\.everyMs must be a whole number of milliseconds/],
+    ["a period as text", () => ainraGate(v, { streams: { source, everyMs: "10s" } }), /ainraGate: streams\.everyMs must be a number of milliseconds, more than 0\. "10s" \(text\) was given\./],
+    ["a period of nothing", () => ainraLinkGate(v, { verifiedKey: () => null, source, streams: { everyMs: 0 } }), /ainraLinkGate: streams\.everyMs must be a number of milliseconds, more than 0/],
   ]) assert.throws(make, says, what);
 });
 
 test("every setting that was right is taken as before", () => {
   const V = (...a) => Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh, ...a), v = V(), store = createPresentationStore({ max: 2 });
   const source = () => ({ index: { links: [] }, status: {} }), now = () => NOW, quiet = () => {};
-  for (const a of [[], ["F1"], ["F3", true, "https://shop.example", { deny: ["registrar-08"], maxDirectoryAgeS: 0 }], [undefined, undefined, undefined, undefined], [null, null, null, null]]) assert.ok(V(...a));
+  for (const a of [[], ["F1"], ["F3", true, "https://shop.example", { deny: ["registrar-08"], maxDirectoryAgeS: 0 }], [undefined, undefined, undefined, undefined], ["F2", false, null]]) assert.ok(V(...a));
   for (const o of [undefined, {}, { requireSignature: false }, { requireSignature: true, seenNonce: () => false, store, now, header: "x-passport", popHeader: "x-pop", onDeny: quiet },
-    { requireSignature: undefined, store: undefined, now: null }]) assert.equal(typeof ainraGate(v, o), "function");
-  assert.equal(typeof ainraGate(v, { streams: { source: () => ({}), everyMs: 1000, onCut: quiet } }), "function");
+    { requireSignature: undefined, store: undefined, now: null, seenNonce: null, onDeny: null }]) assert.equal(typeof ainraGate(v, o), "function");
+  assert.equal(typeof ainraGate(v, { streams: { source: () => ({}), everyMs: 1000.5, onCut: quiet } }), "function");
   assert.equal(typeof ainraLinkGate(v, { verifiedToken: () => null, source, streams: { everyMs: 20 } }), "function");
-  assert.equal(typeof ainraGate(() => v), "function");
+  assert.equal(typeof ainraGate(() => v), "function"); // a function that returns the current verifier, since 0.11
   assert.equal(typeof ainraPrime(v, { store, now, onDeny: quiet }), "function");
   assert.equal(typeof ainraLinkGate(v, { verifiedKey: () => null, source, capability: () => undefined, now, onDeny: quiet }), "function");
   assert.ok(createPresentationStore() && createPresentationStore({ max: 1 }) && createPresentationStore({ max: null }));
   assert.equal(createDirectoryHolder({ rootEd25519: new Uint8Array(32), rootSlh: new Uint8Array(32), minEpoch: 3 }).floor(), 3);
+});
+
+test("a clock that gives no number: no gate is made with it, and one that goes wrong later refuses every request", async () => {
+  const V = (...a) => Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh, ...a), v = V();
+  const header = { "x-ainra-passport": u(JSON.stringify(passport)) }, tenYears = NOW + 10 * 366 * 86400, source = () => ({ index: { links: [] }, status: {} });
+  // The control: at its own time the passport is let in, and ten years on it is refused by name.
+  assert.match(await ask(() => ainraGate(v, { now: () => NOW }), "h2", { headers: header, method: "GET" }), /^LET IN/);
+  assert.equal(await ask(() => ainraGate(v, { now: () => tenYears }), "h1", { headers: header, method: "GET" }), "refused: expired");
+  // Each of these made every comparison of time answer "no": the passport was let in ten years after its end.
+  for (const [what, clock] of [["an async clock", async () => tenYears], ["a clock that gives nothing", () => undefined], ["NaN", () => NaN], ["text", () => "soon"],
+    ["a Date", () => new Date(tenYears * 1000)], ["the time as text", () => String(tenYears)], ["a time before the beginning", () => -1], ["no end", () => Infinity]]) {
+    for (const kind of ["h1", "h2"]) {
+      const got = await ask(() => ainraGate(v, { now: clock }), kind, { headers: header, method: "GET" });
+      assert.match(got, /^no start: ainraGate: now\(\) must give the time in seconds, a number, as Date\.now\(\) \/ 1000 is\. .* was given back\.$/, `${what}, ${kind}: ${got}`);
+    }
+    assert.throws(() => ainraPrime(v, { store: createPresentationStore(), now: clock }), /ainraPrime: now\(\) must give the time in seconds/, what);
+    assert.throws(() => ainraLinkGate(v, { verifiedKey: () => null, source, now: clock }), /ainraLinkGate: now\(\) must give the time in seconds/, what);
+    assert.equal(checkRequest(v, passport, { now: clock }).reason, "schema_violation", `checkRequest, ${what}`);
+  }
+  // A clock that was right at the start and gives no number afterwards.
+  for (const kind of ["h1", "h2"]) {
+    let asked = 0;
+    assert.equal(await ask(() => ainraGate(v, { now: () => (asked++ === 0 ? NOW : NaN) }), kind, { headers: header, method: "GET" }), "refused: schema_violation", kind);
+  }
+  // A fraction is a time: Date.now() / 1000 is one.
+  assert.match(await ask(() => ainraGate(v, { now: () => NOW + 0.5 }), "h1", { headers: header, method: "GET" }), /^LET IN/);
+});
+
+test("each setting is read one time, from the settings and from what they were made of, and nothing else stops a start", () => {
+  const V = (...a) => Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh, ...a), v = V(), store = createPresentationStore();
+  let reads = 0;
+  const twice = { get requireSignature() { return reads++ === 0; }, store, now: () => NOW };
+  const gate = ainraGate(believes, twice);
+  assert.equal(reads, 1, "asked once: a setting that answers differently the second time is not asked a second time");
+  const res = { setHeader() {}, status(c) { this.code = c; return this; }, json() {} };
+  gate({ headers: { "x-ainra-passport": u(JSON.stringify(copy)) }, method: "GET", url: "/" }, res, () => { res.code = 200; });
+  assert.equal(res.code, 403, "and the first answer is the one that counts: the signature is asked for");
+  // one object for the gate and for prime, as an application keeps its settings
+  const shared = { store, requireSignature: true, now: () => NOW };
+  assert.equal(typeof ainraGate(v, shared), "function");
+  assert.equal(typeof ainraPrime(v, shared), "function");
+  // what somebody added to Object.prototype is not this gate's setting
+  Object.prototype.extend = () => {};
+  try { assert.equal(typeof ainraGate(v, { now: () => NOW }), "function"); } finally { delete Object.prototype.extend; }
+  assert.ok(createPresentationStore({ max: null }), "null says none for what a gate holds, as it did");
+  assert.throws(() => ainraGate(v, null), /ainraGate: its settings must be an object/);
 });

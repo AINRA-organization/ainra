@@ -16,6 +16,7 @@ streaming-safe. No telemetry.
 
 from __future__ import annotations
 
+import inspect
 import json
 import time
 
@@ -131,9 +132,11 @@ class AinraGate:
                  store: PresentationStore | None = None, prime_path: str = PRIME_PATH, decisions=None,
                  streams: Streams | None = None, max_body: int = 1 << 20, max_prime: int = 1 << 18) -> None:
         where = "AinraGate"
-        S.a_verifier(where, verifier)
-        self.max_body = S.whole_number(where, "max_body", max_body, 1, "bytes") or (1 << 20)
-        self.max_prime = S.whole_number(where, "max_prime", max_prime, 1, "bytes") or (1 << 18)
+        S.a_verifier(where, verifier, ("verify",))
+        limit = S.whole_number(where, "max_body", max_body, 0, "bytes")
+        self.max_body = (1 << 20) if limit is None else limit
+        limit = S.whole_number(where, "max_prime", max_prime, 0, "bytes")
+        self.max_prime = (1 << 18) if limit is None else limit
         if streams is not None and not isinstance(streams, Streams):
             raise ValueError(f"{where}: streams must be an ainra.stream.Streams. {S.given_as(streams)} was given.")
         if streams is not None and not callable(streams.source):
@@ -160,6 +163,7 @@ class AinraGate:
             self._now = now
         else:
             self._now = lambda: int(now)
+        S.clock_at_start(where, self._now)
 
     def _record(self, scope, headers, bundle, verdict, reason, now) -> None:
         _record_decision(self.decisions, scope, headers, bundle, verdict, reason, now)
@@ -179,6 +183,11 @@ class AinraGate:
 
         headers = _fields(scope)
         now = self._now()
+        if not S.is_clock(now):  # whatever the clock gave at the start: nothing can be checked against this, and nothing is
+            if inspect.iscoroutine(now):
+                now.close()
+            await _deny(refuse, "schema_violation", b"{}")
+            return
         body = b""
 
         # ── send once (D-065): verify in full, keep the stable part, answer with its digest ─────────────────────
@@ -426,7 +435,7 @@ class AinraLinkGate:
         if (verified_key is None) == (verified_token is None):
             raise ValueError("AinraLinkGate: give verified_key or verified_token, one of them")
         where = "AinraLinkGate"
-        S.a_verifier(where, verifier)
+        S.a_verifier(where, verifier, ("verify_link",))
         for name, value in (("verified_key", verified_key), ("verified_token", verified_token), ("source", source), ("capability", capability)):
             S.a_callable(where, name, value)
         if source is None:
@@ -442,6 +451,7 @@ class AinraLinkGate:
         self.app, self.verifier, self.verified_key, self.source = app, verifier, verified_key, source
         self.capability, self.decisions = capability, decisions
         self._now = (lambda: int(time.time())) if now is None else (now if callable(now) else (lambda: int(now)))
+        S.clock_at_start("AinraLinkGate", self._now)
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") == "lifespan":  # the server starting and stopping: no request, nobody to check
@@ -452,6 +462,11 @@ class AinraLinkGate:
 
         headers = _fields(scope)
         now = self._now()
+        if not S.is_clock(now):  # as in the passport gate: no clock, no check
+            if inspect.iscoroutine(now):
+                now.close()
+            await _deny_link(refuse, "schema_violation")
+            return
         # issuer None: the key signed the request. A string: it signed a token naming this issuer (D-110).
         key, issuer = None, None
         try:
