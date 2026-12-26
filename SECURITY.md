@@ -447,9 +447,10 @@ one it does not know stops it with exit 2. The tests ask real servers over HTTP/
 is HIGH: a published gate accepted something it should refuse.
 
 **What it does not fix.** It checks what kind of thing a setting is. It cannot know what you meant, and
-`requireSignature: false` is taken as written. A name that is not known still passes in `createDecisionLog`,
-`createDirectoryHolder`, `verifyPresentation`, the MCP tool `ainra_verify` and the pilot's flags. The packages of 0.10.5
-check no names, apart from what Python itself refuses.
+`requireSignature: false` is taken as written. A name that is not known still passes in the places we know:
+`createDecisionLog`, `createDirectoryHolder`, `verifyPresentation`, `verifyWimseRequest`, the MCP tool `ainra_verify`,
+the pilot's flags and the other commands of `ainra`. The packages of 0.10.5 check no names, apart from what Python
+itself refuses.
 
 **What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge`, `@ainra/sdk` and the Python package `ainra` to
 0.10.5, or to 0.11.2 on the newest line. Before you upgrade a service, install 0.10.5 in a test and make your gate there
@@ -490,8 +491,8 @@ still never throws. A gate asks the clock it was given once at its start, and is
 asks again at each request and refuses the request if the clock gives none then. The Python package refuses `nan` in the
 same way. Two things beside the packages had the same mistake and are mended with them: `provePersonhood` in
 `kits/personhood` took a binding of any age without a clock, and the command `ainra verify` checked a trial registrar
-for 21 April 2026, the day everything in one is dated, and did not say so. By our runbook the class is HIGH: a published
-verifier accepted something it should refuse.
+for 21 April 2026 when it was given no time, and did not say so. By our runbook the class is HIGH: a published verifier
+accepted something it should refuse.
 
 **What it does not fix.** A wrong time that is a number is taken as it is. A clock that runs an hour behind can let a
 passport in for an hour after it ended. And the reason does not say whose fault a refusal is: `schema_violation` is
