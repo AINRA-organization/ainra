@@ -91,7 +91,11 @@ const verify = (bytes, sig, pub) => verifyReason(bytes, sig, pub) === null;
 // `mode` matters: without it writeFileSync lands at the umask default (0644 here), which is how M28 measured a
 // world-readable agent key on a shared host. Secrets pass 0o600 explicitly.
 const save = (p, o, mode) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof o === 'string' ? o : JSON.stringify(o, null, 2), mode ? { mode } : undefined); if (mode) { try { fs.chmodSync(p, mode); } catch {} } };
-const load = p => JSON.parse(fs.readFileSync(p, 'utf8'));
+// A file that is no JSON is said to be that, and nothing of it is printed: Node's own error quotes the text as it stands,
+// so up to 0.4.0 a line break in it could put a line "✓ VALID" on the screen. `answer()` at the end catches this.
+class BadFile extends Error {}
+const parse = (text, what) => { try { return JSON.parse(text); } catch { throw new BadFile(`${shown(what)} is not JSON`); } };
+const load = p => parse(fs.readFileSync(p, 'utf8'), path.basename(p));
 const exists = p => fs.existsSync(p);
 const die = m => { console.error('✗ ' + m); process.exit(1); };
 // Text out of a passport file, as it may be printed. A passport can come from anyone (`ainra verify some.json`), and
@@ -100,9 +104,26 @@ const die = m => { console.error('✗ ' + m); process.exit(1); };
 // printable ASCII is printed as its \uXXXX escape. The verdict and the exit code never depended on this.
 const shown = v => String(v).replace(/[^\x20-\x7e]/gu, c => c.split('').map(h => '\\u' + h.charCodeAt(0).toString(16).padStart(4, '0')).join(''));
 
+// The same for an answer in JSON: the value is unchanged, and what a file wrote is in it with its \uXXXX escapes.
+const asJson = o => JSON.stringify(o, null, 2).replace(/[^\n\x20-\x7e]/gu, shown);
+
+/* ---------- what a file must look like before anything in it is used ---------- */
+const NAME = /^ainra:([a-z0-9-]+):([a-z0-9-]+):([a-z0-9-]+)@([0-9]+(?:\.[0-9]+){0,2})$/;
+const isText = v => typeof v === 'string';
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const isName = v => isText(v) && NAME.test(v);
+// The name of a file in a folder of ours, and never a path: no slash, and no dot at the front.
+const isFileName = v => isText(v) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(v);
+const isKey = v => isText(v) || isObj(v); // text is a key or a signature from before the hybrid suite
+const missing = (o, want) => !isObj(o) ? 'its content' : Object.keys(want).find(k => !want[k](o[k])) || null;
+const passportProblem = doc => missing(doc, { type: v => v === 'agent-passport', name: isText, serial: isText, registrar: isText, tier: isText,
+  operator: v => isObj(v) && isText(v.name), authority: isObj, validity: isObj, key: v => isObj(v) && isKey(v.pub), registrar_sig: isKey,
+  registrar_cert: v => isObj(v) && v.type === 'registrar-cert' && isText(v.registrar) && isKey(v.pub),
+  log: v => isObj(v) && Number.isSafeInteger(v.seq) && isText(v.hash) });
+
 /* ---------- name grammar: ainra:registrar:operator:lineage@version ---------- */
 function parseName(n) {
-  const m = /^ainra:([a-z0-9-]+):([a-z0-9-]+):([a-z0-9-]+)@([0-9]+(?:\.[0-9]+){0,2})$/.exec(n);
+  const m = NAME.exec(n);
   if (!m) die(`invalid name "${n}" — expected ainra:registrar:operator:lineage@version`);
   return { registrar: m[1], operator: m[2], lineage: m[3], version: m[4] };
 }
@@ -113,7 +134,7 @@ function logAppend(type, subject, extra = {}) {
   let seq = 0, prev = '0'.repeat(64);
   if (exists(logPath)) {
     const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n');
-    const last = JSON.parse(lines[lines.length - 1]);
+    const last = parse(lines[lines.length - 1], 'log.jsonl');
     seq = last.seq + 1; prev = last.hash;
   }
   const body = { seq, ts: now(), type, subject, ...extra, prev };
@@ -136,10 +157,11 @@ function checkpoint(size, head) {
   }
   save(P('log', 'checkpoint.json'), { ...body, root_id: root.id, root_sig: rootSig, witness_sigs: witnessSigs });
 }
+const readLog = () => fs.readFileSync(P('log', 'log.jsonl'), 'utf8').trim().split('\n').map(l => parse(l, 'log.jsonl'));
 function logVerify(quiet = false) {
   const logPath = P('log', 'log.jsonl');
   if (!exists(logPath)) die('no log yet');
-  const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse);
+  const lines = readLog();
   let prev = '0'.repeat(64);
   for (const leaf of lines) {
     const { hash, ...body } = leaf;
@@ -153,9 +175,10 @@ function logVerify(quiet = false) {
   if (cp.head !== prev || cp.size !== lines[lines.length - 1].seq) die('checkpoint stale');
   if (!verify(bytes, cp.root_sig, root.pub)) die('checkpoint root signature invalid (or Ed25519-only — alg_downgrade)');
   let okW = 0;
-  for (const w of cp.witness_sigs) {
-    const wpub = load(P('witness', w.witness + '.pub'));
-    if (verify(bytes, w.sig, wpub)) okW++;
+  // The names stand in a file and are no part of what is signed: each is a witness's plain name, and counts one time.
+  for (const [i, w] of cp.witness_sigs.entries()) {
+    if (!isFileName(w.witness) || cp.witness_sigs.findIndex(x => x.witness === w.witness) !== i || !exists(P('witness', w.witness + '.pub'))) continue;
+    if (verify(bytes, w.sig, load(P('witness', w.witness + '.pub')))) okW++;
   }
   if (!quiet) console.log(`✓ log intact — ${lines.length} entries · head ${prev.slice(0,12)}… · checkpoint signed by root · witnesses ${okW}/${cp.witness_sigs.length} ✓ (local)`);
   return { entries: lines.length, witnessesOk: okW, witnesses: cp.witness_sigs.length, head: prev };
@@ -170,9 +193,11 @@ function saveStatusList(revoked) {
   const sig = sign(Buffer.from(cjson(body)), load(P('root', 'root.key')));
   save(P('log', 'revocations.json'), { ...body, sig });
 }
+// The root signs other things as well: a checkpoint of the log in this file's place names nobody, so the type is asked.
 function statusValid(sl, rootPub) {
+  if (!isObj(sl) || sl.type !== 'status-list' || !Array.isArray(sl.revoked)) return false;
   const { sig, ...body } = sl;
-  return sig && verify(Buffer.from(cjson(body)), sig, rootPub);
+  return !!sig && verify(Buffer.from(cjson(body)), sig, rootPub);
 }
 
 /* ---------- commands ---------- */
@@ -214,6 +239,7 @@ function cmdIssue(name, opts) {
   const regCert = load(path.join(regDir, 'cert.json'));
   const agentKey = genKey();
   const serial = opts.serial || ('AP-' + hex(crypto.randomBytes(3)).toUpperCase().replace(/^(.{4})/, '$1-'));
+  if (!isFileName(serial) || isCopysFile(serial + '.json')) die(`serial "${shown(serial)}" cannot name a file: letters, digits, ".", "_" and "-", and it does not end in .instance or .pop`);
   const passport = {
     type: 'agent-passport', v: 1, fmt: opts.legacy ? 1 : 2, serial, name, // fmt 1 = legacy Ed25519-only (drill), fmt 2 = hybrid
     lineage: n.lineage, version: n.version,
@@ -236,14 +262,51 @@ function cmdIssue(name, opts) {
   console.log(`  registered in root log #${String(leaf.seq).padStart(6,'0')} · file ${P('passports', serial + '.json')}`);
   return doc;
 }
-function findPassport(ref) {
+/* ---------- which passports this folder holds, and which of them are its own ----------
+   Up to 0.4.0 every .json file under passports/ was taken for a passport, and one whose name is a path was read from
+   there. A copy's credential and its proof lie in the same folder, and whoever presents them writes what stands in them:
+   an agent that was switched off put its old passport there under another serial, and `instance verify` found that one.
+   `revoke` and `migrate` looked for passports in the same way. Now a passport is what lies in <its own serial>.json. */
+const isCopysFile = f => /\.(instance|pop)\.json$/i.test(f);
+function passportsHere() {
   const dir = P('passports');
-  if (!exists(dir)) die('no passports issued yet');
-  if (ref.endsWith('.json') && exists(ref)) return load(ref);
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
-  for (const f of files) { const d = load(path.join(dir, f)); if (d.name === ref || d.serial === ref) return d; }
-  die(`no passport found for "${shown(ref)}"`);
+  if (!exists(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith('.json') && isFileName(f) && !isCopysFile(f)).sort().flatMap(f => {
+    let d; try { d = load(path.join(dir, f)); } catch { return []; } // no JSON, so no passport, and no reason to stop for the others
+    return passportProblem(d) === null && f === d.serial + '.json' ? [d] : [];
+  });
 }
+// Signed by a registrar that this folder's root accredited, in that registrar's own name? The signatures are asked as they
+// are, whatever suite is still accepted. The dates, the log and the revocation list are for `checkPassport`.
+function signedHere(doc, root) {
+  const { root_sig, ...certBody } = doc.registrar_cert;
+  const { registrar_sig, registrar_cert, log, ...passBody } = doc;
+  const certReason = verifyReason(Buffer.from(cjson(certBody)), root_sig, root.pub), passReason = verifyReason(Buffer.from(cjson(passBody)), registrar_sig, registrar_cert.pub);
+  const m = isName(doc.name) && NAME.exec(doc.name);
+  const nameOk = !!m && m[1] === doc.registrar && m[1] === registrar_cert.registrar; // up to 0.4.0 nobody asked: any accredited registrar could sign for another
+  const genuine = why => why === null || why === 'alg_downgrade';
+  return { certReason, passReason, nameOk, ours: genuine(certReason) && genuine(passReason) && nameOk };
+}
+function rootHere() {
+  if (!exists(P('root', 'root.json'))) die(`no network at ${HOME}: there is no root here to check anything against (set AINRA_HOME)`);
+  return load(P('root', 'root.json'));
+}
+// The passports by that name or serial. Those that a registrar of this folder signed come first; `ours` is only they. A
+// file that cannot even be put into the bytes a signature covers (nested without end, say) is nobody's, and stops nobody.
+const isOurs = (d, root) => { try { return signedHere(d, root).ours; } catch { return false; } };
+function passportsBy(ref) {
+  const root = rootHere(), found = passportsHere().filter(d => d.name === ref || d.serial === ref);
+  const ours = found.filter(d => isOurs(d, root));
+  return { found: [...ours, ...found.filter(d => !ours.includes(d))], ours };
+}
+function findPassport(ref) {
+  const { found } = passportsBy(ref);
+  return found.length ? found[0] : die(`no passport found for "${shown(ref)}"`);
+}
+// The log's entry that this passport was issued by: its place and hash, the name and the serial. Without the serial an entry
+// of another passport of the same name would do.
+const logEntry = (doc, lines) => lines.some(l => (l.type === 'ISSUE' || l.type === 'REISSUE') && l.seq === doc.log.seq && l.hash === doc.log.hash
+  && l.subject === doc.name && l.serial === doc.serial);
 /* ---------- the suite policy object (MTS §14, N12): root-signed, logged, windows of at least 366 days ----------
    One signed record from the root says which signature suites verifiers accept, replacing a flag each verifier sets for
    itself. A suite is `current` or `successor` (accepted), `retiring` (accepted until `accept_until`, then refused), or
@@ -262,7 +325,7 @@ const policyHash = pol => hex(sha256(Buffer.from(cjson(pol))));
 function lastPolicyLeaf() {
   const logPath = P('log', 'log.jsonl');
   if (!exists(logPath)) return null;
-  const leaves = fs.readFileSync(logPath, 'utf8').trim().split('\n').map(JSON.parse).filter(l => l.type === 'POLICY');
+  const leaves = readLog().filter(l => l.type === 'POLICY');
   return leaves.length ? leaves[leaves.length - 1] : null;
 }
 function policyShapeProblem(pol) {
@@ -379,10 +442,12 @@ function cmdPolicy(sub, opts) {
   for (const [n, s] of Object.entries(suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + s.accept_until.slice(0, 10) : ''}`);
 }
 
-function cmdVerify(ref, opts) {
-  const t0 = process.hrtime.bigint();
-  const doc = findPassport(ref);
-  const root = load(P('root', 'root.json'));
+/* ---------- does this passport hold? ----------
+   The one answer to that question, for `verify` and for the passport under a running copy. Whom it trusts: the root in
+   this folder (root/root.json) and nobody else. A registrar counts by the certificate that root signed, and signs in its own
+   name alone. The log and the revocation list are this folder's, and count when the root signed them. */
+function checkPassport(doc, opts) {
+  const root = rootHere();
   // Which suites are accepted. When the root has signed a suite policy, it decides, and a verifier's own flags can
   // neither reopen a window it closed nor keep a suite it retired. Without one, the local policy epoch (D-037) applies:
   // default OFF (fail closed); `--accept-legacy` grants the migration overlap indefinitely (testing);
@@ -394,37 +459,34 @@ function cmdVerify(ref, opts) {
   const acceptHybrid = pol ? suiteAccepted(pol, SUITE_HYBRID) : true;
   // a signature's reason → accepted under the policy in force (null = both halves valid; alg_downgrade = Ed25519 alone)
   const suiteOk = why => why === null ? acceptHybrid : (why === 'alg_downgrade' && acceptLegacy);
-  const checks = [];
-  // 1. registrar cert chains to root
-  const { root_sig, ...certBody } = doc.registrar_cert;
-  const certReason = verifyReason(Buffer.from(cjson(certBody)), root_sig, root.pub);
-  const certOk = suiteOk(certReason) && new Date(certBody.expires) > new Date();
-  checks.push(certOk);
-  // 2. passport signed by registrar
-  const { registrar_sig, registrar_cert, log, ...passBody } = doc;
-  const passReason = verifyReason(Buffer.from(cjson(passBody)), registrar_sig, doc.registrar_cert.pub);
-  const passOk = suiteOk(passReason);
-  checks.push(passOk);
+  // 1. the registrar's certificate chains to the root, 2. the registrar signed the passport, in its own name
+  const { certReason, passReason, nameOk } = signedHere(doc, root);
+  const certDated = new Date(doc.registrar_cert.expires) > new Date();
+  const certOk = suiteOk(certReason) && certDated, passOk = suiteOk(passReason);
   // the named reason when the failure is suite-level; a retired hybrid suite refuses with alg_downgrade too
-  const suiteReason = passReason || certReason || (acceptHybrid ? null : 'alg_downgrade');
+  const suiteReason = passReason || certReason || (!acceptHybrid ? 'alg_downgrade' : !certDated ? 'expired' : null);
   const legacyCred = passReason === 'alg_downgrade' || certReason === 'alg_downgrade';
-  // 3. validity window
+  // 3. the passport has not ended
   const dateOk = new Date(doc.validity.expires) > new Date();
-  checks.push(dateOk);
   // 4. revocation status (signed list)
-  const sl = statusList();
-  const slSigned = statusValid(sl, root.pub);
-  const revoked = sl.revoked.includes(doc.serial) || sl.revoked.includes(doc.name);
-  checks.push(slSigned && !revoked);
+  const sl = statusList(), slSigned = statusValid(sl, root.pub), revoked = isRevoked(doc, sl);
   // 5. log inclusion + chain integrity
-  const lv = logVerify(true);
-  const lines = fs.readFileSync(P('log', 'log.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
-  const inLog = lines.some(l => l.seq === doc.log.seq && l.hash === doc.log.hash && l.subject === doc.name);
-  checks.push(inLog);
+  const lv = logVerify(true), inLog = logEntry(doc, readLog());
+  const ok = certOk && passOk && nameOk && dateOk && slSigned && !revoked && inLog;
+  const reason = ok ? null : revoked ? 'revoked' : !passOk || !certOk ? suiteReason : !nameOk ? 'name_malformed' : !dateOk ? 'expired' : !inLog ? 'not_logged' : 'invalid';
+  return { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, lv, inLog, ok, reason };
+}
+const isRevoked = (doc, sl) => isObj(sl) && Array.isArray(sl.revoked) && (sl.revoked.includes(doc.serial) || sl.revoked.includes(doc.name));
+
+function cmdVerify(ref, opts) {
+  const t0 = process.hrtime.bigint();
+  // This command alone takes a path, the one its caller typed.
+  const file = ref.endsWith('.json') && exists(ref), doc = file ? load(ref) : findPassport(ref);
+  const odd = passportProblem(doc);
+  if (odd) throw new BadFile(`${file ? shown(path.basename(ref)) : 'it'} is no passport: ${odd} is missing or is not what it must be`);
+  const { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, lv, inLog, ok, reason } = checkPassport(doc, opts);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  const ok = checks.every(Boolean);
-  const reason = ok ? null : (revoked ? 'revoked' : (!passOk || !certOk ? suiteReason : (!dateOk ? 'expired' : (!inLog ? 'not_logged' : 'invalid'))));
-  if (opts.json) { console.log(JSON.stringify({ ok, name: doc.name, serial: doc.serial, suite: doc.registrar_cert.alg || 'legacy-Ed25519', reason, revoked, legacy_credential: legacyCred, policy: pol ? { seq: pol.seq, rehearsal: !!pol.rehearsal, legacy: pol.suites[SUITE_LEGACY] || null, hybrid: pol.suites[SUITE_HYBRID] || null } : null, checks: { chain: certOk && passOk, dates: dateOk, status: slSigned && !revoked, log: inLog }, ms: +ms.toFixed(1) }, null, 2)); process.exit(ok ? 0 : 1); }
+  if (opts.json) { console.log(asJson({ ok, name: doc.name, serial: doc.serial, suite: doc.registrar_cert.alg || 'legacy-Ed25519', reason, revoked, legacy_credential: legacyCred, policy: pol ? { seq: pol.seq, rehearsal: !!pol.rehearsal, legacy: pol.suites[SUITE_LEGACY] || null, hybrid: pol.suites[SUITE_HYBRID] || null } : null, checks: { chain: certOk && passOk && nameOk, dates: dateOk, status: slSigned && !revoked, log: inLog }, ms: +ms.toFixed(1) })); process.exit(ok ? 0 : 1); }
   const g = s => '\x1b[32m' + s + '\x1b[0m', r = s => '\x1b[31m' + s + '\x1b[0m', d = s => '\x1b[2m' + s + '\x1b[0m';
   console.log(d('$ ainra verify ') + shown(doc.name));
   // Each line claims only what this command checked. The suite is named from the signatures that verified, not from
@@ -435,10 +497,10 @@ function cmdVerify(ref, opts) {
   // print a green check and "(zk-commitment)" for class A1, whose proof `issue` fills with random bytes; "version ✓"
   // and "PII: none" were printed with nothing behind them.
   const hybridOk = certReason === null && passReason === null;
-  const chainOk = certOk && passOk;
+  const chainOk = certOk && passOk && nameOk;
   const signed = s => chainOk ? `${s}, not checked by this tool` : r('not authenticated: the chain failed');
   console.log(`→ suite      ${hybridOk ? g('Ed25519 + ML-DSA-65 ✓') : legacyCred ? r('legacy Ed25519-only') : r('Ed25519 + ML-DSA-65 ✗')} ${legacyCred && !acceptLegacy ? r('· alg_downgrade (fail closed)') : ''}`);
-  console.log(`→ chain      root ${certOk ? g('✓') : r('✗')} · registrar ${passOk ? g('✓') : r('✗')}`);
+  console.log(`→ chain      root ${certOk ? g('✓') : r('✗')} · registrar ${passOk && nameOk ? g('✓') : r('✗')}${nameOk ? '' : r(' · the name is not one this registrar signs for')}`);
   if (pol) console.log(`→ policy     suite policy #${pol.seq} (root-signed, latest in the log) · ${SUITE_HYBRID} ${acceptHybrid ? g('accepted') : r('refused')} · ${SUITE_LEGACY} ${acceptLegacy ? 'accepted' + (pol.suites[SUITE_LEGACY] && pol.suites[SUITE_LEGACY].accept_until ? ' until ' + pol.suites[SUITE_LEGACY].accept_until.slice(0, 10) : '') : r('refused')}`);
   console.log(`→ operator   ${shown(doc.operator.name)} (${shown(doc.operator.jurisdiction)}) — ${signed(doc.operator.kyb ? 'KYB claimed by the registrar' : 'self-declared')}`);
   console.log(`→ authority  ${shown(doc.authority.class)}${doc.authority.class === 'A1' ? ' human-delegated' : ''} — ${signed(doc.authority.proof ? 'proof present' : 'no proof')}`);
@@ -448,32 +510,47 @@ function cmdVerify(ref, opts) {
   const revocation = !slSigned ? r(`unknown: no validly signed status list ✗${revoked ? ' (the list names this passport)' : ''}`) : revoked ? r('REVOKED ✗') : g('ACTIVE ✓');
   console.log(`→ status     tier ${chainOk ? g(shown(doc.tier)) : r(shown(doc.tier) + ' (not authenticated)')} · revocation ${revocation}`);
   console.log(`→ log        entry #${shown(String(doc.log.seq).padStart(6,'0'))} ${inLog ? g('✓ included') : r('✗ absent')} · chain of ${lv.entries} intact · witnesses ${lv.witnessesOk}/${lv.witnesses} ${d('(local)')}`);
+  const same = file ? [] : passportsBy(ref).found;
+  if (same.length > 1) console.log(d(`  ${same.length} passports here go by that name. This is about serial ${shown(doc.serial)}; ask about another by its serial.`));
   console.log(ok ? g(`✓ VALID`) + d(` · verified in ${ms.toFixed(1)} ms`) : r(`✗ INVALID`) + d(` · ${reason} · verified in ${ms.toFixed(1)} ms`));
   process.exit(ok ? 0 : 1);
 }
-function cmdRevoke(ref, opts) {
-  const doc = findPassport(ref);
+// The list that the root is about to sign again, or to go by. What the root did not sign is not carried on.
+function signedList(root) {
   const sl = statusList();
-  if (sl.revoked.includes(doc.serial)) die('already revoked');
-  saveStatusList([...sl.revoked, doc.serial]);
-  const leaf = logAppend('REVOKE', doc.name, { serial: doc.serial, reason: opts.reason || 'operator-request' });
-  console.log(`✓ revoked · ${doc.name} · reason: ${opts.reason || 'operator-request'} · log #${String(leaf.seq).padStart(6,'0')}`);
+  return statusValid(sl, root.pub) ? sl : die('the list of revoked passports here (log/revocations.json) is missing, or this root did not sign it: nothing was changed');
+}
+// By a name it is every passport here that goes by it, by a serial that one. Until 0.4.1 a name stood for the first file found.
+function cmdRevoke(ref, opts) {
+  const { found, ours } = passportsBy(ref);
+  if (!found.length) die(`no passport found for "${shown(ref)}"`);
+  if (!ours.length) die(`"${shown(ref)}" is in a file here, and no registrar of this folder signed it: there is nothing to revoke`);
+  const before = signedList(rootHere()).revoked, docs = ours.filter(d => !before.includes(d.serial));
+  if (!docs.length) die('already revoked');
+  saveStatusList([...before, ...docs.map(d => d.serial)]);
+  for (const doc of docs) {
+    const leaf = logAppend('REVOKE', doc.name, { serial: doc.serial, reason: opts.reason || 'operator-request' });
+    console.log(`✓ revoked · ${doc.name}${docs.length > 1 ? ` (${doc.serial})` : ''} · reason: ${opts.reason || 'operator-request'} · log #${String(leaf.seq).padStart(6,'0')}`);
+  }
   console.log(`  every verifier reading this status list now rejects it — that is the whole switch.`);
 }
 /* ---------- Suite Migration Drill 01: REISSUE every credential to hybrid, prev_leaf continuity, nothing deleted ---------- */
 function cmdMigrate(dir, opts) {
   const passDir = P('passports');
   if (!exists(passDir)) die('no passports to migrate in ' + HOME);
-  const files = fs.readdirSync(passDir).filter(f => f.endsWith('.json'));
+  // A registrar signs the successor, so only a passport it signed itself has one, that is in the log and not revoked. Up to
+  // 0.4.0 any file here without an ML-DSA half counted, a running copy's own among them, and the registrar signed what stood in it.
+  const root = rootHere(), sl = signedList(root), lines = readLog(), files = passportsHere().filter(d => isOurs(d, root) && logEntry(d, lines));
   // A credential is legacy if ITS OWN registrar signature has no ML-DSA half — regardless of the registrar's current
   // cert. This is the honest test: the registrar has gone hybrid, but a credential it signed under the old suite
   // still verifies Ed25519-only (alg_downgrade). That is precisely what a suite migration must carry across.
   const isLegacy = d => { const s = d.registrar_sig; return !s || typeof s === 'string' || !s.mldsa65; };
-  const legacy = files.map(f => load(path.join(passDir, f))).filter(isLegacy);
+  const old = files.filter(isLegacy), legacy = old.filter(d => !isRevoked(d, sl));
   const dry = opts['dry-run'] === 'true' || opts.plan === 'true';
   console.log(`\x1b[1m— Suite Migration Drill: Ed25519 → Ed25519+ML-DSA-65 —\x1b[0m`);
-  console.log(`  ${files.length} credential(s) present · ${legacy.length} legacy (Ed25519-only) to REISSUE · ${files.length - legacy.length} already hybrid`);
-  if (!legacy.length) { console.log('  ✓ nothing to migrate — all credentials are already hybrid.'); return; }
+  console.log(`  ${files.length} credential(s) present · ${legacy.length} legacy (Ed25519-only) to REISSUE · ${files.length - old.length} already hybrid`);
+  if (old.length > legacy.length) console.log(`  ${old.length - legacy.length} legacy credential(s) are revoked and get no successor`);
+  if (!legacy.length) { console.log('  ✓ nothing to migrate.'); return; }
   if (dry) { console.log('  (dry-run) plan:'); legacy.forEach(d => console.log(`    REISSUE ${d.name} — new hybrid key, fresh window, prev_leaf → log #${d.log.seq} (legacy leaf kept)`)); console.log('  run without --dry-run to execute. Nothing is deleted; history only grows.'); return; }
   const overlapEnd = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); // policy-epoch guidance, not a cred window
   for (const d of legacy) {
@@ -511,14 +588,14 @@ usage:
   ainra accredit <registrar>                   root accredits an independent registrar
   ainra issue <ainra:reg:op:lineage@ver> [--operator "Name"] [--tier L3] [--class A1]
   ainra verify <name|serial|file> [--json] [--accept-legacy]   full chain + status + log (exit 0/1)
-  ainra revoke <name|serial> [--reason r]      append revocation; verifiers reject immediately
+  ainra revoke <name|serial> [--reason r]      append revocation; verifiers reject immediately. A name is every passport by it
   ainra migrate [--dry-run]                    Suite Migration Drill: REISSUE legacy creds to hybrid, prev_leaf continuity
   ainra policy sign --suites n=state[@date],… [--break-glass] [--as-of <past date>]   root signs the suite policy (MTS §14; windows ≥ 366 days; --as-of marks a rehearsal)
   ainra policy show                            the suite policy in force, checked against the root and the log
   ainra log verify                             verify the whole hash chain + checkpoint
   ainra instance issue <serial> --aud <a> [--caps a,b] [--ttl 900]   ADR-019: mint a credential for ONE running copy
   ainra instance present <iid> --aud <a>       IN the container: prove possession of the instance key
-  ainra instance verify <iid> --aud <a>        verify a running copy (credential + proof-of-possession)
+  ainra instance verify <iid> --aud <a>        verify a running copy: its passport as \`verify\` does, its credential, its proof
   ainra demo                                   run the full lifecycle end to end
 home: ${HOME}  (override with AINRA_HOME)`);
 }
@@ -548,8 +625,10 @@ function popSigningBytes(pop, ic) {
   return Buffer.from(cjson({ aud: pop.aud, cred: b64u(sha256(icSigningBytes(ic))), nonce: pop.nonce, ts: pop.ts }));
 }
 
+const leafOf = doc => hex(sha256(Buffer.from(cjson({ ...doc, log: undefined })))); // what a credential is bound to: the passport, whole
 function cmdInstanceIssue(ref, opts) {
-  const doc = findPassport(ref || die('usage: ainra instance issue <serial|name> --aud <audience> [--caps a,b] [--ttl 900]'));
+  const { found, ours: [doc] } = passportsBy(ref || die('usage: ainra instance issue <serial|name> --aud <audience> [--caps a,b] [--ttl 900]'));
+  if (!doc) die(found.length ? `no registrar of this folder signed the passport "${shown(ref)}"` : `no passport found for "${shown(ref)}"`);
   const aud = opts.aud || die('--aud is required: a credential with no audience can be presented anywhere');
   const asked = opts.ttl === undefined ? '900' : opts.ttl;
   if (!/^[1-9][0-9]*$/.test(asked)) die(`--ttl must be a whole number of seconds, 1 or more (at most ${CRED_MAX_SECS} are given), not "${shown(asked)}"`);
@@ -564,7 +643,7 @@ function cmdInstanceIssue(ref, opts) {
   const ic = {
     sub: doc.name, iid, ikey: inst.pub, nbf: t, exp: t + ttl,
     capabilities: caps, aud,
-    passport_leaf: hex(sha256(Buffer.from(cjson({ ...doc, log: undefined })))),
+    passport_leaf: leafOf(doc),
   };
   ic.sig = sign(icSigningBytes(ic), ctrl);
   save(P('passports', iid + '.instance.json'), ic, 0o600);
@@ -581,21 +660,23 @@ function cmdInstanceIssue(ref, opts) {
 // `exp` never ended and a proof with such a `ts` was never too old. The core and the SDKs refuse both as
 // `schema_violation` when they read the bundle, before the passport, and so does this command.
 const isSecs = v => Number.isSafeInteger(v) && v >= 0;
-const isPair = v => !!v && typeof v.ed25519 === 'string' && typeof v.mldsa65 === 'string';
-const missing = (o, want) => !o || typeof o !== 'object' ? 'its file' : Object.keys(want).find(k => !want[k](o[k])) || null;
-const isText = v => typeof v === 'string';
-const credentialProblem = ic => missing(ic, { sub: isText, iid: isText, aud: isText, passport_leaf: isText, nbf: isSecs, exp: isSecs,
+const isPair = v => isObj(v) && isText(v.ed25519) && isText(v.mldsa65);
+const credentialProblem = ic => missing(ic, { sub: isName, iid: isText, aud: isText, passport_leaf: isText, nbf: isSecs, exp: isSecs,
   capabilities: v => Array.isArray(v) && v.every(isText), ikey: isPair, sig: isPair });
 const popProblem = pop => missing(pop, { aud: isText, nonce: isText, ts: isSecs, sig: isPair });
 
+// A copy's name becomes the name of its files, and a service may have it from the copy itself.
+const copyName = (iid, usage) => iid ? (isFileName(iid) ? iid : die(`"${shown(iid)}" is no name of a running copy: letters, digits, ".", "_" and "-"`)) : die(usage);
+
 function cmdInstancePresent(iid, opts) {
-  const f = P('passports', (iid || die('usage: ainra instance present <iid> --aud <audience>')) + '.instance.json');
+  const f = P('passports', copyName(iid, 'usage: ainra instance present <iid> --aud <audience>') + '.instance.json');
   if (!exists(f)) die(`no instance credential ${iid}`);
   const keyFile = P('passports', iid + '.instance.key');
   if (!exists(keyFile)) die(`no instance key for ${iid} — this command runs INSIDE the container`);
   const aud = opts.aud || die('--aud is required: a proof-of-possession is bound to one audience');
   // D-049: the proof names the credential, so the container must read the credential it is proving possession of.
-  const ic = load(f);
+  const ic = load(f), odd = credentialProblem(ic);
+  if (odd) die(`${iid}.instance.json is no credential of a running copy: ${odd} is missing or is not what it must be`);
   if (ic.aud !== aud) die(`this credential is addressed to ${shown(ic.aud)}, not ${aud} — a PoP for a different audience would be refused`);
   const pop = { aud, nonce: 'n-' + hex(crypto.randomBytes(8)), ts: Math.floor(Date.now() / 1000) };
   pop.sig = sign(popSigningBytes(pop, ic), load(keyFile));
@@ -609,40 +690,34 @@ function cmdInstancePresent(iid, opts) {
 }
 
 function cmdInstanceVerify(iid, opts) {
-  const f = P('passports', (iid || die('usage: ainra instance verify <iid> --aud <audience>')) + '.instance.json');
+  const f = P('passports', copyName(iid, 'usage: ainra instance verify <iid> --aud <audience>') + '.instance.json');
   if (!exists(f)) die(`no instance credential ${iid}`);
-  const ic = load(f);
   const aud = opts.aud || die('--aud is required: a verifier that has not said who it is is nobody\'s audience');
+  const refuse = (...why) => { console.log(`✗ INVALID · ${iid}`); why.forEach(x => console.log(`  ${x}`)); process.exit(1); };
+  const ic = load(f);
   const popFile = opts.pop || P('passports', iid + '.pop.json');
   const pop = exists(popFile) ? load(popFile) : undefined;
-  const badShape = (what, member) => { console.log(`✗ INVALID · ${iid}`); console.log(`  schema_violation (${what}: ${member} is missing or is not what it must be)`); process.exit(1); };
   const inCred = credentialProblem(ic), inPop = pop === undefined ? null : popProblem(pop);
-  if (inCred) badShape('the credential', inCred);
-  if (inPop) badShape('the proof-of-possession', inPop);
+  if (inCred) refuse(`schema_violation (the credential: ${inCred} is missing or is not what it must be)`);
+  if (inPop) refuse(`schema_violation (the proof-of-possession: ${inPop} is missing or is not what it must be)`);
+  if (ic.iid !== iid) refuse(`schema_violation (the credential is for the copy ${shown(ic.iid)}, and its file says ${iid})`);
+  // THE PASSPORT FIRST, and all that `ainra verify` asks of it, before anything about the container. This mirrors core's
+  // step order (nine steps, then step 10): an instance credential under a revoked passport must die, and it must die saying
+  // `revoked` — the lineage failed, not the copy. The passport that vouches is the one the credential is bound to, among
+  // those by the name it gives; without one, the answer is about the passport of that name that a registrar here signed.
+  const { found } = passportsBy(ic.sub), bound = found.find(d => { try { return leafOf(d) === ic.passport_leaf; } catch { return false; } }), doc = bound || found[0];
+  if (!doc) refuse(`instance_sig_invalid (no passport ${ic.sub} is in this folder, so nothing vouches for this copy)`);
+  const c = checkPassport(doc, opts);
+  if (!c.ok) refuse({
+    revoked: `revoked (the PASSPORT under this copy is revoked — every live instance dies with it)`,
+    expired: c.dateOk ? 'expired (the certificate of the registrar that signed the passport has ended)' : `expired (the passport's own window closed; the copy's credential cannot outlive it)`,
+  }[c.reason] || `${c.reason} (the passport under this copy does not hold: ainra verify ${shown(doc.serial)} says why)`);
   const t = Math.floor(Date.now() / 1000);
   const fails = [];
+  if (!bound) fails.push('instance_sig_invalid (not bound to this passport)');
   if (ic.exp <= ic.nbf || ic.exp - ic.nbf > CRED_MAX_SECS) fails.push('instance_expired (lifetime exceeds the 1h ceiling)');
   else if (t < ic.nbf || t >= ic.exp) fails.push(`instance_expired (window ${ic.nbf}..${ic.exp}, now ${t})`);
   if (ic.aud !== aud) fails.push(`instance_pop_invalid (addressed to ${shown(ic.aud)}, not ${aud})`);
-  const doc = findPassport(ic.sub);
-  // THE PASSPORT FIRST, and its revocation before anything about the container. This mirrors core's step order
-  // (nine steps, then step 10) and it is what makes the closing line below a fact rather than a slogan: an
-  // instance credential under a revoked passport must die, and it must die saying `revoked` — the lineage failed,
-  // not the copy. Written after noticing the line was printed by a command that never checked.
-  const slFile = P('log', 'revocations.json');
-  const sl = exists(slFile) ? load(slFile) : { revoked: [] };
-  if ((sl.revoked || []).includes(doc.serial) || (sl.revoked || []).includes(doc.name)) {
-    console.log(`✗ INVALID · ${iid}`);
-    console.log(`  revoked (the PASSPORT under this copy is revoked — every live instance dies with it)`);
-    process.exit(1);
-  }
-  if (!(new Date(doc.validity.expires) > new Date())) { // asked this way round, an end that is no date has passed, as in `ainra verify`
-    console.log(`✗ INVALID · ${iid}`);
-    console.log(`  expired (the passport's own window closed; the copy's credential cannot outlive it)`);
-    process.exit(1);
-  }
-  const leaf = hex(sha256(Buffer.from(cjson({ ...doc, log: undefined }))));
-  if (ic.passport_leaf !== leaf) fails.push('instance_sig_invalid (not bound to this passport)');
   // The CLI's fmt-2 passport carries tier + authority class, not a capabilities array, so the ∩ rule cannot be
   // checked here. Saying so is better than a check that silently passes: the core/SDK path enforces it, and the
   // conformance corpus pins it (instance-scope-exceeds-*).
@@ -665,15 +740,13 @@ function cmdInstanceVerify(iid, opts) {
     else if (pop.ts - t > POP_MAX_FUTURE_SECS) fails.push(`instance_pop_invalid (PoP is dated ${pop.ts - t}s into the future, max skew ${POP_MAX_FUTURE_SECS}s)`);
     else if (!verify(popSigningBytes(pop, ic), pop.sig, ic.ikey)) fails.push('instance_pop_invalid (not signed by this credential instance key or over a different credential)');
   }
-  if (fails.length) { console.log(`✗ INVALID · ${iid}`); fails.forEach(x => console.log(`  ${x}`)); process.exit(1); }
+  if (fails.length) refuse(...fails);
   console.log(`✓ VALID · ${iid} under ${shown(ic.sub)}`);
   console.log(`  ${ic.exp - t}s of life left · capabilities ${ic.capabilities.length ? shown(ic.capabilities.join(',')) : '(none)'} · audience ${shown(ic.aud)}`);
-  // What was checked above, and no more: the local revocation list is read without checking its signature (a missing
-  // list counts as empty here, while `ainra verify` refuses), and only the end of the passport's window is checked.
-  // `ainra verify <serial>` runs the passport's full checks.
-  const listNote = exists(slFile) ? 'not on the local revocation list and not expired' : 'not expired; no local revocation list was found, so revocation was not checked';
-  console.log(`  the passport underneath was checked first: ${listNote} — revoke it and this dies with it`);
-  console.log(`  not checked here: the passport's signatures, its log entry, the list's signature (run: ainra verify ${shown(doc.serial)})`);
+  // What was checked, and no more.
+  console.log(`  checked: the passport ${shown(doc.serial)}, as \`ainra verify\` does: signed by a registrar that this folder's root accredited, not ended, in the log, and not on the list of revoked passports that the root signed`);
+  console.log(`  checked: the credential, signed with that passport's key for that passport, this audience and an hour at most; and the proof, signed with the copy's key for this credential, ${POP_MAX_SKEW_SECS} s old at most`);
+  console.log(`  not checked: whether this proof (nonce ${shown(pop.nonce)}) was shown before, and whether the passport has begun`);
   if (!held) console.log(`  note: this passport format carries no capabilities array, so the ∩ rule is not checked here`);
 }
 
@@ -681,7 +754,19 @@ function cmdInstanceVerify(iid, opts) {
 const [,, cmd, ...rest] = process.argv;
 const args = rest.filter(a => !a.startsWith('--'));
 const opts = {}; rest.forEach((a, i) => { if (a.startsWith('--')) opts[a.slice(2)] = (rest[i+1] && !rest[i+1].startsWith('--')) ? rest[i+1] : 'true'; });
-switch (cmd) {
+// Whatever goes wrong while a file is read ends in one line that holds nothing of the file. For the two commands that give a
+// verdict the line is the verdict: a file that cannot be read is no passport and no credential.
+function answer(run) {
+  try { run(); } catch (e) {
+    const why = e instanceof BadFile ? e.message : e.code ? `${e.code} ${shown(e.path ? path.basename(String(e.path)) : '')}`.trim() : 'something in a file is not what it must be';
+    const verdict = cmd === 'verify' || (cmd === 'instance' && args[0] === 'verify');
+    if (!verdict) die(why);
+    if (opts.json && cmd === 'verify') console.log(asJson({ ok: false, reason: 'schema_violation', detail: why }));
+    else console.log(`✗ INVALID · schema_violation (${why})`);
+    process.exit(1);
+  }
+}
+answer(() => { switch (cmd) {
   case 'init': cmdInit(); break;
   case 'accredit': cmdAccredit(args[0]); break;
   case 'issue': cmdIssue(args[0], opts); break;
@@ -698,4 +783,4 @@ switch (cmd) {
     break;
   case 'demo': cmdDemo(); break;
   default: usage();
-}
+} });

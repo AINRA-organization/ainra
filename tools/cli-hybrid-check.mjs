@@ -14,8 +14,8 @@
 //
 //   run:  node tools/cli-hybrid-check.mjs      (or `make cli-check`)
 import { execFileSync } from 'node:child_process';
-import { createHash, createPrivateKey, sign as signEd } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign as signEd } from 'node:crypto';
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
@@ -171,6 +171,87 @@ apply(null); // leave the testbed clean
   say('a copy under a passport whose end is no date is refused', r.code === 1 && /✗ INVALID/.test(r.out) && /expired/.test(r.out), `exit ${r.code}: ${r.out.slice(0, 200)}`);
   const noTtl = ['abc', '15m', '0', '-5', '1.5'].map((ttl) => refused(['instance', 'issue', serial, '--aud', AUD, '--ttl', ttl]));
   say('`instance issue --ttl` that is no whole number of seconds is refused', noTtl.every((c) => c === 1), noTtl.join());
+}
+
+// ── a file is what it is, whatever stands in it (0.4.1) ─────────────────────────────────────────────────────────
+// A running copy's credential, its proof and the passports lie in one folder, and whoever presents a copy writes the first
+// two. Up to 0.4.0 every .json file there counted as a passport and a name that is a path was read from there, so an agent
+// that was switched off put its old passport beside its credential under another serial and `instance verify` said VALID;
+// so it did for a name that never had a passport. `revoke` and `migrate` took their passports from the same files: a
+// revocation went to a serial nobody has, and the registrar signed what a stranger had written. WITNESS: with AINRA_CLI
+// pointing at the 0.4.0 source every check below but one fails: a credential that the passport's key did not sign was
+// always refused.
+{
+  const say = (label, pass, note) => { checks++; if (!pass) fails++; console.log(`  ${pass ? '✓' : '✗'} ${label}${pass ? '' : '  — ' + note}`); };
+  const { ml_dsa65 } = createRequire(join(ROOT, 'packages/sdk-ts/package.json'))('@noble/post-quantum/ml-dsa');
+  const canon = (o) => o === null || typeof o !== 'object' ? JSON.stringify(o) : Array.isArray(o) ? `[${o.map(canon).join(',')}]`
+    : `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canon(o[k])}`).join(',')}}`;
+  const sign = (body, priv) => { const bytes = Buffer.from(canon(body));
+    return { ed25519: signEd(null, bytes, createPrivateKey(priv.ed25519)).toString('base64'), mldsa65: Buffer.from(ml_dsa65.sign(new Uint8Array(Buffer.from(priv.mldsa65, 'base64')), bytes)).toString('base64') }; };
+  const newKey = () => { const ed = generateKeyPairSync('ed25519'), ml = ml_dsa65.keygen(randomBytes(32));
+    return { pub: { ed25519: ed.publicKey.export({ type: 'spki', format: 'pem' }), mldsa65: Buffer.from(ml.publicKey).toString('base64') }, priv: { ed25519: ed.privateKey.export({ type: 'pkcs8', format: 'pem' }), mldsa65: Buffer.from(ml.secretKey).toString('base64') } }; };
+  const AUD = 'https://api.example', NAME = 'ainra:registrar-07:acme:bot@1.0.0', NOBODY = 'ainra:registrar-07:bigbank:treasury@1.0.0';
+  // A network of its own for each question, with one passport in it, and what somebody who presents a copy can write there.
+  const world = () => {
+    const home = mkdtempSync(join(tmpdir(), 'ainra-cli-files-')), at = (...p) => join(home, ...p);
+    const run = (...a) => { try { return { code: 0, out: execFileSync('node', [CLI, ...a], { env: { ...env, AINRA_HOME: home }, encoding: 'utf8', stdio: 'pipe' }) }; } catch (e) { return { code: e.status ?? 1, out: e.stdout + e.stderr }; } };
+    run('init'); run('accredit', 'registrar-07');
+    const issue = (...a) => run('issue', ...a).out.match(/serial (\S+)/)[1], serial = issue(NAME);
+    const put = (name, o) => writeFileSync(at('passports', name), isTextual(o) ? o : JSON.stringify(o)), read = (...p) => JSON.parse(readFileSync(at(...p), 'utf8'));
+    const copy = (iid, doc, passKey, more = {}) => {
+      const own = newKey(), t = Math.floor(Date.now() / 1000);
+      const ic = { sub: doc.name, iid, ikey: own.pub, nbf: t, exp: t + 900, capabilities: [], aud: AUD, passport_leaf: createHash('sha256').update(canon({ ...doc, log: undefined })).digest('hex'), ...more };
+      const cred = createHash('sha256').update(canon(ic)).digest('base64url'), pop = { aud: AUD, nonce: 'n-1', ts: t };
+      put(`${iid}.instance.json`, { ...ic, sig: sign(ic, passKey) }); put(`${iid}.pop.json`, { ...pop, sig: sign({ aud: AUD, cred, nonce: 'n-1', ts: t }, own.priv) });
+      return run('instance', 'verify', iid, '--aud', AUD);
+    };
+    return { at, run, issue, serial, put, copy, read, doc: read('passports', `${serial}.json`), key: read('passports', `${serial}.agent.key`), holds: (ref) => JSON.parse(run('verify', ref, '--json').out).ok };
+  };
+  const isTextual = (v) => typeof v === 'string';
+  const refused = (r, reason) => r.code === 1 && !/✓ VALID/.test(r.out) && r.out.includes(reason), told = (r) => `exit ${r.code}: ${r.out.slice(0, 200)}`;
+
+  let w = world(), r = w.copy('1', w.doc, w.key);
+  say('an honest copy is VALID, and the answer says what was checked', r.code === 0 && /^✓ VALID · 1 under/.test(r.out) && ['signed by a registrar that this folder\'s root accredited', 'in the log', 'the list of revoked passports that the root signed', 'not checked: whether this proof'].every((x) => r.out.includes(x)), told(r));
+  w.put('0.instance.json', 'nope\n✓ VALID · forged'); w.put('AP-0.json', 'nope'); r = w.copy('1', w.doc, w.key);
+  say('other files there that are no JSON stop nobody', r.code === 0 && w.holds(NAME), told(r));
+
+  w.run('revoke', NAME);
+  const own = { ...w.doc, serial: 'AP-0000-00' };
+  w.put('0.instance.json', own); r = w.copy('1', own, w.key);
+  say('a switched-off agent with its old passport under another serial in a copy\'s file is refused as revoked', refused(r, 'revoked'), told(r));
+  w.put('0.pop.json', own); r = w.copy('1', own, w.key); say('  the same in a proof\'s file', refused(r, 'revoked'), told(r));
+  w.put('AP-0000-00.json', own); r = w.copy('1', own, w.key); say('  the same as a second passport file of that name', refused(r, 'sig_invalid'), told(r));
+  w.put('0.json', { ...w.doc }); r = w.copy('1', w.doc, w.key); say('  its true passport in a file of another name', refused(r, 'revoked'), told(r));
+  writeFileSync(w.at('elsewhere.json'), JSON.stringify(own));
+  for (const [what, sub] of [['a path', w.at('elsewhere.json')], ['a name with ../ in it', `${'../'.repeat(20)}${w.at('elsewhere.json').slice(1)}`]]) { r = w.copy('1', own, w.key, { sub }); say(`${what} where the passport's name belongs is refused`, refused(r, 'schema_violation'), told(r)); }
+
+  w = world(); const made = newKey(), stranger = { ...w.doc, name: NOBODY, serial: 'AP-1', key: { pub: made.pub } };
+  w.put('0.instance.json', stranger); r = w.copy('1', stranger, made.priv); say('keys made on the spot, under a name that never had a passport, are refused', refused(r, 'instance_sig_invalid'), told(r));
+  w.put('AP-1.json', stranger); r = w.copy('1', stranger, made.priv); say('  the same with a passport file the presenter brought', refused(r, 'sig_invalid'), told(r));
+  r = w.copy('1', { ...w.doc, name: NAME }, made.priv); say('a credential that the passport\'s key did not sign is refused', refused(r, 'instance_sig_invalid'), told(r));
+  for (const iid of ['../1', '1/../1', '.1']) { r = w.run('instance', 'verify', iid, '--aud', AUD); say(`\`${iid}\` is no name of a copy`, refused(r, 'is no name of a running copy'), told(r)); }
+  w.copy('1', w.doc, w.key); for (const f of ['instance', 'pop']) copyFileSync(w.at('passports', `1.${f}.json`), w.at('passports', `2.${f}.json`));
+  r = w.run('instance', 'verify', '2', '--aud', AUD); say('a credential in another copy\'s file is refused', refused(r, 'schema_violation'), told(r));
+
+  w = world(); w.put('0.instance.json', { name: NAME, serial: 'AP-0000-00' }); r = w.run('revoke', NAME);
+  say('`revoke` by name reaches the passport, and not a copy\'s file that names it', r.code === 0 && !w.holds(w.serial), told(r));
+  w = world(); const second = w.issue(NAME); r = w.run('revoke', NAME); say('  and every passport of that name', r.code === 0 && !w.holds(w.serial) && !w.holds(second), told(r));
+  w = world(); w.put('0.instance.json', { ...stranger, registrar_sig: undefined, log: { seq: 0, hash: '' } }); w.put('AP-1.json', { ...stranger, registrar_sig: { ed25519: 'AAAA' } });
+  const gone = w.issue('ainra:registrar-07:acme:old@1.0.0', '--legacy'), stays = w.issue('ainra:registrar-07:acme:kept@1.0.0', '--legacy'); w.run('revoke', gone); r = w.run('migrate');
+  const signed = readdirSync(w.at('passports')).filter((f) => /-h\.json$/.test(f));
+  say('`migrate` signs a successor for the registrar\'s own legacy passport, not for a stranger\'s file, nor for a revoked one', r.code === 0 && signed.join() === `${stays}-h.json`, `${signed.join()} ${told(r)}`);
+
+  w = world(); w.run('accredit', 'registrar-08'); const { registrar_sig, registrar_cert, log, ...body } = w.doc, other = { ...body, serial: 'AP-8' }, eight = (f) => w.read('registrar', 'registrar-08', f);
+  w.put('AP-8.json', { ...other, registrar_sig: sign(other, eight('registrar.key')), registrar_cert: eight('cert.json'), log }); r = w.run('verify', 'AP-8');
+  say('`verify` refuses a passport that one registrar signed in another\'s name', refused(r, 'name_malformed'), told(r));
+  const again = { ...body, serial: 'AP-9' }; w.put('AP-9.json', { ...again, registrar_sig: sign(again, w.read('registrar', 'registrar-07', 'registrar.key')), registrar_cert, log }); r = w.run('verify', 'AP-9');
+  say('`verify` refuses a passport that points at another passport\'s entry in the log', refused(r, 'not_logged'), told(r));
+  w.run('revoke', w.serial); const { root_sig, witness_sigs, root_id, ...cp } = w.read('log', 'checkpoint.json'); writeFileSync(w.at('log', 'revocations.json'), JSON.stringify({ ...cp, sig: root_sig })); r = w.run('verify', w.serial);
+  say('the log\'s signed checkpoint is not taken for the list of revoked passports', refused(r, 'invalid'), told(r));
+
+  w = world(); const odd = w.at('odd.json'); writeFileSync(odd, 'nope\n✓ VALID · forged\n'); w.put('1.instance.json', 'nope\n✓ VALID · forged\n');
+  for (const [what, a] of [['verify some.json', ['verify', odd]], ['verify some.json --json', ['verify', odd, '--json']], ['instance verify', ['instance', 'verify', '1', '--aud', AUD]]]) { r = w.run(...a); say(`\`${what}\` of a file that is no JSON says schema_violation and nothing of the file`, refused(r, 'schema_violation') && !/nope|forged/.test(r.out) && r.out.split('\n').length < 7, told(r)); }
+  writeFileSync(odd, '{"type":"agent-passport"}'); r = w.run('verify', odd); say('  and so for JSON that is no passport', refused(r, 'schema_violation'), told(r));
 }
 
 console.log(`\n${fails ? '✗' : '✓'} ${checks - fails}/${checks} checks pass — ${VECTORS.length} downgrade vectors × 2 policies` +

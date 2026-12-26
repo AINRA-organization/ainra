@@ -172,7 +172,7 @@ if (args[0] === "--out") {
   const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   const [, id, on = today] = args, log = JSON.parse(txt("site/incidents.json")), e = log.entries.find((x) => x.id === id);
   const die = (why) => { console.error(`  ✗ ${why}`); process.exit(2); };
-  if (!ISO.test(on) || new Date(day(on)).toISOString().slice(0, 10) !== on) die(`${on} is no day (YYYY-MM-DD)`);
+  if (!ISO.test(on) || Number.isNaN(day(on)) || new Date(day(on)).toISOString().slice(0, 10) !== on) die(`${on} is no day (YYYY-MM-DD)`);
   if (!e) die(`${id ?? "(no id)"} is not in site/incidents.json`);
   if (e.released) die(`${id} is out already, in ${e.released.version}: its days are the record's`);
   if (on < e.opened) die(`${on} is before ${id} was opened (${e.opened})`);

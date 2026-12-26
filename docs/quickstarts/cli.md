@@ -51,7 +51,11 @@ ainra instance verify  <iid>    --aud https://api.example                       
 `issue` runs where the passport key lives and hands the container two files (both `0600`) — the credential and the
 instance key. `present` runs **inside** the container and signs `{aud, nonce, ts}` with the instance key; without
 it a service refuses you with `instance_pop_invalid`, because holding the credential bytes is not holding the key.
-`verify` is what a receiving service does. It first checks that the **passport** is not on the local revocation
-list and has not expired, then checks the copy and its proof-of-possession. It reads that list without checking its
-signature, and a missing list counts as empty. It does not check the passport's signatures or its log entry;
-`ainra verify <serial>` does. Revoke the passport and every live copy is refused with `revoked`.
+`verify` is what a receiving service does. The service needs in its folder (`.ainra`, or `AINRA_HOME`) what `ainra
+verify` needs: the root it trusts, the log, the list of revoked passports, and the passport as
+`passports/<serial>.json`. The copy's two files go beside it, as `<iid>.instance.json` and `<iid>.pop.json`. The
+command puts the **passport** through every check of `ainra verify` first, and then checks the credential and the
+proof. Revoke the passport and every live copy is refused with `revoked`. It cannot tell whether a proof was shown
+before: it prints the proof's nonce, and remembering it for the 35 seconds that a proof can last is up to the service.
+Up to 0.4.0 it did not check the passport's signatures, and a switched-off agent could get a VALID (INC-2026-026), so
+use 0.4.1 or later.

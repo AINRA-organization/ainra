@@ -19,12 +19,26 @@ log. It does not check that the validity window has opened (the Rust core and th
 writes random bytes as the A1 proof. When the chain fails, it marks those fields and the tier as not authenticated.
 
 ## What 0.4.0 and earlier let through
-`instance verify` compared the times in the credential and in the proof of possession as the file gave them. Text that
-is no number answers "no" to every comparison. A credential that its passport's key had signed with such an `exp` never
-ended, and a proof with such a `ts` was never too old. Both read VALID. From 0.4.1 they are `schema_violation`, as in
-the Rust core and the SDKs. A copy under a passport whose own end is no date was let in too, and reads `expired` now,
-as `ainra verify` always had it. `instance issue` takes a `--ttl` that is a whole number of seconds and refuses any
-other (INC-2026-026 in `SECURITY.md`).
+**A switched-off agent could still get VALID from `instance verify` by writing its own files** (INC-2026-026 in
+`SECURITY.md`). The command took any `.json` file under `passports/` for the passport of a copy, the copies' own files
+among them, and checked no signature on it. From 0.4.1 the passport goes through every check of `verify` first, and the
+answer says what was checked. `revoke <name>` and `migrate` picked their passports in the same way and now take only
+those that a registrar of the folder signed; a name reaches every passport by it, and a revoked passport gets no
+successor.
+
+The times in a credential and in a proof were compared as the file gave them. Text that is no number answers "no" to
+every comparison, so an `exp` of `"never"` never came. From 0.4.1 a time is a whole number of seconds. A file that is
+no JSON, or lacks something, is `schema_violation`, and nothing in it is printed as it stands. `instance issue --ttl`
+takes a whole number of seconds and refuses anything else.
+
+`verify` accepted a passport that one accredited registrar had signed in another's name (now `name_malformed`), and one
+that points at another passport's entry in the log (now `not_logged`).
+
+## What the folder is trusted for
+`verify` and `instance verify` trust the root in `root/root.json` and nobody else. The registrars' certificates, the
+log and the list of revoked passports count because that root signed them. A service that checks copies needs these in
+its folder, and the passport as `passports/<serial>.json`. The two files of a copy are its presenter's, and are
+believed only where a signature says so. `instance verify` takes the flags of `verify` about old suites as well.
 
 ## What 0.3.3 and earlier printed
 Up to 0.3.3, `verify` printed claims it had not checked: "KYB verified" whenever the KYB flag was set; a green check
