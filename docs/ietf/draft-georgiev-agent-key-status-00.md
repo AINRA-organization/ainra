@@ -76,7 +76,7 @@ has:
 - A **registrar** that has established the identity of an operator links an existing key to that operator, after the
   key itself has signed its consent.
 - The link carries an entry in a status list in the format of {{I-D.ietf-oauth-status-list}}, together with an entry for
-  the operator, so suspending the operator refuses every key linked to it.
+  the operator's identifier it was made to, so suspending that identifier refuses every key linked to it.
 - Every link and every revocation is appended to an append-only log {{RFC6962}}, so the log alone states which keys were
   ever attributable and when that ended, as long as the registrar keeps one history.
 - A relying party checks a link offline, in a fixed order, after it has verified the request's or the token's
@@ -125,12 +125,12 @@ integers only, each member name once), and signed by the registrar over exactly 
 |---|---|
 | `v` | the string `ainra-link-1` |
 | `registrar` | the registrar's identifier |
-| `passport` | the operator's identifier at that registrar |
+| `passport` | the operator's identifier at that registrar; an operator may have several, for example one for each agent |
 | `subject` | `{kind: "jwk", alg, thumbprint}` for a request link, or `{kind: "issuer", alg, thumbprint, iss}` for an issuer link: the key's algorithm ({{algs}}), its RFC 7638 thumbprint in base64url and, for an issuer link, the one issuer name ({{issuer}}) |
 | `scope` | an array of capability strings, at most 256; empty means no narrowing |
 | `nbf`, `exp` | the validity window, seconds since the epoch, `nbf < exp` |
 | `status` | `{uri, idx}`: the link's own entry in the registrar's status list |
-| `passport_status` | `{uri, idx}`: the operator's entry, in the same list, at a different index |
+| `passport_status` | `{uri, idx}`: the entry of the identifier in `passport`, in the same list, at a different index |
 | `pop` | the linked key's signature over the consent bytes ({{pop}}), base64url |
 | `log` | `{leaf}`: the log leaf hash of the record without its `log` member, base64url |
 
@@ -220,11 +220,11 @@ Index:
   agent it is dealing with.
 
 Revoke:
-: Three kinds. `link`: the linked key is no longer attributable; its entry is set. `operator`: the operator is
-  suspended; the operator's entry is set, refusing every link to it. `compromise`: the key was stolen; its entry is set,
-  and the revocation records `suspect_since`, the time from which the key's actions are not the operator's. A `link`
-  revocation MAY later become a `compromise`; a compromise is never downgraded. Every revocation is appended to the
-  log.
+: Three kinds. `link`: the linked key is no longer attributable; its entry is set. `operator`: the operator's identifier
+  is suspended; its entry is set, refusing every link made to that identifier. An operator with several identifiers is
+  refused everywhere only when the entry of each is set. `compromise`: the key was stolen; its entry is set, and the
+  revocation records `suspect_since`, the time from which the key's actions are not the operator's. A `link` revocation
+  MAY later become a `compromise`; a compromise is never downgraded. Every revocation is appended to the log.
 
 # Verification {#verification}
 
@@ -243,8 +243,8 @@ log keys and log names. It checks a link in this order; the first failure is the
    whose issuer name equals `subject.iss`), and `pop` verifies under that key, in that algorithm, over the consent
    object of that kind ({{pop}}).
 7. If the request exercises a capability and `scope` is not empty, the capability is in `scope`.
-8. The status list is fresh enough for the relying party's own policy; the link's entry is not set; the operator's
-   entry is not set. An index at or beyond the end of the list is treated as set.
+8. The status list is fresh enough for the relying party's own policy; the link's entry is not set; the entry named in
+   `passport_status` is not set. An index at or beyond the end of the list is treated as set.
 9. The checkpoint is of the log of the registrar the record names in `registrar`: the log name in it equals, byte for
    byte, the one the trusted set gives for that registrar. The checkpoint signature verifies under that registrar's log
    key, `log.leaf` is the leaf hash of the record without `log`, and the inclusion proof leads to the checkpoint's root.
@@ -285,8 +285,10 @@ A reference implementation with three independently written verifiers (Rust, Typ
 under open-source licences. It includes a registrar, gates for HTTP servers and edge runtimes, a tool that links the
 key in an existing certificate, and interoperability tests in which an independent HTTP Message Signatures verifier, an
 independent token issuer with no code from this implementation, and independent Token Status List and JOSE libraries
-take part. It runs on a test network under a test root; no production deployment exists, and no key issued by an
-outside system has yet been linked.
+take part. In it an identifier stands for one agent of an operator, so suspending it leaves the operator's other agents
+as they are. The withdrawal of an identifier by itself, outside the operations of this document, also refuses its links,
+and the reference implementation does not write it to the log yet. It runs on a test network under a test root; no
+production deployment exists, and no key issued by an outside system has yet been linked.
 
 # Security Considerations
 
