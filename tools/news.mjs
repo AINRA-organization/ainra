@@ -24,6 +24,7 @@
 // proposal, two entries with one id, dates out of order and a link to a missing file — each must be refused by name —
 // and shows the real file passes.
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -122,6 +123,19 @@ export function draw(news) {
   if (a < 0 || b < a) throw new Error("site/news.html has no news:start / news:end markers");
   writeFileSync(page, html.slice(0, a + START.length) + "\n" + render(news) + "\n  " + html.slice(b));
   writeFileSync(join(SITE, "news.xml"), feed(news));
+}
+
+/** Give `on` to every entry that `pick` takes, put the entries in order, and draw again what is made from them: for a
+ *  day that is known only when something goes out. Used by `proposals-check.mjs --open` and `incident-check.mjs --out`. */
+export function dateEntries(pick, on) {
+  const path = join(SITE, "news.json"), news = JSON.parse(readFileSync(path, "utf8")), told = news.entries.filter(pick);
+  if (!told.length) return told;
+  for (const e of told) e.date = on;
+  news.entries.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); // newest first; one day keeps its order
+  writeFileSync(path, JSON.stringify(news, null, 2) + "\n");
+  draw(news);
+  for (const tool of ["search-index.mjs", "nobreak.mjs"]) execFileSync("node", [join(ROOT, "tools", tool)], { stdio: ["ignore", "ignore", "inherit"] });
+  return told;
 }
 
 function main() {

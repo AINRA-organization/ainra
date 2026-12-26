@@ -9,6 +9,41 @@
   },
   "entries": [
     {
+      "id": "a-running-copy-that-never-ended",
+      "date": "2026-12-27",
+      "kind": "security",
+      "major": true,
+      "title": "Reference CLI 0.4.1: our small tool let in a running copy whose credential never ended",
+      "body": [
+        "An agent can run as several copies, and each copy has a credential of its own that is good for an hour at most. The reference CLI, the small tool you can download here, has a command that checks one: ainra instance verify. Up to 0.4.0 it compared the times in the file as it found them. If the end was a word such as \"never\" where a number belongs, the credential never ended. The proof that a copy holds its key had the same gap, so a proof with a word for its time was never too old.",
+        "To use it, somebody has to sign such a file. That takes the passport's own key for the credential, or the copy's key for the proof. A copy of an agent that was switched off was still refused. Our packages and the ainra command on the release pages aren't affected: we gave all three such a file, and each refused it. We still treat this as serious, because our rule is that a published checker must not let in something it should refuse.",
+        "If you use the reference CLI, please download 0.4.1. The link is at the foot of every page. You don't have to issue anything again. The tool is made for testing against other software and not for production, so if a service of yours decides by its answer, use one of the packages there."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortem",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incident INC-2026-026",
+          "href": "incidents.json"
+        },
+        {
+          "label": "Reference CLI 0.4.1",
+          "href": "ainra-cli-v0.4.1.zip"
+        },
+        {
+          "label": "Decision D-150",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        }
+      ],
+      "covers": {
+        "incidents": [
+          "INC-2026-026"
+        ]
+      }
+    },
+    {
       "id": "a-switched-off-agent-stays-off",
       "date": "2026-12-27",
       "kind": "rules",

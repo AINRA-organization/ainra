@@ -10,6 +10,19 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Security: the reference CLI took a running copy whose times are no numbers (reference CLI 0.4.1)
+
+- `ainra instance verify` in the Node reference CLI (`apps/cli-node`, the download on the site) answered VALID to a
+  running copy's credential whose signed `exp` or `nbf` is text and no number, and to a proof of possession with such a
+  `ts` (INC-2026-026, HIGH, D-150). The credential never ended, and the proof was never too old. It takes the passport's
+  own key to sign such a credential and the copy's key to sign such a proof. The answer is `schema_violation` now.
+- A copy under a passport whose own end is no date was let in as well. It reads `expired` now, as in `ainra verify`.
+- `ainra instance issue --ttl` stops at anything that is no whole number of seconds. `--ttl 15m` used to give a
+  credential of fifteen seconds.
+- The packages on npm and PyPI and the Rust command `ainra` refuse such a file and always did in a release, so they get no
+  new version. **What you should do:** download reference CLI 0.4.1 from ainra.org. Nothing has to be issued again.
+- `make cli-check` asks thirteen questions about a running copy. Eleven of them fail on the zip of 0.4.0.
+
 ### Fixed: one bit of the status list answered the verifier kit's whole challenge
 
 - A challenge of the verifier kit held only valid and revoked passports. Reading the passport's bit in the status

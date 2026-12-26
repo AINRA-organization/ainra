@@ -23,7 +23,6 @@
 // without its dates and one that closes after 13 days; each must be refused by name, and the real register must pass.
 // If any planted fault passes, this gate goes red.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -93,16 +92,8 @@ if (openAt > 0) {
   if (!/^Status:\s*Open$/m.test(text)) die(`${name} is not Open. Set its status there and in docs/proposals/README.md first.`);
   writeFileSync(join(DIR, name), text.replace(/^Decision:.*$/m, () => `Decision: ${datesLine(opened)}`));
   console.log(`docs/proposals/${name}\n  Decision: ${datesLine(opened)}`);
-  const path = join(ROOT, "site/news.json"), news = JSON.parse(readFileSync(path, "utf8"));
-  const told = news.entries.filter((e) => e.covers?.proposals?.includes(acp));
-  for (const e of told) e.date = opened;
-  if (told.length) {
-    news.entries.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)); // newest first; one day keeps its order
-    writeFileSync(path, JSON.stringify(news, null, 2) + "\n");
-    (await import("./news.mjs")).draw(news);
-    for (const tool of ["search-index.mjs", "nobreak.mjs"]) execFileSync("node", [join(ROOT, "tools", tool)], { stdio: ["ignore", "ignore", "inherit"] });
-    console.log(`site/news.json, news.html, news.xml, search-index.json\n  dated ${opened}: ${told.map((e) => e.title).join(" / ")}`);
-  }
+  const told = (await import("./news.mjs")).dateEntries((e) => e.covers?.proposals?.includes(acp), opened);
+  if (told.length) console.log(`site/news.json, news.html, news.xml, search-index.json\n  dated ${opened}: ${told.map((e) => e.title).join(" / ")}`);
 }
 
 const r = real();

@@ -8,6 +8,15 @@
   <updated>2026-12-27T12:00:00Z</updated>
   <author><name>AINRA</name></author>
   <entry>
+    <title>Reference CLI 0.4.1: our small tool let in a running copy whose credential never ended</title>
+    <link href="https://ainra.org/news.html#n-a-running-copy-that-never-ended"/>
+    <id>https://ainra.org/news.html#n-a-running-copy-that-never-ended</id>
+    <updated>2026-12-27T12:00:00Z</updated>
+    <category term="security"/>
+    <category term="major"/>
+    <content type="html">&lt;p&gt;An agent can run as several copies, and each copy has a credential of its own that is good for an hour at most. The reference CLI, the small tool you can download here, has a command that checks one: ainra instance verify. Up to 0.4.0 it compared the times in the file as it found them. If the end was a word such as &amp;quot;never&amp;quot; where a number belongs, the credential never ended. The proof that a copy holds its key had the same gap, so a proof with a word for its time was never too old.&lt;/p&gt;&lt;p&gt;To use it, somebody has to sign such a file. That takes the passport's own key for the credential, or the copy's key for the proof. A copy of an agent that was switched off was still refused. Our packages and the ainra command on the release pages aren't affected: we gave all three such a file, and each refused it. We still treat this as serious, because our rule is that a published checker must not let in something it should refuse.&lt;/p&gt;&lt;p&gt;If you use the reference CLI, please download 0.4.1. The link is at the foot of every page. You don't have to issue anything again. The tool is made for testing against other software and not for production, so if a service of yours decides by its answer, use one of the packages there.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md&quot;&gt;The post-mortem&lt;/a&gt;, &lt;a href=&quot;https://ainra.org/incidents.json&quot;&gt;Incident INC-2026-026&lt;/a&gt;, &lt;a href=&quot;https://ainra.org/ainra-cli-v0.4.1.zip&quot;&gt;Reference CLI 0.4.1&lt;/a&gt;, &lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md&quot;&gt;Decision D-150&lt;/a&gt;&lt;/p&gt;</content>
+  </entry>
+  <entry>
     <title>Open for comment: a switched-off agent stays off, and the passports it delegated stop with it</title>
     <link href="https://ainra.org/news.html#n-a-switched-off-agent-stays-off"/>
     <id>https://ainra.org/news.html#n-a-switched-off-agent-stays-off</id>

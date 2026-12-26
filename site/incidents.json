@@ -413,6 +413,20 @@
         "file": "SECURITY.md",
         "heading": "Post-mortem: a check without a time said yes to a passport that had ended"
       }
+    },
+    {
+      "id": "INC-2026-026",
+      "class": "HIGH",
+      "surface": "the Node reference CLI, the download on ainra.org, up to 0.4.0: the command ainra instance verify, which is in it since 19 August 2026, when a running copy's credential has an exp or an nbf that is no number, when its proof of possession has such a ts, or when the passport's own end is no date. The same source is in the tags from v0.4.0 to v0.11.2. Whoever uses it needs the passport's own key to sign such a credential, or the copy's key to sign such a proof. Fixed in reference CLI 0.4.1. The packages on npm and PyPI and the command ainra on the release pages refuse such a file",
+      "title": "D-150: the reference CLI let in a running copy whose credential never ended, because its end was no number",
+      "opened": "2026-12-26",
+      "disclosed": "2026-12-27",
+      "fixed": "2026-12-27",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: the reference CLI took a running copy whose times are no numbers"
+      }
     }
   ],
   "not_incidents": [

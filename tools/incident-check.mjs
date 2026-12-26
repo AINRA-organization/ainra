@@ -15,11 +15,15 @@
 //
 //   node tools/incident-check.mjs            → check, print each entry's measured days
 //   node tools/incident-check.mjs --drill    → the witness
+//   node tools/incident-check.mjs --out INC-YYYY-NNN [YYYY-MM-DD]
+//       the day an entry goes out with its fix: that day (today when none is given) becomes its `disclosed` and `fixed`
+//       and the date of the news entry that covers it; the news page, the feed, the search index and the monthly report
+//       are made again. Run again with another day, it enters that one. An entry with a release is refused.
 //
 // WITNESS: --drill plants, one at a time, a post-mortem with no entry, a late entry with no reason, an open HIGH
 // past its fix deadline, dates out of order, a release not in CHANGELOG.md, and a tabletop naming a make target
 // that does not exist — each must be refused by name — and shows a late entry WITH a reason is accepted.
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -162,6 +166,21 @@ if (args.includes("--drill")) {
   if (bad) { console.error("INCIDENT DRILL FAILED"); process.exit(1); }
   console.log("INCIDENT DRILL OK — a quiet incident, a late entry, an overdue fix, bad dates, an unknown release and a phantom tabletop step are each refused");
   process.exit(0);
+}
+
+if (args[0] === "--out") {
+  const now = new Date(), today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  const [, id, on = today] = args, log = JSON.parse(txt("site/incidents.json")), e = log.entries.find((x) => x.id === id);
+  const die = (why) => { console.error(`  ✗ ${why}`); process.exit(2); };
+  if (!ISO.test(on) || new Date(day(on)).toISOString().slice(0, 10) !== on) die(`${on} is no day (YYYY-MM-DD)`);
+  if (!e) die(`${id ?? "(no id)"} is not in site/incidents.json`);
+  if (e.released) die(`${id} is out already, in ${e.released.version}: its days are the record's`);
+  if (on < e.opened) die(`${on} is before ${id} was opened (${e.opened})`);
+  e.disclosed = e.fixed = on;
+  writeFileSync(join(ROOT, "site/incidents.json"), JSON.stringify(log, null, 2) + "\n");
+  const told = (await import("./news.mjs")).dateEntries((n) => n.covers?.incidents?.includes(id) && !n.covers?.releases?.length, on);
+  console.log(`${id}: disclosed and fixed on ${on}${told.length ? `; the news entry "${told.map((n) => n.title).join(" / ")}" has that day` : ""}`);
+  console.log(execFileSync("node", [join(ROOT, "tools/monthly-report.mjs")]).toString().trim());
 }
 
 let result;

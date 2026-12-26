@@ -5340,3 +5340,49 @@ and to twelve things that are no time. On the code of 0.11.1 they fail.
 given the time.
 
 *Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-025); released in 0.11.2. 0.10.5 brings it to the 0.10 line.
+
+## D-150 — The reference CLI looks at the form of a running copy's files before it compares anything in them
+
+*Problem:* `ainra instance verify` in the Node reference CLI (`apps/cli-node`, the download on the site) compared the
+times in a running copy's credential and in its proof of possession as the files gave them. In JavaScript a text that is
+no number answers "no" to every comparison with one. A credential signed with `"exp": "never"` had therefore not ended,
+and `exp - nbf` was not more than the hour that ADR-019 allows. A proof signed with `"ts": "now"` was neither too old nor
+from the future. The passport's own end was asked about as "is it earlier than now", which an end that is no date also
+answers with "no". `ainra verify` asks "is it later than now" and had it right.
+
+It is the mistake of D-149 in another program. The Rust core never had it, because the type of these members is a whole
+number. The TypeScript SDK had it for four days in August 2026, before any release carried the check of a running copy.
+
+*Decision:*
+
+- `nbf`, `exp` and `ts` are whole numbers of seconds, 0 or more, that a JSON number holds exactly. The names and the
+  audiences are text, the capabilities a list of text, a key and a signature have both halves.
+- The command looks at this in both files first, before the passport is read and before any comparison. What is
+  otherwise is `schema_violation`, the reason the core and the SDKs give when they read such a bundle.
+- A question about an end is asked as "is it later than now", so that whatever is no date has ended.
+- `instance issue --ttl` takes a whole number of seconds, 1 or more, and stops at anything else.
+
+*Rejected:*
+
+- **Turning each comparison round and leaving the form alone.** It mends these three lines, and the next line that
+  compares something from a file has to remember it.
+- **Reading `"1798000000"` as a number.** The core and the SDKs refuse it, and one file must not get two answers.
+
+*Limits:*
+
+- The command still checks less than `ainra verify`: not the passport's signatures, not its log entry, not the signature
+  of the local revocation list. It says so in its answer.
+- No conformance vector asks this command, because the files of this tool have a form of their own. `make cli-check`
+  holds it, and nothing else does.
+
+*Class:* by the runbook it is HIGH, an incident of its own (INC-2026-026): a published verifier accepted something it
+should refuse. Its clock started on 26 December 2026, in the evening, when it was found, so the entry is due on
+29 December. No package has the fault, so no package gets a new version. The entry, the post-mortem and the new download
+come out together.
+
+*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): thirteen questions about a running copy, eleven of which fail
+on the zip of 0.4.0 that the site served, and on the source in the tags v0.4.0 and v0.8.1.
+
+*Not changed:* a file whose times are numbers, a passport, the frozen reasons, the wire format, P1–P6, and every package.
+
+*Status:* a security fix (INC-2026-026), in reference CLI 0.4.1.

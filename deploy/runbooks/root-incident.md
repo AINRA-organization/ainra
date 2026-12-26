@@ -69,6 +69,9 @@ that detail. It never delays the entry itself.
   release`);
 - the heading of its post-mortem.
 
+Where the entry goes out together with the fix, one command enters that day in the log, in the news entry and in the
+monthly report: `node tools/incident-check.mjs --out INC-YYYY-NNN`.
+
 `make incident-check` checks four things:
 
 - the dates are in order;
