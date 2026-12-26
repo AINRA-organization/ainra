@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 # make genesis-board-demo (M10) — prove the genesis board turns REAL artifacts into ✅ and refuses fakes. It produces
-# genuine evidence end to end (3 execution-bound verifier attestations, a TEST-ROOT ceremony transcript, one soak
-# region-run), renders the board, and asserts: the verifier + ceremony rows go ✅ from real signature-checked artifacts,
+# genuine evidence end to end (3 verifier results, each right on every case of a challenge of its own, a TEST-ROOT
+# ceremony transcript, one soak region-run), renders the board, and asserts: the verifier + ceremony rows go ✅ from real signature-checked artifacts,
 # the soak row stays ⏳ (1 region, day 0 of 14 — the board will NOT fake it), and tampering an attestation drops the
 # verifier count. This is a demo of the MACHINERY; the real board runs on real strangers' evidence.
 set -euo pipefail
 # M35: this drill runs at the fixed genesis instant on purpose — it is HERMETIC, and a reproducible clock is
 # what makes it reproducible. The daemon now defaults to the wall clock, so pinning is stated, not assumed.
 export AINRA_CLOCK=pinned
-# Its registrar writes with no token (mint-challenge issues through /issue). Since M35 the daemon refuses that unless
+# Its registrar is written to with no token (the soak issues through /issue). Since M35 the daemon refuses that unless
 # asked — and only on loopback. This demo went red when that landed and nothing ran it (found in PLAN-M50 step 5).
 export AINRA_OPEN_WRITES=1
 cd "$(dirname "$0")/../.."
@@ -19,6 +19,7 @@ NOW=$((1775865600 + 10 * 24 * 3600))
 echo "== build SDK + bins =="
 (cd packages/sdk-ts && { [ -d node_modules ] || npm install --prefer-offline --no-audit --no-fund --silent; } && npm run build >/dev/null 2>&1)
 cargo build --release -q -p ainra-services --bin registrar-box -p ainra-ceremony --bin accredit --bin ceremony
+cargo build --release -q -p ainra-vector-gen
 (cd kits/verifier && npm install --prefer-offline --no-audit --no-fund --silent)
 (cd kits/soak && npm install --prefer-offline --no-audit --no-fund --silent)
 
@@ -33,13 +34,12 @@ RB=$!
 for _ in $(seq 1 40); do curl -sf "http://127.0.0.1:$PORT/accreditation" >/dev/null 2>&1 && break; sleep 0.2; done
 kill -0 "$RB" 2>/dev/null || { echo "FAIL: registrar died"; exit 1; }
 
-echo "== 3 external verifiers → 3 execution-bound attestations (real evidence) =="
+echo "== 3 external verifiers → 3 results, each right on every case of its own challenge (real evidence) =="
+# A challenge's passports are of networks made for it (D-147): the registrar above is for the soak and the witnesses.
 for i in 1 2 3; do
-  CDIR="$WORK/chal-$i"; mkdir -p "$CDIR"
-  curl -sf "http://127.0.0.1:$PORT/accreditation" > "$WORK/acc.json"
-  ./target/release/accredit "$CDIR" "$WORK/acc.json" >/dev/null
+  CDIR="$WORK/chal-$i"
   N="$(node -e 'console.log(require("crypto").randomBytes(16).toString("hex"))')"
-  node kits/verifier/mint-challenge.mjs --registrar "http://127.0.0.1:$PORT" --now "$NOW" --count 8 --out "$CDIR" --secret "$WORK/sec-$i.json" --nonce "$N" >/dev/null
+  node kits/verifier/mint-challenge.mjs --out "$CDIR" --secret "$WORK/sec-$i.json" --nonce "$N" >/dev/null
   node kits/verifier/verify-kit.mjs --challenge "$N" --challenge-dir "$CDIR" --out "$WORK/att-$i.json" >/dev/null
   mkdir -p "$EV/verifiers/v$i"
   cp "$WORK/att-$i.json" "$EV/verifiers/v$i/attestation.json"
@@ -51,7 +51,10 @@ echo "== a TEST-ROOT ceremony transcript (real hash) =="
 cp "$WORK/cer/transcript.json" "$WORK/cer/transcript.sha256" "$EV/ceremony/"
 
 echo "== one soak region-run (real measured report) =="
-DIRSRC="$WORK/chal-1"
+# The registrar's directory and roots, for the soak here and for the witness row below.
+DIRSRC="$WORK/accredited"; mkdir -p "$DIRSRC"
+curl -sf "http://127.0.0.1:$PORT/accreditation" > "$WORK/acc.json"
+./target/release/accredit "$DIRSRC" "$WORK/acc.json" >/dev/null
 node kits/soak/soak.mjs --registrar "http://127.0.0.1:$PORT" --directory "$DIRSRC/directory.json" --roots "$DIRSRC/roots.json" \
   --now "$NOW" --vantages "local-a,local-b,local-c" --cycles 10 --poll-ms 80 --slo-p95-sec 60 --challenge "soakdemo" --out "$WORK/soak-out" >/dev/null 2>&1 || true
 cp "$WORK/soak-out/soak-report.json" "$WORK/soak-out/soak-log.jsonl" "$EV/soak/local-a/"
@@ -61,7 +64,7 @@ BOARD="$(node tools/genesis-board/board.mjs --evidence "$EV" --html "$WORK/board
 echo "$BOARD" | grep -E "verifiers|ceremony|soak|criteria proven" | sed 's/^/  /'
 
 echo "== assertions =="
-echo "$BOARD" | grep -q "3/3 distinct valid" && echo "  ✓ 3/3 verifier attestations verified → row ✅" || { echo "FAIL: verifier row not 3/3"; exit 1; }
+echo "$BOARD" | grep -q "3/3 distinct valid" && echo "  ✓ 3/3 verifier results right against their answer keys → row ✅" || { echo "FAIL: verifier row not 3/3"; exit 1; }
 echo "$BOARD" | grep -qE "✅  Recorded in-person ceremony" && echo "  ✓ ceremony transcript verified → row ✅" || { echo "FAIL: ceremony row not ✅"; exit 1; }
 echo "$BOARD" | grep -qE "⏳  14-day" && echo "  ✓ soak row stays ⏳ (1 region, day 0 of 14 — board refuses to fake it)" || { echo "FAIL: soak row should be ⏳"; exit 1; }
 
@@ -73,8 +76,12 @@ echo "$BOARD2" | grep -q "2/3 distinct valid" && echo "  ✓ tampered attestatio
 # ── PLAN-M50 step 5: the witness row and the outside-rebuild row, computed from evidence ─────────────────────────
 echo "== witness cosignatures: only distinct outside keys over ONE log-signed checkpoint count =="
 mkdir -p "$EV/anchors" "$EV/cosignatures" "$EV/rebuild"
-cp "$WORK/chal-1/directory.json" "$WORK/chal-1/roots.json" "$EV/anchors/"
-SUB="$(curl -sf "http://127.0.0.1:$PORT/records" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(encodeURIComponent(JSON.parse(s).records[0].sub)))')"
+cp "$DIRSRC/directory.json" "$DIRSRC/roots.json" "$EV/anchors/"
+# One passport of this registrar, issued here, so that there is a checkpoint its log signed. (The challenges used to
+# leave their passports in this registrar. They are of networks of their own now, D-147.)
+curl -sf -X POST -H 'content-type: application/json' "http://127.0.0.1:$PORT/issue" \
+  -d '{"operator":"demo","lineage":"board","version":"1.0.0","tier":"L1","auth_class":"A2","principal_proof":"0011223344556677","capabilities":["read:x"],"scope_ceiling":["read:x"],"hops":[]}' >/dev/null
+SUB="ainra%3Aregistrar-07%3Ademo%3Aboard%401.0.0"
 curl -sf "http://127.0.0.1:$PORT/present?sub=$SUB&now=$NOW" > "$WORK/bundle.json"
 cosign() { # cosign <key-name> <file-name> [moved] — a witness cosignature with the named key; `moved` cosigns a checkpoint the log never signed
   node -e '

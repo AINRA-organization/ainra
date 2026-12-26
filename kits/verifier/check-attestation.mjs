@@ -1,28 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// Collect an external verifier's attestation WITHOUT trusting their word (the maintainer's side).
+// Check the result a person sent back for a challenge. This is the maintainer's side.
 //
-// A stranger runs verify-kit.mjs against (1) the published sample corpus and (2) a FRESH challenge corpus we minted
-// for them (mint-challenge.mjs), then sends us `verifier-attestation.json`. We confirm it is genuine EXECUTION
-// evidence and fail closed otherwise:
-//   0. it carries the exact single-use CHALLENGE nonce we issued (not pre-manufactured / not replayed);
-//   1. its Ed25519 signature covers the WHOLE body under the verifier's key;
-//   2. it hashes the COMPLETE sample corpus, every required artifact present and byte-matching (the on-screen demo);
-//   3. its sample verdicts are the conformant ones (valid / invalid:revoked / invalid:stale_status);
-//   4. THE DECISIVE CHECK — its verdicts on our FRESH challenge bundles match our private ANSWER KEY exactly, over a
-//      corpus byte-identical to the one we minted. The revocation state of each challenge bundle was a secret coin
-//      flip we never published, so a party who did not actually verify must guess all K (success 2^-K).
+// The person ran verify-kit.mjs on the published sample files and on a challenge minted for them (mint-challenge.mjs),
+// and sent `verifier-attestation.json`. This script accepts it only when:
+//   0. it carries the nonce of the challenge we issued, and the answer key carries the same;
+//   1. its Ed25519 signature covers the whole body under the key it names;
+//   2. it hashes the complete sample corpus, byte for byte;
+//   3. it lets the genuine sample in and refuses the other two;
+//   4. it hashes exactly the files we minted, and for every case it lets in what the answer key lets in and refuses
+//      what the answer key refuses.
 //
-//   node check-attestation.mjs --attestation <file> --challenge <nonce> --secret <the-answer-key.json> [--canonical <dir>]
+//   node check-attestation.mjs --attestation <file> --challenge <nonce> --secret <answer-key.json>
+//                              [--canonical <dir>] [--party <id>] [--evidence-out <file>]
 //
-// WHAT A PASS PROVES (honest): a party holding key K, answering the challenge C we issued, CORRECTLY VERIFIED K fresh
-// bundles whose answers we never published — i.e. they actually performed AINRA verification (not merely asserted the
-// public sample constants). It does NOT prove they used our exact @ainra/sdk BINARY vs. a conformant reimplementation,
-// and it does NOT prove they are a DISTINCT human — operator distinctness is established out of band by minting ONE
-// challenge per separately-vetted party (see SECURITY.md, GENESIS-CHECKLIST §3).
+// WHAT A PASS SHOWS (docs/DECISIONS.md D-147). Whoever holds the key that signed the result gave the right answer for
+// every case of this challenge. A forged case has one thing wrong, so that takes every check the challenge asks: a
+// verifier that leaves one out answers `valid` for the cases of that check and is refused here.
+// WHAT IT DOES NOT SHOW. Which program gave the answers: ours and any other that makes these checks pass alike. That
+// two results come from two people: a key costs nothing, and we give one challenge to each person we have looked at.
+// Who did the work: the folder can be passed on to somebody who runs our verifier. The checks a challenge does not
+// ask. SECURITY.md has the list.
+//
+// Reasons are compared, and every difference is printed. A refusal under another reason than ours does not fail a
+// result: one thing is wrong in a case, so whoever refuses it has found that thing.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
+import { ATTESTATION_KIND, EVIDENCE_KIND, SECRET_KIND, grade, letsIn } from "./grade.mjs";
 
 function arg(name, def) {
   const i = process.argv.indexOf(`--${name}`);
@@ -30,20 +35,20 @@ function arg(name, def) {
 }
 const attPath = arg("attestation");
 const canonDir = arg("canonical", new URL("./sample-artifacts", import.meta.url).pathname);
-const expectChallenge = arg("challenge"); // the nonce WE issued to this verifier; required — no default
-const secretPath = arg("secret"); // the private answer key from mint-challenge.mjs; required to COUNT as a verifier
-// --party <id> (operator flow): on success, write a durable evidence file `make genesis-status` reads (never the secret).
+const expectChallenge = arg("challenge"); // the nonce WE issued to this person; required, no default
+const secretPath = arg("secret"); // the private answer key from mint-challenge.mjs; required
+// --party <id> (operator flow): a pass writes a durable evidence file that `make genesis-status` reads. No secret in it.
 const party = arg("party", "");
 const evidenceOut = arg("evidence-out", party ? `evidence/verifier/${party}.json` : "");
 if (!attPath || !expectChallenge || !secretPath) {
-  console.error("usage: check-attestation.mjs --attestation <file> --challenge <the-nonce-you-issued> --secret <answer-key.json> [--canonical <dir>]");
-  console.error("  (--secret is REQUIRED: without the private answer key, execution cannot be checked and the attestation cannot count.)");
+  console.error("usage: check-attestation.mjs --attestation <file> --challenge <the-nonce-you-issued> --secret <answer-key.json> [--canonical <dir>] [--party <id>]");
+  console.error("  --secret is required: without the answer key no answer can be judged, and nothing is counted.");
   process.exit(2);
 }
-// The COMPLETE required SAMPLE corpus — the attestation must cover ALL of it (a subset/empty map must NOT pass).
+// The COMPLETE sample corpus. A result has to cover all of it: a part of it, or an empty map, does not pass.
 const REQUIRED = ["directory.json", "roots.json", "bundle-valid.json", "bundle-revoked.json"];
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
-// FULL recursive canonical JSON (matches verify-kit.mjs) — an array replacer would silently drop nested keys.
+// FULL recursive canonical JSON, as in verify-kit.mjs. An array replacer would drop nested keys.
 function canonicalJSON(v) {
   if (v === null || typeof v !== "object") return JSON.stringify(v);
   if (Array.isArray(v)) return "[" + v.map(canonicalJSON).join(",") + "]";
@@ -57,92 +62,120 @@ const secret = JSON.parse(readFileSync(secretPath, "utf8"));
 let ok = true;
 const fail = (m) => { console.error("  ✗ " + m); ok = false; };
 const pass = (m) => console.log("  ✓ " + m);
-console.log(`checking attestation ${attPath} against canonical ${canonDir} + secret ${secretPath}\n`);
+console.log(`checking ${attPath} against the samples in ${canonDir} and the answer key ${secretPath}\n`);
 
-// (0) the challenge WE issued must be present AND match the answer key's nonce (binds attestation ↔ this challenge).
+// The kinds. A challenge of the first kind held only valid and revoked passports, and its results are not counted.
+if (secret.kind !== SECRET_KIND) fail(`the answer key is of kind ${JSON.stringify(secret.kind)}. Only ${SECRET_KIND} is counted: mint a new challenge (D-147)`);
+if (body.kind !== ATTESTATION_KIND) fail(`the result is of kind ${JSON.stringify(body.kind)}. Only ${ATTESTATION_KIND} is counted: the first kind answered a challenge without forged passports (D-147)`);
+
+// (0) the nonce WE issued is in the result AND in the answer key.
 body.challenge && body.challenge === expectChallenge && secret.nonce === expectChallenge
-  ? pass("carries the challenge we issued (not pre-manufactured / not replayed) and it matches the answer key")
-  : fail(`challenge mismatch — attestation ${JSON.stringify(body.challenge)}, answer-key ${JSON.stringify(secret.nonce)}, expected ${JSON.stringify(expectChallenge)}`);
+  ? pass("carries the challenge we issued, and so does the answer key")
+  : fail(`challenge mismatch: the result has ${JSON.stringify(body.challenge)}, the answer key ${JSON.stringify(secret.nonce)}, and you expect ${JSON.stringify(expectChallenge)}`);
 
-// (1) signature covers the WHOLE body under the verifier's key.
+// (1) the signature covers the WHOLE body under the key the result names.
 try {
   const pub = createPublicKey({ key: Buffer.from(body.verifier_pubkey_spki_b64 || "", "base64"), format: "der", type: "spki" });
   const good = edVerify(null, Buffer.from(canonicalJSON(body)), pub, Buffer.from(att.sig_ed25519_b64 || "", "base64"));
-  good ? pass("signature covers the whole body (challenge + hashes + verdicts + execution binding)") : fail("signature does NOT verify");
+  good ? pass("the signature covers the whole body: the challenge, the hashes and every answer") : fail("the signature does NOT verify");
 } catch (e) {
-  fail("signature check errored: " + e.message);
+  fail("the signature could not be checked: " + e.message);
 }
 
-// (2) COMPLETE sample-corpus binding — every required artifact present AND byte-matching. Fail closed on a missing
-//     entry, an empty map, or an extra/unknown artifact name. (This is the on-screen demo; step 4 is the real gate.)
+// (2) the sample corpus: every required file present and byte-matching, and no file we do not know.
 const attested = body.artifacts_sha256 || {};
 for (const name of REQUIRED) {
-  if (!(name in attested)) { fail(`required artifact ${name} is NOT attested (incomplete corpus)`); continue; }
+  if (!(name in attested)) { fail(`the sample file ${name} is not in the result (incomplete corpus)`); continue; }
   let got;
-  try { got = sha256(readFileSync(`${canonDir}/${name}`, "utf8")); } catch { fail(`canonical ${name} missing locally`); continue; }
-  got === attested[name] ? pass(`${name} matches the canonical artifact`) : fail(`${name} hash MISMATCH — a different file was verified`);
+  try { got = sha256(readFileSync(`${canonDir}/${name}`, "utf8")); } catch { fail(`the sample file ${name} is missing here`); continue; }
+  got === attested[name] ? pass(`${name} is the published sample`) : fail(`${name} hash MISMATCH: another file was checked`);
 }
 for (const name of Object.keys(attested)) {
-  if (!REQUIRED.includes(name)) fail(`attestation hashes an unexpected artifact "${name}"`);
+  if (!REQUIRED.includes(name)) fail(`the result hashes a sample file we do not know: "${name}"`);
 }
 
-// (3) the sample verdicts are exactly conformant.
+// (3) the three sample checks: the genuine one let in, the other two refused.
 const expect = { valid: "valid", revoked: "invalid:revoked", forged: "invalid:stale_status" };
 for (const [k, want] of Object.entries(expect)) {
   const got = body.verdicts?.[k];
-  got === want ? pass(`sample verdict[${k}] = ${got}`) : fail(`sample verdict[${k}] = ${got} (expected ${want})`);
+  typeof got === "string" && letsIn(got) === letsIn(want)
+    ? pass(`sample ${k}: ${got}${got === want ? "" : ` (we say ${want})`}`)
+    : fail(`sample ${k}: ${got} (we say ${want})`);
 }
 
-// (4) THE DECISIVE EXECUTION CHECK — the fresh challenge corpus. The attestation MUST be execution-bound, cover the
-//     exact corpus we minted (byte-identical hashes), and its per-bundle verdicts MUST equal our private answer key.
-if (body.execution_bound !== true) {
-  fail("attestation is NOT execution-bound (no --challenge-dir was verified) — conformance-only cannot count as an external verifier");
+// (4) THE CHALLENGE. The result has to cover exactly the files we minted, and every answer is judged by one question:
+//     does it let the passport in? (grade.mjs)
+let judged = null;
+if (!Array.isArray(body.challenge_verdicts)) {
+  fail("the result answers no challenge (it holds the three sample checks only). It is not counted");
 } else {
   const corpus = body.challenge_corpus_sha256 || {};
   const want = secret.corpus_sha256 || {};
   const wantNames = Object.keys(want).sort();
   const gotNames = Object.keys(corpus).sort();
   if (!eqArr(wantNames, gotNames)) {
-    fail(`challenge corpus set differs from the answer key (got ${gotNames.length} files, expected ${wantNames.length})`);
+    fail(`challenge corpus set differs from the answer key (the result has ${gotNames.length} files, we minted ${wantNames.length})`);
   } else {
-    let corpusOk = true;
-    for (const name of wantNames) if (corpus[name] !== want[name]) { fail(`challenge ${name} hash MISMATCH — a different bundle was verified than we minted`); corpusOk = false; }
-    if (corpusOk) pass(`verified the exact fresh challenge corpus we minted (${wantNames.length} files byte-identical)`);
+    const other = wantNames.filter((name) => corpus[name] !== want[name]);
+    other.length ? fail(`${other.length} challenge files are not the ones we minted (${other.slice(0, 3).join(", ")}${other.length > 3 ? ", …" : ""})`)
+      : pass(`answered exactly the ${wantNames.length} files we minted`);
   }
-  // the answer key: EVERY per-bundle verdict must match, over the count we minted.
-  if (!Array.isArray(body.challenge_verdicts) || body.challenge_verdicts.length !== secret.expected.length) {
-    fail(`challenge verdict count ${body.challenge_verdicts?.length} != minted count ${secret.expected.length}`);
-  } else if (!eqArr(body.challenge_verdicts, secret.expected)) {
-    const wrong = secret.expected.reduce((n, v, i) => n + (v === body.challenge_verdicts[i] ? 0 : 1), 0);
-    fail(`${wrong}/${secret.expected.length} challenge verdicts WRONG — did not actually verify the fresh bundles (guessing succeeds only ${secret.forge_probability || "2^-K"})`);
+  const expected = Array.isArray(secret.expected) ? secret.expected : [];
+  judged = grade(expected, body.challenge_verdicts);
+  const names = Object.keys(want).filter((n) => n !== "challenge.json");
+  const label = (i) => `${names[i] ?? `case ${i + 1}`}${secret.checks?.[i] ? ` [${secret.checks[i]}${secret.forms?.[i] ? `: ${secret.forms[i]}` : ""}]` : ""}`;
+  if (!expected.length) {
+    fail("the answer key holds no answers");
+  } else if (judged.answered !== judged.count) {
+    fail(`the result answers ${judged.answered} cases and we minted ${judged.count}`);
+  } else if (!judged.ok) {
+    fail(`${judged.wrong.length} of ${judged.count} cases answered WRONG. The list is for you, not for the sender: a second try is a new challenge.`);
+    for (const i of judged.wrong) console.error(`      ${label(i)}: they say ${JSON.stringify(body.challenge_verdicts[i])}, the answer key says ${expected[i]}`);
+    const checks = new Set(judged.wrong.map((i) => secret.checks?.[i]));
+    if (checks.size === 1 && checks.has("log-name"))
+      console.error("      Every wrong case asks the log's name. A verifier older than @ainra/sdk 0.11.1, or 0.10.4 on the 0.10 line, answers so.");
   } else {
-    pass(`all ${secret.expected.length} fresh-challenge verdicts match the private answer key (forge probability ${secret.forge_probability || "2^-K"})`);
+    pass(`all ${judged.count} cases answered right: ${expected.filter(letsIn).length} let in, ${expected.length - expected.filter(letsIn).length} refused`);
+    if (judged.otherReason.length) {
+      console.log(`  · ${judged.otherReason.length} cases are refused under another reason than ours. That does not fail the result:`);
+      for (const i of judged.otherReason) console.log(`      ${label(i)}: they say ${body.challenge_verdicts[i]}, we say ${expected[i]}`);
+    } else {
+      pass("every reason is the one our implementations give");
+    }
   }
 }
 
 console.log("");
-if (ok) {
-  console.log(`ATTESTATION VALID (EXECUTION-BOUND) — a party holding key ${(body.verifier_pubkey_spki_b64 || "").slice(0, 16)}… CORRECTLY VERIFIED ${secret.expected.length} fresh bundles whose answers we never published, root-dark, for challenge ${expectChallenge} (sdk ${body.sdk}). They actually performed AINRA verification. Count it as ONE external verifier (this does NOT prove the exact binary vs. a conformant reimplementation, nor operator distinctness — that is out-of-band; see SECURITY.md).`);
-  // Durable evidence the genesis board reads. It embeds the FULL attestation (so the board re-checks the signature
-  // independently) + the operator's answer-key verdict + the answer-key HASH (auditable), but NEVER the secret itself.
+if (ok && judged?.ok) {
+  const left = secret.chance_left || {};
+  console.log(`ATTESTATION VALID: whoever holds key ${(body.verifier_pubkey_spki_b64 || "").slice(0, 16)}… answered all ${judged.count} cases of challenge ${expectChallenge} right.`);
+  console.log(`  The verifier the result names is "${body.verifier}". That is the sender's word.`);
+  console.log(`  A verifier that leaves one check out fails. By guessing that check's cases it would pass ${left.one_check_left_out_and_guessed || "rarely"}, or ${left.the_same_for_a_check_that_shape_or_member_narrows || "a little more often"} for a check that a shape or a member narrows.`);
+  console.log("  Count it as ONE external verifier. It does not show which program answered, who ran it, or that this is");
+  console.log("  another person than the last one. That stays with you: one challenge for each person you looked at.");
+  // Durable evidence for the genesis board. It embeds the FULL result, so the board checks the signature itself, and
+  // the HASH of the answer key, so the key can be audited later. Never the key.
   if (evidenceOut) {
     const evidence = {
-      kind: "ainra/verifier-evidence/v1",
+      kind: EVIDENCE_KIND,
       party: party || null,
       valid: true,
       verifier_pubkey_spki_b64: body.verifier_pubkey_spki_b64,
       challenge_nonce: expectChallenge,
-      challenge_count: secret.expected.length,
-      forge_probability: secret.forge_probability || `2^-${secret.expected.length}`,
-      answer_key_sha256: sha256(JSON.stringify(secret)), // auditable link to the key, without exposing it
-      attestation: att, // full body+sig, so the board verifies the signature without needing the private key
-      note: "Execution-bound: challenge verdicts matched the private answer key. Distinctness is out-of-band (one challenge per vetted party).",
+      challenge_cases: judged.count,
+      per_check: secret.per_check ?? null,
+      verifier_named: body.verifier ?? null,
+      reasons_differ: judged.otherReason.length,
+      chance_left: { one_check_left_out_and_guessed: left.one_check_left_out_and_guessed ?? null, the_same_for_a_check_that_shape_or_member_narrows: left.the_same_for_a_check_that_shape_or_member_narrows ?? null },
+      answer_key_sha256: sha256(JSON.stringify(secret)),
+      attestation: att,
+      note: "Every answer let in what the private answer key lets in and refused what it refuses (D-147). This does not show which program answered or who ran it, and that two results come from two people is settled by hand: one challenge for each person looked at.",
     };
     try { mkdirSync(dirname(evidenceOut), { recursive: true }); } catch { /* exists */ }
     writeFileSync(evidenceOut, JSON.stringify(evidence, null, 2) + "\n");
-    console.log(`  → wrote evidence ${evidenceOut} (no secret inside) — 'make genesis-status' now counts ${party ? `"${party}"` : "this verifier"}.`);
+    console.log(`  wrote evidence ${evidenceOut} (no secret inside). 'make genesis-status' now counts ${party ? `"${party}"` : "this verifier"}.`);
   }
   process.exit(0);
 }
-console.error("ATTESTATION REJECTED — does not count as external-verifier evidence.");
+console.error("ATTESTATION REJECTED: it is not counted as an external verifier's result.");
 process.exit(1);

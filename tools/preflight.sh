@@ -62,7 +62,7 @@ run "differential"       "core, TS, Python: every vector" make diff
 run "conformance"        "runner: 3 clean, broken caught" make conformance
 run "CLI hybrid"         "download: Ed25519+ML-DSA both" make cli-check
 run "genesis-local"      "whole stack boots on 1 host"  make genesis-local
-run "verifier kit"       "execution-bound attestation"  bash tools/verifier-kit-smoke.sh
+run "verifier kit"       "a skipped check fails the challenge" env AINRA_REQUIRE_PYTHON=1 bash tools/verifier-kit-smoke.sh
 run "ceremony dry-run"   "witness-reproducible"         bash tools/ceremony-dry-run.sh 5
 run "ceremony multi"     "FROST 5-of-9 across processes" bash tools/ceremony-rehearsal-multi.sh
 run "soak instrument"    "measured p95, signed report"  bash tools/soak-smoke.sh 12

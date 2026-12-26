@@ -392,20 +392,23 @@ personhood-test:
 personhood-live:
 	cd kits/personhood && { [ -d node_modules ] || npm install --prefer-offline --no-audit --no-fund --silent; } && node live-drill.mjs
 
+# D-147: the verifier kit from end to end. A challenge is minted and answered by @ainra/sdk, the Rust core and the
+# Python package with one reason for every case; a verifier with any one check taken out, a reader of the status bit
+# and wrong, borrowed or edited results are refused. AINRA_REQUIRE_PYTHON=1 fails where Python cannot verify.
 verifier-kit-smoke:
 	bash tools/verifier-kit-smoke.sh
 
-# M10 — the ONE command a stranger runs to become external verifier #N (CHALLENGE=<dir the maintainer sent>).
+# The ONE command a person from outside runs (CHALLENGE=<dir the maintainer sent>, IMPL="<a verifier of their own>").
 verify-as-external:
 	bash tools/verify-as-external.sh
 
-# M10 — the §29 "≥3 external verifiers" flow at smoke scale: 3 distinct challenges → 3 distinct execution-bound
-# attestations accepted, a hand-authored one rejected. A dry run (simulated on one host) — proves the machinery.
+# The "three external verifiers" flow at smoke scale: 3 challenges, 3 results accepted under 3 keys, a result without
+# answers and the answers to another challenge refused. A dry run on one host.
 verifier-triple-drill:
 	bash tools/verifier-triple-drill.sh
 
-# M11 — the OPERATOR loop for real external verifiers: mint per-party → party verifies → check → durable evidence →
-# `make genesis-status` counts it. 3 dry-run parties (not counted) + a forgery rejected. See kits/verifier/OPERATOR.md.
+# The OPERATOR's loop for external verifiers: mint for a party, the party answers, check, durable evidence, and
+# `make genesis-status` counts it. 3 dry-run parties (not counted). See kits/verifier/OPERATOR.md.
 verifier-operator-drill:
 	bash tools/verifier-operator-drill.sh
 

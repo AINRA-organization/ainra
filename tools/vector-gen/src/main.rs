@@ -16,6 +16,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod challenge;
 mod rsa_sign;
 mod rsa_test_keys;
 
@@ -8537,6 +8538,13 @@ fn main() {
     let mut check_currency_dir: Option<String> = None;
     let mut canon_file: Option<String> = None;
     let mut emit_kind: Option<String> = None;
+    // D-147: a verifier's challenge. Its randomness and its date are the caller's, so this binary still reads neither
+    // a clock nor the operating system's entropy.
+    let mut challenge_out: Option<String> = None;
+    let mut challenge_answers: Option<String> = None;
+    let mut challenge_time: Option<u64> = None;
+    let mut per_check: usize = 2;
+    let mut valid: usize = 24;
     let mut min: usize = 0;
     let mut it = args.iter().skip(1);
     while let Some(a) = it.next() {
@@ -8561,6 +8569,11 @@ fn main() {
             "--check-currency" => check_currency_dir = it.next().cloned(),
             "--canon" => canon_file = it.next().cloned(),
             "--emit" => emit_kind = it.next().cloned(),
+            "--challenge-out" => challenge_out = it.next().cloned(),
+            "--challenge-answers" => challenge_answers = it.next().cloned(),
+            "--challenge-time" => challenge_time = it.next().and_then(|s| s.parse().ok()),
+            "--per-check" => per_check = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
+            "--valid" => valid = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
             "--bench" => {} // handled after parsing
             "--min" => min = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
             other => {
@@ -8572,6 +8585,23 @@ fn main() {
 
     if args.iter().any(|a| a == "--bench") {
         bench_mode();
+        return;
+    }
+    if let Some(dir) = challenge_out {
+        let (Some(answers), Some(at)) = (challenge_answers, challenge_time) else {
+            eprintln!("usage: ainra-vector-gen --challenge-out DIR --challenge-answers FILE --challenge-time UNIX [--per-check N] [--valid N]  (64 hex characters on stdin)");
+            std::process::exit(2);
+        };
+        let mut line = String::new();
+        let made = std::io::stdin()
+            .read_line(&mut line)
+            .map_err(|e| e.to_string())
+            .and_then(|_| challenge::seed_from_hex(&line))
+            .and_then(|seed| challenge::mint(&dir, &answers, per_check, valid, at, seed));
+        if let Err(e) = made {
+            eprintln!("no challenge written: {e}");
+            std::process::exit(1);
+        }
         return;
     }
     if let Some(file) = canon_file {

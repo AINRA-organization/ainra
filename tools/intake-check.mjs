@@ -7,9 +7,9 @@
 //     · the attestation's self-signature verifies against the public key IT declares;
 //     · the corpus hashes it reports match the corpus in this repository;
 //     · the declared challenge nonce is well-formed and the party id is not already claimed.
-//   IT CANNOT CHECK (by design): that the party actually EXECUTED verification. That check compares their
-//     verdicts against a PRIVATE answer key held offline by the maintainer (kits/verifier/check-attestation.mjs
-//     --secret). A green run here means "well-formed and plausibly genuine", never "counted".
+//   IT CANNOT CHECK (by design): whether the answers are right. That check compares them with a PRIVATE answer key
+//     held offline by the maintainer (kits/verifier/check-attestation.mjs --secret). A green run here means
+//     "well-formed", never "counted".
 //   THEREFORE: this never flips a Definition-of-Done row. The maintainer runs the private check; the row moves
 //     only when `make genesis-status` sees signature-checked evidence. Fail closed on anything unexpected.
 //
@@ -47,16 +47,20 @@ function checkAttestation(file, j) {
   } catch (e) { return bad(file, `signature check threw: ${e.message}`); }
   if (!sigOk) return bad(file, "self-signature does NOT verify against the declared public key");
   ok(file, "self-signature verifies against its declared key");
-  // execution-bound flag must be present and true — a report that does not claim execution cannot count
-  if (body.execution_bound !== true) return bad(file, "body.execution_bound is not true — this cannot count as a verifier");
-  ok(file, "claims execution-bound verification");
-  // corpus hashes, when present, must match this repository's corpus
-  const declared = body.challenge_corpus_sha256 || body.corpus_sha256;
-  if (declared && typeof declared === "object") {
-    const names = Object.keys(declared);
-    if (!names.length) return bad(file, "corpus hash map is empty");
-    ok(file, `declares ${names.length} corpus hash(es) — the maintainer's private check compares them to the minted challenge`);
-  }
+  // The kind. A result of the first kind answered a challenge of valid and revoked passports only, which one bit of
+  // the status list answers (D-147). It is counted nowhere.
+  if (body.kind !== "ainra/verifier-attestation/v2")
+    return bad(file, `body.kind is ${JSON.stringify(body.kind)}: only ainra/verifier-attestation/v2 can count (D-147)`);
+  // It has to answer a challenge: the three sample checks alone have public answers.
+  const answers = body.challenge_verdicts;
+  if (!Array.isArray(answers) || !answers.length || answers.some((a) => typeof a !== "string"))
+    return bad(file, "body.challenge_verdicts holds no answers: this cannot count as a verifier's result");
+  ok(file, `answers ${answers.length} challenge cases`);
+  // The hashes of the files that were answered: one for challenge.json and one for each case.
+  const declared = body.challenge_corpus_sha256;
+  if (!declared || typeof declared !== "object" || Object.keys(declared).length !== answers.length + 1)
+    return bad(file, "body.challenge_corpus_sha256 does not hash challenge.json and one file for each answer");
+  ok(file, `hashes ${Object.keys(declared).length} challenge files, which the maintainer's private check compares with what was minted`);
   // nonce sanity (freshness is decided by the maintainer against the issued nonce list, not here)
   if (!/^[0-9a-f]{16,}$/i.test(body.challenge)) return bad(file, "challenge nonce is not a hex string of >=16 chars");
   ok(file, "challenge nonce well-formed");

@@ -20,6 +20,7 @@ import { readFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { ATTESTATION_KIND, EVIDENCE_KIND, SECRET_KIND, grade } from "../../kits/verifier/grade.mjs";
 
 const A = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : d; };
 const EV = A("evidence", "genesis-evidence");
@@ -47,6 +48,8 @@ const files = (p, ext) => (existsSync(p) ? readdirSync(p, { withFileTypes: true 
 // The DURABLE evidence the operator's `check-attestation.mjs --party` emits (evidence/verifier/<party>.json). It holds
 // no secret; the board independently RE-VERIFIES the embedded attestation signature and requires the operator marked it
 // valid (the operator held the answer key; the board doesn't). Distinctness = the verifier's public key.
+// Only the second kind is counted (D-147): a challenge of the first kind held no forged passport, so one bit of the
+// status list answered it, and a result of it shows nothing about the checks a verifier makes.
 function checkVerifierEvidence(file) {
   const base = `${EV}/verifier/${file}`;
   try {
@@ -55,13 +58,14 @@ function checkVerifierEvidence(file) {
     const body = att.body || {};
     const pub = createPublicKey({ key: Buffer.from(body.verifier_pubkey_spki_b64 || "", "base64"), format: "der", type: "spki" });
     const sigOk = edVerify(null, Buffer.from(canonicalJSON(body)), pub, Buffer.from(att.sig_ed25519_b64 || "", "base64"));
-    const ok = sigOk && ev.valid === true && body.execution_bound === true && body.challenge === ev.challenge_nonce &&
+    const ok = sigOk && ev.kind === EVIDENCE_KIND && body.kind === ATTESTATION_KIND && ev.valid === true &&
+      Array.isArray(body.challenge_verdicts) && body.challenge_verdicts.length === ev.challenge_cases && body.challenge === ev.challenge_nonce &&
       typeof ev.verifier_pubkey_spki_b64 === "string" && ev.verifier_pubkey_spki_b64 === body.verifier_pubkey_spki_b64;
-    return { name: ev.party || file.replace(/\.json$/, ""), valid: ok, key: body.verifier_pubkey_spki_b64 };
+    return { name: ev.party || file.replace(/\.json$/, ""), valid: ok, key: body.verifier_pubkey_spki_b64, nonce: body.challenge };
   } catch (e) { return { name: file, valid: false, error: e.message }; }
 }
 
-// ── verify one external-verifier attestation against its private answer key (the same gate as check-attestation.mjs) ──
+// ── verify one external-verifier attestation against its private answer key (the rule of check-attestation.mjs: kits/verifier/grade.mjs) ──
 // Legacy layout (evidence/verifiers/<name>/{attestation.json, secret.json}) — used by the board demo, kept for compat.
 function checkVerifier(name) {
   const base = `${EV}/verifiers/${name}`;
@@ -71,11 +75,11 @@ function checkVerifier(name) {
     const body = att.body || {};
     const pub = createPublicKey({ key: Buffer.from(body.verifier_pubkey_spki_b64 || "", "base64"), format: "der", type: "spki" });
     const sigOk = edVerify(null, Buffer.from(canonicalJSON(body)), pub, Buffer.from(att.sig_ed25519_b64 || "", "base64"));
-    const ok = sigOk && body.execution_bound === true && body.challenge === secret.nonce &&
-      eqArr(body.challenge_verdicts, secret.expected) &&
+    const ok = sigOk && body.kind === ATTESTATION_KIND && secret.kind === SECRET_KIND && body.challenge === secret.nonce &&
+      grade(secret.expected, body.challenge_verdicts).ok &&
       eqArr(Object.keys(body.challenge_corpus_sha256 || {}).sort(), Object.keys(secret.corpus_sha256 || {}).sort()) &&
       Object.keys(secret.corpus_sha256 || {}).every((k) => body.challenge_corpus_sha256[k] === secret.corpus_sha256[k]);
-    return { name, valid: ok, key: body.verifier_pubkey_spki_b64 };
+    return { name, valid: ok, key: body.verifier_pubkey_spki_b64, nonce: body.challenge };
   } catch (e) { return { name, valid: false, error: e.message }; }
 }
 
@@ -180,7 +184,9 @@ function checkRebuild(file) {
 // Durable per-party evidence (the operator flow, evidence/verifier/*.json) + the legacy demo layout.
 const verifiers = [...files(`${EV}/verifier`, ".json").map(checkVerifierEvidence), ...dir(`${EV}/verifiers`).map(checkVerifier)];
 const validVerifiers = verifiers.filter((v) => v.valid);
-const distinctKeys = new Set(validVerifiers.map((v) => v.key)).size;
+// One challenge is for one person. Two results for one challenge are one result, whatever keys signed them: the kit
+// makes a new key at every run, so a second run of one person would otherwise count as a second verifier.
+const distinctKeys = Math.min(new Set(validVerifiers.map((v) => v.key)).size, new Set(validVerifiers.map((v) => v.nonce)).size);
 const ceremony = checkCeremony();
 const soaks = dir(`${EV}/soak`).map(checkSoak);
 const validSoaks = soaks.filter((s) => s.valid);

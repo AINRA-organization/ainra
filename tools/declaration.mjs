@@ -6,7 +6,7 @@
 //
 //   node tools/declaration.mjs [--evidence <dir>] [--check]
 //   evidence/ceremony/{transcript.json, transcript.sha256, mirrors.txt, recording.txt}
-//   evidence/verifier/<party>.json         (valid execution-bound attestations; distinct by pubkey)
+//   evidence/verifier/<party>.json         (results the maintainer accepted against the answer key; distinct by pubkey)
 //   evidence/witness/cosigns.json          ({ checkpoints:[...], witnesses:[<pubkey>...] })
 //   evidence/soak/<region>/soak-report.json  (signed; days≥14, regions≥3, p95<60)
 import fs from "node:fs";
@@ -57,17 +57,20 @@ const resolvers = {
   VERIFIER_COUNT() {
     const dir = `${EV}/verifier`;
     if (!exists(dir)) return { missing: "no verifier attestations (evidence/verifier/)" };
-    const keys = new Set();
+    const keys = new Set(), challenges = new Set();
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json"))) {
       try {
         const ev = jparse(`${dir}/${f}`);
-        const body = ev.body || ev;
-        const key = body.verifier_pubkey_spki_b64;
-        // valid iff self-consistent + the durable evidence marks it accepted against the private answer key
-        if (key && ev.accepted === true && ev.verifier_pubkey_spki_b64 === key) keys.add(key);
+        // What check-attestation.mjs --party writes: the evidence of the second kind (D-147), marked valid against the
+        // private answer key, around the signed result. This read `ev.accepted`, a member nothing ever wrote, so it
+        // would have counted no verifier on the day; and a result of the first kind is counted nowhere.
+        const key = ev.attestation?.body?.verifier_pubkey_spki_b64;
+        if (key && ev.kind === "ainra/verifier-evidence/v2" && ev.valid === true && ev.verifier_pubkey_spki_b64 === key) { keys.add(key); challenges.add(ev.challenge_nonce); }
       } catch { /* skip malformed */ }
     }
-    return keys.size >= 3 ? { value: String(keys.size) } : { missing: `${keys.size} distinct valid attestation(s); need ≥3` };
+    // As the genesis board counts: one result for each key and for each challenge.
+    const n = Math.min(keys.size, challenges.size);
+    return n >= 3 ? { value: String(n) } : { missing: `${n} distinct valid attestation(s); need ≥3` };
   },
   WITNESS_COUNT() {
     const w = `${EV}/witness/cosigns.json`;

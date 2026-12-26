@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-# make verify-as-external CHALLENGE=<dir> [OUT=<file>] (M10) — the ONE command a stranger runs to become external
-# verifier #N. Point it at the challenge corpus the maintainer sent you; it verifies the sample corpus root-dark AND
-# your fresh challenge bundles with only @ainra/sdk, and writes a signed attestation you send back. No maintainer
-# help, no data leaves your machine, ≤10 min. See kits/verifier/QUICKSTART.md.
+# make verify-as-external CHALLENGE=<dir> [OUT=<file>] [IMPL="<command>"]: the ONE command a person from outside runs.
+# Point it at the challenge folder the maintainer sent you. It runs the three sample checks and answers every case
+# of your challenge with @ainra/sdk (or with a verifier of your own, IMPL="<command>", which follows
+# tools/conformance/CONTRACT.md for the kind `gate`), and writes a signed result that you send back. Nothing else
+# leaves your machine. About 10 minutes. See kits/verifier/QUICKSTART.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Friendly toolchain check (this is a stranger's first command). Node 18+ is required by the kit.
@@ -13,8 +14,8 @@ NODE_MAJ="$(node --version 2>/dev/null | tr -d v | cut -d. -f1)"
 CHALLENGE="${CHALLENGE:-}"
 OUT="${OUT:-verifier-attestation.json}"
 if [ -z "$CHALLENGE" ] || [ ! -f "$CHALLENGE/challenge.json" ]; then
-  echo "usage: make verify-as-external CHALLENGE=<dir the maintainer sent you> [OUT=<file>]"
-  echo "  (the dir must contain challenge.json, directory.json, roots.json and the bundle-*.json files)"
+  echo "usage: make verify-as-external CHALLENGE=<dir the maintainer sent you> [OUT=<file>] [IMPL=\"<your verifier's command>\"]"
+  echo "  (the dir must contain challenge.json and the case-*.json files it lists)"
   echo "  To TRY the whole loop end-to-end on your own machine instead, run:  make verifier-kit-smoke"
   exit 2
 fi
@@ -24,9 +25,13 @@ echo "== build the published SDK (@ainra/sdk) + install the kit (SDK-only) =="
 (cd packages/sdk-ts && { [ -d node_modules ] || npm install --prefer-offline --no-audit --no-fund --silent; } && npm run build >/dev/null 2>&1)
 (cd kits/verifier && npm install --prefer-offline --no-audit --no-fund --silent)
 
-echo "== verify sample corpus root-dark + your fresh challenge (nonce $NONCE) =="
-node kits/verifier/verify-kit.mjs --challenge "$NONCE" --challenge-dir "$CHALLENGE" --out "$OUT"
+echo "== the three sample checks, then your challenge (nonce $NONCE) =="
+if [ -n "${IMPL:-}" ]; then
+  node kits/verifier/verify-kit.mjs --challenge "$NONCE" --challenge-dir "$CHALLENGE" --out "$OUT" --impl "$IMPL"
+else
+  node kits/verifier/verify-kit.mjs --challenge "$NONCE" --challenge-dir "$CHALLENGE" --out "$OUT"
+fi
 
 echo
-echo "✓ wrote $OUT — send THIS FILE back to the maintainer (nothing else left your machine)."
-echo "  They confirm it without trusting you:  check-attestation.mjs --attestation $OUT --challenge $NONCE --secret <their answer key>"
+echo "✓ wrote $OUT. Send THIS FILE back to the maintainer. Nothing else left your machine."
+echo "  They check it against their answer key:  check-attestation.mjs --attestation $OUT --challenge $NONCE --secret <their answer key>"

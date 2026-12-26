@@ -1,165 +1,145 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// AINRA verifier CHALLENGE minter — the MAINTAINER's side (run when issuing a challenge to an external verifier).
+// Mint a verifier's challenge. This is the maintainer's side, run once for each person who is asked to answer one.
 //
-// WHY THIS EXISTS: an attestation over a STATIC, PUBLISHED corpus proves nothing about execution — the corpus hashes
-// and the conformant verdicts are all public, so a party who never ran the SDK can hand-author a passing attestation
-// (M9 review, D-024 round 2). To make the attestation actually require verification, the maintainer mints a FRESH
-// corpus of K bundles whose revocation state is decided HERE and NOT published: a coin flip per bundle. A genuine
-// verifier learns each verdict only BY VERIFYING; a forger who never ran a verifier must GUESS all K (success 2^-K).
+// What a challenge is (docs/DECISIONS.md D-147). A set of cases, each a small network of its own: two root keys, a
+// directory, one passport as a presenter sends it, and the gate's clock and freshness class. Some cases are valid.
+// Every other case has one thing wrong, and only the check for that thing refuses it: a signature over other bytes, a
+// proof of another entry, a list that is too old, a log under another name. A verifier that leaves a check out answers
+// `valid` for the cases of that check and fails. The challenge before this one held only valid and revoked passports,
+// so reading one bit of the status list answered all of it, as a reviewer showed.
 //
-//   node mint-challenge.mjs --registrar <url> --now <unix> --count <K> --out <challenge-dir> --secret <secret.json>
-//                           [--nonce <hex>]
+//   node mint-challenge.mjs {--party <id> | --out <dir> --secret <file>} [--nonce <hex>] [--per-check <n>] [--valid <n>]
 //
-// It talks to a real registrar-box over HTTP (issue / revoke / present) and verifies each minted bundle with the real
-// @ainra/sdk to record GROUND-TRUTH verdicts (so a genuine stranger's verdicts match exactly). The <challenge-dir> is
-// PUBLIC (handed to the verifier); the <secret.json> is PRIVATE (the maintainer keeps it — it holds the answer key).
+// The cases are made by `ainra-vector-gen --challenge-out` (tools/vector-gen/src/challenge.rs), which signs with keys
+// made for this challenge from the randomness drawn here and keeps none of them. No registrar is asked. Every case is
+// then decided by @ainra/sdk too, and nothing is written unless it gives the answer the case was made for, with the
+// same reason. <dir> goes to the person. <file> is the answer key and stays here.
 
-import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { writeFileSync, readFileSync, mkdirSync, mkdtempSync, rmSync, existsSync, readdirSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Verifier } from "@ainra/sdk";
+import { CHALLENGE_KIND, SECRET_KIND, answerOf } from "./grade.mjs";
 
 const A = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : d; };
-const registrar = A("registrar");
-const now = Number(A("now"));
-const count = Number(A("count", "8"));
-// --party <id> (operator flow): organizes output per named party under a gitignored ops dir and defaults --out/--secret
-// so the maintainer never has to pick paths (and the private answer key lands somewhere .gitignore already excludes).
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+// --party <id> (operator flow): the public folder and the PRIVATE answer key go under a folder that .gitignore
+// already excludes, so the maintainer picks no paths and the key cannot be committed by accident.
 const party = A("party", "");
 const opsDir = A("ops-dir", "ops-verifier");
 const outDir = A("out", party ? `${opsDir}/${party}/challenge` : undefined);
 const secretPath = A("secret", party ? `${opsDir}/${party}/answer-key.json` : undefined);
 const nonce = A("nonce", randomBytes(16).toString("hex"));
-if (!registrar || !now || !outDir || !secretPath) {
-  console.error("usage: mint-challenge.mjs --registrar <url> --now <unix> --count <K> {--party <id> | --out <dir> --secret <file>} [--nonce <hex>]");
-  console.error("  --party <id> stores the public corpus + the PRIVATE answer key under ops-verifier/<id>/ (gitignored). See kits/verifier/OPERATOR.md.");
-  process.exit(2);
-}
-if (!(count >= 1)) { console.error("--count must be >= 1"); process.exit(2); }
-mkdirSync(outDir, { recursive: true });
+const perCheck = Number(A("per-check", "2"));
+const valid = Number(A("valid", "24"));
+const bin = A("bin", process.env.AINRA_VECTOR_GEN || `${ROOT}target/release/ainra-vector-gen`);
+// Tests only. A challenge from a seed somebody knows is worth nothing: they can mint it again and read the answers.
+const seedHex = A("seed-hex", "");
+const die = (code, ...lines) => { for (const l of lines) console.error(l); process.exit(code); };
+
+if (!outDir || !secretPath)
+  die(2, "usage: mint-challenge.mjs {--party <id> | --out <dir> --secret <file>} [--nonce <hex>] [--per-check <n>] [--valid <n>]",
+    "  --party <id> puts the public folder and the PRIVATE answer key under ops-verifier/<id>/ (gitignored). See kits/verifier/OPERATOR.md.");
+if (process.argv.includes("--count"))
+  die(2, "--count is gone (D-147). A challenge now has --per-check cases for each of its 29 checks (default 2) and --valid valid ones (default 24).");
+if (process.argv.includes("--registrar") || process.argv.includes("--now"))
+  console.error("  note: --registrar and --now are not used any more. A challenge's passports are of networks made for it (D-147).");
+if (!(Number.isInteger(perCheck) && perCheck >= 1 && perCheck <= 8) || !(Number.isInteger(valid) && valid >= 12 && valid <= 96))
+  die(2, "--per-check is 1 to 8 and --valid is 12 to 96.");
+if (!/^[0-9a-f]{16,}$/.test(nonce)) die(2, "--nonce is 16 or more lowercase hex characters.");
+if (seedHex && !/^[0-9a-f]{64}$/.test(seedHex)) die(2, "--seed-hex is 64 lowercase hex characters, and for tests only.");
+if (existsSync(outDir) && readdirSync(outDir).length)
+  die(2, `${outDir} is not empty. A challenge goes into a folder of its own, so that nothing else is handed out with it.`);
+if (!existsSync(bin))
+  die(2, `the case minter is not built: ${bin}`, "  build it once:  cargo build --release -p ainra-vector-gen");
+
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
-
-// The registrar's write endpoints are bearer-authenticated (docs/SECURITY-STAGING.md). This tool posted without a
-// token and failed with a bare 401, which reads like the network is down rather than like a missing credential —
-// so the operator procedure in OPERATOR.md could not be followed as written against a hardened staging network.
-// The token is read from the environment or from the file the stage writes, and is never printed or logged.
-function issueToken() {
-  if (process.env.AINRA_STAGE_ISSUE_TOKEN) return process.env.AINRA_STAGE_ISSUE_TOKEN.trim();
-  for (const f of ["stage/.issue-token", ".issue-token"]) {
-    try { const t = readFileSync(f, "utf8").trim(); if (t) return t; } catch { /* try the next location */ }
-  }
-  return null;
-}
-const ISSUE_TOKEN = issueToken();
-
-// The registrar caps writes at 30 a minute (registrar_box.rs WRITE_BURST). A challenge costs `count` issues plus about
-// half as many revokes, so three 8-bundle challenges in a row — or one of 24 — exceed it, and this tool died on the
-// first 429 as if the network had failed. The limit is the registrar doing its job; wait it out, never retry past it.
-const WRITE_WAIT_MS = 90_000;
-let saidWaiting = false;
-async function post(path, body) {
-  const headers = { "content-type": "application/json" };
-  if (ISSUE_TOKEN) headers.authorization = `Bearer ${ISSUE_TOKEN}`;
-  const deadline = Date.now() + WRITE_WAIT_MS;
-  let r, delay = 2000;
-  for (;;) {
-    r = await fetch(`${registrar}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
-    if (r.status !== 429 || Date.now() + delay > deadline) break;
-    if (!saidWaiting) { console.error("  registrar write limit reached — waiting for its window to reopen (this is the limiter, not a fault)"); saidWaiting = true; }
-    await new Promise((res) => setTimeout(res, delay));
-    delay = Math.min(delay * 2, 16000);
-  }
-  if (!r.ok) {
-    if (r.status === 401 || r.status === 403)
-      throw new Error(`POST ${path} → ${r.status}: the registrar refused the write. Set AINRA_STAGE_ISSUE_TOKEN, or run from a tree where stage/.issue-token exists (make stage-up writes it). The token is never printed.`);
-    throw new Error(`POST ${path} → ${r.status}`);
-  }
-  return r.json();
-}
-async function present(sub) {
-  const r = await fetch(`${registrar}/present?sub=${encodeURIComponent(sub)}&now=${now}`);
-  if (!r.ok) throw new Error(`present → ${r.status}`);
-  return r.json();
+const mintedAt = Math.floor(Date.now() / 1000);
+const work = mkdtempSync(join(tmpdir(), "ainra-challenge-")); // holds the answers until they are in the answer key
+let answers, cases;
+try {
+  const made = spawnSync(bin, ["--challenge-out", join(work, "cases"), "--challenge-answers", join(work, "answers.json"),
+    "--challenge-time", String(mintedAt), "--per-check", String(perCheck), "--valid", String(valid)],
+  { input: `${seedHex || randomBytes(32).toString("hex")}\n`, encoding: "utf8", maxBuffer: 1 << 26 });
+  if (made.status !== 0) die(1, "FAIL: the case minter wrote no challenge.", (made.stderr || made.error?.message || "").trim());
+  answers = JSON.parse(readFileSync(join(work, "answers.json"), "utf8"));
+  cases = answers.cases.map((a) => ({ ...a, file: `${a.name}.json`, text: readFileSync(join(work, "cases", `${a.name}.json`), "utf8") }));
+} finally {
+  rmSync(work, { recursive: true, force: true });
 }
 
-// The challenge directory is the registrar's accreditation (written next to us by the caller: accredit → directory/roots).
-const directory = JSON.parse(readFileSync(`${outDir}/directory.json`, "utf8"));
-const roots = JSON.parse(readFileSync(`${outDir}/roots.json`, "utf8"));
-const registrarId = directory.entries[0].registrar;
-// A root-dark verifier used ONLY to record ground truth (holds the public directory + roots, never a secret).
-const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh);
-if (!verifier) { console.error("FAIL: challenge directory not trust-anchored by its roots"); process.exit(2); }
-const asStr = (v) => (v.verdict === "valid" ? "valid" : `invalid:${v.reason}`);
-
-const bundles = [];
-const expected = [];
-for (let i = 0; i < count; i++) {
-  const op = `op${i % 90}`;
-  // lineage MUST be lowercase-alphanumeric (the name grammar rejects underscores/uppercase). nonce is lowercase hex.
-  const lineage = `chal${nonce}${i}`;
-  const sub = `ainra:${registrarId}:${op}:${lineage}@1.0.0`;
-  await post("/issue", { operator: op, lineage, version: "1.0.0", tier: "L1", auth_class: "A2", principal_proof: "0011223344556677", capabilities: ["read:x"], scope_ceiling: ["read:x"], hops: [] });
-  // secret coin flip — revoke this lineage or not. The result is NOT published; only this process + secret.json know.
-  const revoke = randomInt(2) === 1;
-  if (revoke) await post("/revoke", { sub, now });
-  const bundle = await present(sub);
-  // record GROUND TRUTH: what a correct root-dark verifier actually says at `now` (so a genuine stranger matches).
-  const verdict = asStr(verifier.verify(bundle, now));
-  // sanity: the coin flip decides the ONLY two answers a challenge may contain. A revoked bundle must say `revoked`,
-  // and an un-revoked one must say `valid`.
-  //
-  // This checked only the first half. Eight packets were minted — and handed to real verifiers — against a network
-  // whose delegate cert had lapsed, so every un-revoked bundle came back `checkpoint_invalid`. The attestation still
-  // bound execution, but each challenge held zero valid passports and tested nothing about validity, and the kit's
-  // own certification could not notice because it compares against this answer key. Refuse to mint instead.
-  const want = revoke ? "invalid:revoked" : "valid";
-  if (verdict !== want) {
-    console.error(`FAIL: bundle ${i}: the coin flip (revoke=${revoke}) requires "${want}", the verifier said "${verdict}".`);
-    if (!revoke) console.error("  An un-revoked passport that does not verify means the network is not producing verifiable passports at this\n  --now (a lapsed delegate is the usual cause — check `make live-status`). Refusing to mint a challenge that\n  tests nothing about validity.");
-    process.exit(1);
-  }
-  const file = `bundle-${i}.json`;
-  writeFileSync(`${outDir}/${file}`, JSON.stringify(bundle, null, 2) + "\n");
-  bundles.push(file);
-  expected.push(verdict);
+// The core answered every case as it was made, or the minter would have written nothing. Now the package a stranger
+// runs. A case on which the two differ, in verdict or in reason, is a fault of ours and is not handed to anybody.
+const decide = (c) => {
+  const gate = Verifier.fromDirectoryB64(c.directory, c.roots.root_ed25519, c.roots.root_slh, c.freshness, false, c.audience);
+  return gate ? answerOf(gate.verify(c.bundle, c.now)) : "no_gate";
+};
+const differs = cases.map((c) => ({ c, got: decide(JSON.parse(c.text)) })).filter(({ c, got }) => got !== c.answer);
+if (differs.length) {
+  for (const { c, got } of differs) console.error(`FAIL: ${c.name} (${c.check}${c.form ? `, ${c.form}` : ""}) was made for "${c.answer}" and @ainra/sdk answers "${got}".`);
+  die(1, "No challenge written. The core and the package disagree, or this @ainra/sdk is older than 0.11.1 and passes over the log's name.");
 }
 
-// PUBLIC challenge descriptor handed to the verifier (says WHAT to verify + at what `now` — never the answers).
+mkdirSync(outDir, { recursive: true });
 const challenge = {
-  kind: "ainra/verifier-challenge/v1",
+  kind: CHALLENGE_KIND,
   nonce,
   ...(party ? { party } : {}),
-  now,
-  registrar: registrarId,
-  bundles,
-  note: "Verify each bundle root-dark (holding only this directory.json + roots.json) at `now`; report the verdict per bundle. The revocation state of each is a secret coin flip — you can only report the correct set by actually verifying.",
+  cases: cases.map((c) => c.file),
+  note: "Each case file is one line: two root keys, a directory, one bundle as a presenter sends it, and the gate's own clock (now), freshness class and audience. Decide each case as a gate does and report `valid`, `invalid` with the reason, or `no_gate` when the directory is not the roots'. Some cases are forged, each in one place, and each needs a different check.",
 };
 writeFileSync(`${outDir}/challenge.json`, JSON.stringify(challenge, null, 2) + "\n");
-
-// The corpus the verifier must hash-match (binds them to OUR fresh bundles, not their own).
-const corpusFiles = ["directory.json", "roots.json", "challenge.json", ...bundles];
+for (const c of cases) writeFileSync(`${outDir}/${c.file}`, c.text);
+const corpusFiles = ["challenge.json", ...challenge.cases];
 const corpus_sha256 = Object.fromEntries(corpusFiles.map((f) => [f, sha256(readFileSync(`${outDir}/${f}`, "utf8"))]));
 
-// PRIVATE answer key (the maintainer keeps this; the verifier NEVER sees it).
+// The chance each kind of cheat keeps, from the numbers of this challenge (D-147).
+const C = (n, k) => { let r = 1n; for (let i = 1n; i <= BigInt(k); i++) r = (r * (BigInt(n) - BigInt(k) + i)) / i; return r; };
+const oneIn = (x) => { const s = x.toString(); return s.length <= 7 ? `1 in ${Number(x).toLocaleString("en-US")}` : `1 in ${s[0]}.${s[1]} × 10^${s.length - 1}`; };
+const validCases = cases.filter((c) => c.check === "valid");
+const count = (f) => validCases.filter(f).length;
+const forged = cases.length - validCases.length - perCheck; // the revoked ones are not forged
+// A cheat that leaves one check out sees its cases among the valid ones of the same shape, and has to name them.
+const narrowest = Math.min(count((c) => c.hops > 0), count((c) => c.hops === 0), count((c) => c.revoked_delegates), count((c) => c.cutoff));
+const chance_left = {
+  note: "for one try; a second try is a new challenge",
+  one_check_left_out: `none: ${perCheck} wrong answers`,
+  one_check_left_out_and_guessed: oneIn(C(validCases.length + perCheck, perCheck)),
+  the_same_for_a_check_that_shape_or_member_narrows: oneIn(C(narrowest + perCheck, perCheck)),
+  status_bit_only: `none: ${forged} wrong answers; by guessing, ${oneIn(C(cases.length - perCheck, forged))}`,
+  a_guess_for_each_case: `1 in 2^${cases.length}`,
+};
+
+// PRIVATE: the answer key. It never goes to the person, into git, or into the evidence.
 const secret = {
-  kind: "ainra/verifier-challenge-secret/v1",
+  kind: SECRET_KIND,
   nonce,
   ...(party ? { party } : {}),
-  now,
-  count,
-  expected, // ground-truth verdict per bundle — the un-precomputable part
+  minted_at: mintedAt,
+  cases: cases.length,
+  per_check: perCheck,
+  valid: validCases.length,
+  expected: cases.map((c) => c.answer),
+  checks: cases.map((c) => c.check),
+  forms: cases.map((c) => c.form),
   corpus_sha256,
-  forge_probability: `2^-${count}`,
+  chance_left,
 };
-writeFileSync(secretPath, JSON.stringify(secret, null, 2) + "\n");
+writeFileSync(secretPath, JSON.stringify(secret, null, 2) + "\n", { mode: 0o600 });
 
-const nRevoked = expected.filter((v) => v === "invalid:revoked").length;
-console.log(`minted challenge ${nonce}${party ? ` for party "${party}"` : ""}: ${count} fresh bundles (${nRevoked} revoked / ${count - nRevoked} valid) — a forger must guess all ${count} (${secret.forge_probability}).`);
-console.log(`  public  → ${outDir}/ (directory.json, roots.json, challenge.json, ${bundles.length} bundles) — hand to the verifier`);
-console.log(`  private → ${secretPath} — KEEP THIS (the answer key); never publish it`);
+console.log(`minted challenge ${nonce}${party ? ` for party "${party}"` : ""}: ${cases.length} cases, ${validCases.length} valid and ${perCheck} for each of ${new Set(secret.checks).size - 1} checks.`);
+console.log(`  The core and @ainra/sdk give every case the same answer and reason.`);
+console.log(`  A verifier that leaves one check out gets ${perCheck} cases wrong. Guessing them: ${chance_left.one_check_left_out_and_guessed}, or ${chance_left.the_same_for_a_check_that_shape_or_member_narrows} where a shape or a member narrows the search.`);
+console.log(`  public  → ${outDir}/ (challenge.json and ${cases.length} case files). This goes to the person.`);
+console.log(`  private → ${secretPath}. This is the answer key. Keep it, and publish it nowhere.`);
+if (seedHex) console.log("  This challenge comes from a seed given on the command line. It is for tests and proves nothing.");
 if (party) {
-  console.log(`\n── operator: onboard "${party}" ──`);
-  console.log(`  1. Send them ${outDir}/ (a zip is fine) + the outreach one-pager outreach/EXTERNAL-VERIFIER-CALL.md.`);
-  console.log(`  2. They run:   make verify-as-external CHALLENGE=<the folder you sent>   → they send back verifier-attestation.json`);
+  console.log(`\noperator: onboard "${party}"`);
+  console.log(`  1. Send them ${outDir}/ (a zip is fine) and the one-pager outreach/EXTERNAL-VERIFIER-CALL.md.`);
+  console.log(`  2. They run:   make verify-as-external CHALLENGE=<the folder you sent>   and send back verifier-attestation.json`);
   console.log(`  3. You check:  node kits/verifier/check-attestation.mjs --attestation <their-file> --challenge ${nonce} --secret ${secretPath} --party ${party}`);
-  console.log(`     → on success it writes evidence/verifier/${party}.json, which 'make genesis-status' counts.`);
+  console.log(`     A pass writes evidence/verifier/${party}.json, which 'make genesis-status' counts.`);
 }

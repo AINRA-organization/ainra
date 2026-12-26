@@ -1,33 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// AINRA External Verifier Kit — become "external verifier #N".
+// AINRA verifier kit: check AINRA on your own machine, answer a challenge, and sign what you found.
 //
-// This runs a stranger's OWN machine against a set of published AINRA artifacts (a directory + roots + bundles) and
-// proves, using ONLY the published @ainra/sdk, that:
-//   1. a genuine passport verifies VALID with the ROOT DARK (we hold only the directory + roots, never the root key),
-//   2. a revoked passport verifies INVALID with reason `revoked`,
-//   3. a FORGED all-clear status verifies INVALID with reason `stale_status` (the presenter cannot un-revoke it).
-// It then emits `verifier-attestation.json` — signed by the verifier's own fresh Ed25519 key — recording their
-// public key, the SHA-256 of every artifact they checked, their verdicts, the SDK version, and a timestamp. We can
-// collect that attestation as evidence WITHOUT trusting the verifier's word: `check-attestation.mjs` verifies the
-// signature, recomputes the artifact hashes against the canonical published set, and confirms the verdicts.
+// It does two things.
+//   1. Three sample checks on published files (a directory, two root keys, two bundles). A genuine passport is valid
+//      while the root is offline. A revoked one is refused. A revoked one whose status list was edited to say that
+//      nobody is revoked is refused too. The right answers to these three are public, so they show nothing about you.
+//   2. A challenge that the maintainer minted for you (--challenge-dir): a folder of cases whose answers only the
+//      maintainer knows. Some cases are valid. Every other case has one thing wrong, and only the check for that thing
+//      refuses it (docs/DECISIONS.md D-147). A verifier that leaves a check out lets those cases in and fails.
 //
-//   node verify-kit.mjs --artifacts <dir> [--now <unix>] [--out verifier-attestation.json]
-//                       [--challenge-dir <dir>]   ← REQUIRED to count as an external verifier (see below)
+//   node verify-kit.mjs [--artifacts <dir>] [--now <unix>] [--out verifier-attestation.json]
+//                       [--challenge-dir <dir>] [--challenge <nonce>] [--impl "<command>"]
 //
-// EXECUTION BINDING (--challenge-dir): the checks above run against a STATIC corpus whose correct verdicts are public,
-// so their presence in an attestation proves agreement, NOT that you ran anything. To make the attestation actually
-// require verification, the maintainer hands you a FRESH challenge corpus (mint-challenge.mjs): K bundles whose
-// revocation state is a secret coin flip. This kit verifies each one root-dark and records your verdicts; you can
-// only report the correct set BY VERIFYING. The maintainer checks them against a private answer key (a forger who
-// never ran a verifier must guess all K → 2^-K). Without --challenge-dir the attestation is conformance-only and does
-// NOT count as an external verifier.
+// With --impl every case goes to a verifier of your own in place of @ainra/sdk: any command that follows
+// tools/conformance/CONTRACT.md for the kind `gate` (one case a line on stdin, `<name>\t<result>` a line on stdout).
 //
-// The kit imports nothing but @ainra/sdk (the public Verifier) and Node built-ins. No internal crates, no telemetry.
+// The result is signed with a key made for this run. It shows that whoever holds that key gave the right answer for
+// every case. It cannot show which program gave the answers, or who ran it. README.md and SECURITY.md say more.
+//
+// Without --impl the kit uses @ainra/sdk (its public Verifier) and what comes with Node, and starts no other program.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash, generateKeyPairSync, sign as edSign } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import { Verifier } from "@ainra/sdk";
+import { spawnSync } from "node:child_process";
+import { ATTESTATION_KIND, CHALLENGE_KIND, answerOf, letsIn } from "./grade.mjs";
 
 function arg(name, def) {
   const i = process.argv.indexOf(`--${name}`);
@@ -35,123 +32,127 @@ function arg(name, def) {
 }
 const dir = arg("artifacts", new URL("./sample-artifacts", import.meta.url).pathname);
 const outPath = arg("out", "verifier-attestation.json");
-// A maintainer-issued, single-use CHALLENGE (nonce) the verifier signs into the attestation. Without it, a body of
-// all-public data could be hand-authored or replayed; binding to a fresh challenge the collector issued makes the
-// attestation un-pre-manufacturable and non-replayable. Distinctness of *operators* is still out of band (the
-// maintainer issues one challenge per separately-vetted party) — the crypto proves execution + freshness, not Sybil.
-const challenge = arg("challenge", "");
-const challengeDir = arg("challenge-dir", ""); // a FRESH maintainer-minted corpus (mint-challenge.mjs); binds execution
+const challenge = arg("challenge", ""); // the nonce the maintainer gave you; it must be the one in the folder
+const challengeDir = arg("challenge-dir", "");
+const impl = arg("impl", "");
 const read = (f) => readFileSync(`${dir}/${f}`, "utf8");
 const readJson = (f) => JSON.parse(read(f));
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
-// FULL recursive canonical JSON — sorts keys at EVERY level and includes ALL of them. (An array replacer to
-// JSON.stringify is a per-level allowlist that silently DROPS nested keys, so the signature would not cover
-// artifacts_sha256 or verdicts — that footgun is why this is spelled out.)
+const stop = (code, ...lines) => { for (const l of lines) console.error(l); process.exit(code); };
+// FULL recursive canonical JSON: keys sorted at every level, none left out. (An array given to JSON.stringify as its
+// second argument is an allowlist for every level and drops nested keys, so a signature made that way would not cover
+// the hashes or the answers. It is spelled out here for that reason.)
 function canonicalJSON(v) {
   if (v === null || typeof v !== "object") return JSON.stringify(v);
   if (Array.isArray(v)) return "[" + v.map(canonicalJSON).join(",") + "]";
   return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonicalJSON(v[k])).join(",") + "}";
 }
 
-// `now` for freshness: the sample bundles carry their issued-at in meta.json; a live run passes --now (real time).
+// ── who decides: @ainra/sdk, or the verifier you named ─────────────────────────────────────────────────────────────
+// A case is what a gate is handed: {name, roots, directory, bundle, now, freshness, audience}. The answer is `valid`,
+// `invalid:<reason>`, or `no_gate` when the directory is not signed by the two roots.
+let decideAll, verifierName;
+if (impl) {
+  verifierName = `own: ${impl}`;
+  decideAll = (cases) => {
+    const run = spawnSync(`${impl} gate`, { shell: true, input: cases.map((c) => c.line).join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 28 });
+    if (run.status !== 0) stop(2, `FAIL: "${impl} gate" ended with ${run.status ?? run.signal ?? run.error?.message}.`, (run.stderr || "").trim().split("\n").slice(-5).join("\n"));
+    const said = new Map(run.stdout.split("\n").filter((l) => l.includes("\t")).map((l) => [l.slice(0, l.indexOf("\t")), l.slice(l.indexOf("\t") + 1)]));
+    return cases.map((c) => { try { return answerOf(JSON.parse(said.get(c.name))); } catch { return "unreadable"; } });
+  };
+} else {
+  const { Verifier } = await import("@ainra/sdk");
+  let version = "unknown";
+  try { version = JSON.parse(readFileSync(new URL("./node_modules/@ainra/sdk/package.json", import.meta.url), "utf8")).version; } catch { /* stays unknown */ }
+  verifierName = `@ainra/sdk ${version}`;
+  decideAll = (cases) => cases.map((c) => {
+    const v = JSON.parse(c.line);
+    // The gate holds only the directory and the two root public keys. The clock and the freshness class are its own.
+    const gate = Verifier.fromDirectoryB64(v.directory, v.roots.root_ed25519, v.roots.root_slh, v.freshness, false, v.audience);
+    return gate ? answerOf(gate.verify(v.bundle, v.now)) : "no_gate";
+  });
+}
+
+// ── 1. the three sample checks ──────────────────────────────────────────────────────────────────────────────────────
+// `now`: the sample bundles carry the time they were made for in meta.json; pass --now for files of your own.
 let now = Number(arg("now", "0"));
 if (!now) {
   try { now = readJson("meta.json").now; } catch { now = Math.floor(Date.now() / 1000); }
 }
-
 const directory = readJson("directory.json");
 const roots = readJson("roots.json");
 const bundleValid = readJson("bundle-valid.json");
 const bundleRevoked = readJson("bundle-revoked.json");
-
-// Build the verifier ROOT DARK — it holds only the published directory + the two root public keys, never a secret.
-const verifier = Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh);
-if (!verifier) {
-  console.error("FAIL: the directory is not trust-anchored by the given roots (untrusted directory)");
-  process.exit(2);
-}
-
-// Forge an all-clear status from the revoked bundle (the attack every verifier must reject): rewrite the status
-// bitmap to all-zero (nobody revoked) + re-stamp it fresh, WITHOUT re-signing. Standard zlib; self-contained.
+// The attack every verifier has to refuse: the revoked bundle with its status bitmap rewritten to all zero and given
+// today's date, under the signature it had before.
 function forgeAllClear(bundle) {
   const forged = structuredClone(bundle);
-  const nBytes = Math.ceil(Number(bundle.status_len) / 8);
-  forged.status_list = deflateSync(Buffer.alloc(nBytes)).toString("base64url");
+  forged.status_list = deflateSync(Buffer.alloc(Math.ceil(Number(bundle.status_len) / 8))).toString("base64url");
   forged.status_issued_at = now;
   forged.freshness = "F1";
   return forged;
 }
-const bundleForged = forgeAllClear(bundleRevoked);
-
-// Run the three checks with the real SDK.
-const vValid = verifier.verify(bundleValid, now);
-const vRevoked = verifier.verify(bundleRevoked, now);
-const vForged = verifier.verify(bundleForged, now);
-
-const checks = [
-  { name: "genuine passport (root dark)", expect: "valid", got: vValid },
-  { name: "revoked passport", expect: "invalid:revoked", got: vRevoked },
-  { name: "forged all-clear status", expect: "invalid:stale_status", got: vForged },
+const sampleCase = (name, bundle) => ({ name, line: JSON.stringify({ name, roots, directory, bundle, now, freshness: "F2", audience: "" }) });
+const samples = [
+  { label: "genuine passport, root offline", expect: "valid", ...sampleCase("sample-valid", bundleValid) },
+  { label: "revoked passport", expect: "invalid:revoked", ...sampleCase("sample-revoked", bundleRevoked) },
+  { label: "revoked passport, status list edited", expect: "invalid:stale_status", ...sampleCase("sample-forged", forgeAllClear(bundleRevoked)) },
 ];
-const asStr = (v) => (v.verdict === "valid" ? "valid" : `invalid:${v.reason}`);
-let allPass = true;
-console.log(`AINRA verifier kit — artifacts: ${dir} · now: ${now} · sdk-verify (root dark)\n`);
-for (const c of checks) {
-  const got = asStr(c.got);
-  const ok = got === c.expect;
-  allPass = allPass && ok;
-  console.log(`  ${ok ? "✓" : "✗"} ${c.name} → ${got} (expected ${c.expect})`);
-}
-if (!allPass) {
-  console.error("\nFAIL: a conformant AINRA verifier must produce all three verdicts above. No attestation written.");
-  process.exit(1);
-}
+const sampleAnswers = decideAll(samples);
+console.log(`AINRA verifier kit\n  files: ${dir}\n  clock: ${now}\n  verifier: ${verifierName}\n`);
+if (sampleAnswers[0] === "no_gate") stop(2, "FAIL: the directory is not trust-anchored by the given roots (untrusted directory)");
+let samplesPass = true;
+samples.forEach((s, i) => {
+  const got = sampleAnswers[i];
+  const ok = letsIn(got) === letsIn(s.expect) && got !== "unreadable";
+  samplesPass = samplesPass && ok;
+  console.log(`  ${ok ? "✓" : "✗"} ${s.label} → ${got}${got === s.expect ? "" : ` (we say ${s.expect})`}`);
+});
+if (!samplesPass) stop(1, "\nFAIL: a verifier has to let the first one in and refuse the other two. No result written.");
 
-// ── EXECUTION BINDING — verify the maintainer's FRESH challenge corpus (the part a non-executor cannot fake) ────────
-let challengeBlock = null; // { nonce, now, corpus_sha256, verdicts } when --challenge-dir is given
+// ── 2. the challenge ────────────────────────────────────────────────────────────────────────────────────────────────
+let answered = null; // { nonce, corpus, answers } when --challenge-dir is given
 if (challengeDir) {
   const cread = (f) => readFileSync(`${challengeDir}/${f}`, "utf8");
-  const cjson = (f) => JSON.parse(cread(f));
-  const chal = cjson("challenge.json");
-  if (challenge && chal.nonce !== challenge) {
-    console.error(`\nFAIL: --challenge ${challenge} does not match the challenge corpus nonce ${chal.nonce}`);
-    process.exit(2);
-  }
-  const croots = cjson("roots.json");
-  const cverifier = Verifier.fromDirectoryB64(cjson("directory.json"), croots.root_ed25519, croots.root_slh);
-  if (!cverifier) { console.error("\nFAIL: challenge directory not trust-anchored by its roots"); process.exit(2); }
-  const cnow = Number(chal.now);
-  console.log(`\nexecution binding — verifying ${chal.bundles.length} FRESH challenge bundles root-dark (nonce ${chal.nonce}):`);
-  const cverdicts = chal.bundles.map((f) => {
-    const v = asStr(cverifier.verify(cjson(f), cnow));
-    console.log(`  · ${f} → ${v}`);
-    return v;
+  const chalText = cread("challenge.json");
+  const chal = JSON.parse(chalText);
+  if (chal.kind !== CHALLENGE_KIND)
+    stop(2, `\nFAIL: this folder holds a challenge of kind ${JSON.stringify(chal.kind)}, and this kit answers ${CHALLENGE_KIND}.`,
+      "  A challenge of the first kind held no forged passport and is not counted any more. Ask the maintainer for a new one.");
+  if (challenge && chal.nonce !== challenge) stop(2, `\nFAIL: --challenge ${challenge} does not match the challenge corpus nonce ${chal.nonce}`);
+  if (!Array.isArray(chal.cases) || !chal.cases.length || chal.cases.some((f) => typeof f !== "string" || !/^[A-Za-z0-9._-]+\.json$/.test(f)))
+    stop(2, "\nFAIL: challenge.json lists no case files. Get the whole folder again from the maintainer.");
+  const cases = chal.cases.map((file) => {
+    const text = cread(file);
+    let line = text.trim();
+    if (line.includes("\n")) line = JSON.stringify(JSON.parse(line)); // somebody reformatted it: one line again
+    return { file, text, line, name: JSON.parse(line).name };
   });
-  // hash the WHOLE challenge corpus we verified (binds us to the maintainer's exact fresh bundles, not our own).
-  const cfiles = ["directory.json", "roots.json", "challenge.json", ...chal.bundles];
-  const ccorpus = Object.fromEntries(cfiles.map((f) => [f, sha256(cread(f))]));
-  challengeBlock = { nonce: chal.nonce, now: cnow, corpus_sha256: ccorpus, verdicts: cverdicts };
+  if (new Set(cases.map((c) => c.name)).size !== cases.length) stop(2, "\nFAIL: two cases carry one name. Get the whole folder again from the maintainer.");
+  console.log(`\nthe challenge: ${cases.length} cases whose answers only the maintainer knows (nonce ${chal.nonce})`);
+  const answers = decideAll(cases);
+  cases.forEach((c, i) => console.log(`  · ${c.file} → ${answers[i]}`));
+  const unreadable = answers.filter((a) => a === "unreadable").length;
+  if (unreadable) stop(1, `\nFAIL: the verifier gave no readable answer for ${unreadable} of ${cases.length} cases. No result written.`);
+  // The hash of every file that was answered. It ties the answers to the files the maintainer minted.
+  const corpus = { "challenge.json": sha256(chalText), ...Object.fromEntries(cases.map((c) => [c.file, sha256(c.text)])) };
+  answered = { nonce: chal.nonce, corpus, answers };
+  const let_in = answers.filter(letsIn).length;
+  console.log(`  let in ${let_in}, refused ${answers.length - let_in}. Which of these are right, only the maintainer's answer key says.`);
 } else {
-  console.log("\n⚠ no --challenge-dir given: this attestation is CONFORMANCE-ONLY and will NOT count as an external");
-  console.log("  verifier (the static verdicts above are public and could be asserted without running anything).");
+  console.log("\nNo --challenge-dir was given. This result holds the three sample checks only. Their answers are public,");
+  console.log("so it answers no challenge and is not counted as a verifier's result.");
 }
 
-// Emit a signed attestation. The verifier's OWN fresh Ed25519 key signs the body (standard node:crypto — no bespoke
-// crypto). We collect it later without trusting their word: verify the signature, recompute the corpus hashes, and —
-// decisively — check the challenge verdicts against a private answer key the verifier never saw.
+// ── the signed result ───────────────────────────────────────────────────────────────────────────────────────────────
+// Signed with an Ed25519 key made for this run (node:crypto). The maintainer checks the signature, the hashes of the
+// files, and the answers against an answer key that never left their machine.
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const body = {
-  kind: "ainra/verifier-attestation/v1",
-  challenge: challengeBlock ? challengeBlock.nonce : challenge, // the challenge this attestation answers
-  execution_bound: challengeBlock !== null, // true only when a fresh challenge corpus was verified
+  kind: ATTESTATION_KIND,
+  challenge: answered ? answered.nonce : challenge,
   verifier_pubkey_spki_b64: publicKey.export({ type: "spki", format: "der" }).toString("base64"),
-  sdk: (() => {
-    try {
-      return JSON.parse(readFileSync(new URL("./node_modules/@ainra/sdk/package.json", import.meta.url), "utf8")).version;
-    } catch {
-      return "unknown";
-    }
-  })(),
+  verifier: verifierName, // what you ran, in your words. A result cannot show it.
   now,
   artifacts_sha256: {
     "directory.json": sha256(read("directory.json")),
@@ -159,16 +160,16 @@ const body = {
     "bundle-valid.json": sha256(read("bundle-valid.json")),
     "bundle-revoked.json": sha256(read("bundle-revoked.json")),
   },
-  verdicts: { valid: asStr(vValid), revoked: asStr(vRevoked), forged: asStr(vForged) },
-  // the execution-bound evidence: our verdicts on the maintainer's fresh, unpublished challenge corpus.
-  challenge_now: challengeBlock ? challengeBlock.now : null,
-  challenge_corpus_sha256: challengeBlock ? challengeBlock.corpus_sha256 : null,
-  challenge_verdicts: challengeBlock ? challengeBlock.verdicts : null,
+  verdicts: { valid: sampleAnswers[0], revoked: sampleAnswers[1], forged: sampleAnswers[2] },
+  challenge_kind: answered ? CHALLENGE_KIND : null,
+  challenge_corpus_sha256: answered ? answered.corpus : null,
+  challenge_verdicts: answered ? answered.answers : null,
 };
 const sig = edSign(null, Buffer.from(canonicalJSON(body)), privateKey).toString("base64");
-const attestation = { body, sig_ed25519_b64: sig };
-writeFileSync(outPath, JSON.stringify(attestation, null, 2) + "\n");
+writeFileSync(outPath, JSON.stringify({ body, sig_ed25519_b64: sig }, null, 2) + "\n");
 
-console.log(`\n✓ wrote a signed ${challengeBlock ? "EXECUTION-BOUND" : "conformance-only"} attestation → ${outPath}`);
-console.log("  Send it to the AINRA maintainers; they verify it without trusting you:");
-console.log("    node check-attestation.mjs --attestation " + outPath + " --challenge " + (challengeBlock ? challengeBlock.nonce : "<nonce>") + " --secret <the challenge answer key> --canonical " + dir);
+console.log(`\n✓ wrote a signed result ${answered ? `with your answers to ${answered.answers.length} cases` : "of the three sample checks"} → ${outPath}`);
+if (answered) {
+  console.log("  Send this file to the AINRA maintainers. They check it against the answer key:");
+  console.log(`    node check-attestation.mjs --attestation ${outPath} --challenge ${answered.nonce} --secret <the answer key>`);
+}
