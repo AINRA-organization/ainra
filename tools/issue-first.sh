@@ -43,7 +43,8 @@ fi
 
 echo
 echo "3. verifying it $(dim "— the same real verifier a stranger would run, at the registrar's own clock")"
-V=$($BIN verify "$DIR" "$SUB" 2>&1)
+# The verdict alone: beside it the command says, on the error stream, which day a trial registrar is checked for.
+V=$($BIN verify "$DIR" "$SUB" 2>&1 | grep -v '^checked for ')
 echo "   verdict: $(b "$V")"
 
 echo
