@@ -16,7 +16,7 @@ import {
   type PresentationBundle, type RequestBody, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
 } from "@ainra/sdk";
 import { createHash } from "node:crypto";
-import { settingsOf, yesNo, wholeNumber, aFunction, someText, withFunctions, aVerifier } from "./settings.js";
+import { settingsOf, yesNo, wholeNumber, aPeriod, aFunction, someText, withFunctions, aVerifier, isClock, clockAtStart, knownNames } from "./settings.js";
 
 /** The verdict event as an HTTP header value (2026-11-12). The event's `name` comes from the presenter's own claims,
  *  also when the bundle is refused, and `serializeVerdictEvent` keeps non-ASCII as it is (it must byte-match the Rust
@@ -41,7 +41,8 @@ export interface PresentationStore {
  *  Bounded because whoever can mint valid bundles can otherwise fill it; eviction costs them nothing but costs an
  *  honest client one re-send, which is the right way round. One process only — behind several, share a store. */
 export function createPresentationStore(opts: { max?: number } = {}): PresentationStore {
-  const max = wholeNumber("createPresentationStore", "max", settingsOf("createPresentationStore", opts).max, 1, "bundles") ?? 1024;
+  const given1 = settingsOf("createPresentationStore", opts).max;
+  const max = given1 === null ? 1024 : wholeNumber("createPresentationStore", "max", given1, 1, "bundles") ?? 1024;
   const m = new Map<string, { stable: Record<string, unknown>; exp: number }>();
   return {
     get(ref, now) {
@@ -149,8 +150,8 @@ function checkBinding(
   return r.ok ? null : r.reason;
 }
 
-/** A gate's settings as they are used: read once, each of its kind (./settings.ts). `checkRequest` reads them at each
- *  call, for it has no start of its own. */
+/** A gate's settings as they are used: each read one time from the caller's object, each of its kind (./settings.ts).
+ *  `checkRequest` reads them at each call, for it has no start of its own. */
 function gateSettings(where: string, given: unknown): GateOptions & { binding?: RequestBinding; pop?: string; requireSignature: boolean } {
   const g = settingsOf(where, given);
   const requireSignature = yesNo(where, "requireSignature", g.requireSignature, false);
@@ -158,7 +159,6 @@ function gateSettings(where: string, given: unknown): GateOptions & { binding?: 
   if (seenNonce && !requireSignature)
     throw new Error(`${where}: seenNonce is given and requireSignature is not true. A nonce is read only from a signed request, so nothing would ever ask seenNonce. Set requireSignature to true, or take seenNonce out.`);
   return {
-    ...(g as GateOptions & { binding?: RequestBinding; pop?: string }),
     now: aFunction<() => number>(where, "now", g.now),
     header: someText(where, "header", g.header),
     popHeader: someText(where, "popHeader", g.popHeader),
@@ -167,11 +167,12 @@ function gateSettings(where: string, given: unknown): GateOptions & { binding?: 
     seenNonce,
     store: withFunctions<PresentationStore>(where, "store", g.store, ["get", "put"]),
     decisions: withFunctions<DecisionLog>(where, "decisions", g.decisions, ["record"]),
+    ...(where === "checkRequest" ? { binding: g.binding as RequestBinding | undefined, pop: g.pop as string | undefined } : {}),
   };
 }
 
 /** Verify one presentation bundle. FAIL CLOSED: anything that isn't a bundle that verifies VALID → `allow:false`.
- * Never throws. `bundle` may be a decoded object or a base64url-of-JSON string (what a header carries). */
+ * No bundle makes it throw. A setting that is wrong does, at each call: it is the caller's, and no request can cause it. `bundle` may be a decoded object or a base64url-of-JSON string (what a header carries). */
 export function checkRequest(
   verifier: Verifier,
   bundle: unknown,
@@ -179,6 +180,8 @@ export function checkRequest(
 ): GateResult {
   const opts = gateSettings("checkRequest", given);
   const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
+  // A clock that gives no number now, whatever it gave at the start: nothing can be checked against it, and nothing is.
+  if (!isClock(now)) return { allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, 0) };
   let parsed: PresentationBundle;
   // M36 (D-065): the request names a bundle it sent earlier. Look it up and put the per-request proof of possession
   // back where the verifier expects it — from here on it is the same bundle, checked the same way.
@@ -372,8 +375,9 @@ function recordDecision(log: DecisionLog, raw: unknown, result: GateResult, req:
  * ```
  */
 export function ainraGate(verifier: Verifier, given: GateOptions = {}) {
-  aVerifier("ainraGate", verifier);
+  aVerifier("ainraGate", verifier, ["verify"], false);
   const opts = gateSettings("ainraGate", given); // read once: every line below reads this copy
+  clockAtStart("ainraGate", opts.now);
   const header = (opts.header ?? "x-ainra-passport").toLowerCase();
   const popHeader = (opts.popHeader ?? POP_HEADER).toLowerCase();
   return (req: ReqLike, res: ResLike, next: Next): void => {
@@ -383,7 +387,7 @@ export function ainraGate(verifier: Verifier, given: GateOptions = {}) {
     // on a bodyless request would otherwise pass with any body attached (2026-11-07 review).
     const blind = opts.requireSignature && !surely(() => !bodyUnseen(req));
     const unreadable = (): GateResult =>
-      ({ allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, (opts.now ?? (() => Math.floor(Date.now() / 1000)))()) });
+      ({ allow: false, reason: "schema_violation", verdict: DENY_SCHEMA, event: verdictEvent({}, DENY_SCHEMA, ((at) => (isClock(at) ? at : 0))((opts.now ?? (() => Math.floor(Date.now() / 1000)))())) });
     let result: GateResult =
       raw === undefined || blind
         ? unreadable()
@@ -427,14 +431,20 @@ export function ainraGate(verifier: Verifier, given: GateOptions = {}) {
  * ```
  */
 export function ainraPrime(verifier: Verifier, given: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
-  aVerifier("ainraPrime", verifier);
+  aVerifier("ainraPrime", verifier, ["verify"], false);
   const g = settingsOf("ainraPrime", given), store = withFunctions<PresentationStore>("ainraPrime", "store", g.store, ["get", "put"]);
   if (!store) throw new Error("ainraPrime: store must be an object with get() and put(), the one the gate is given too. nothing was given.");
   const opts = {
     store, now: aFunction<() => number>("ainraPrime", "now", g.now), onDeny: aFunction<(reason: string) => void>("ainraPrime", "onDeny", g.onDeny),
   };
+  clockAtStart("ainraPrime", opts.now);
   return (req: ReqLike, res: ResLike): void => {
     const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
+    if (!isClock(now)) {
+      res.setHeader("x-ainra-reason", "schema_violation");
+      res.status(403).json({ error: "ainra: presentation not stored", reason: "schema_violation" });
+      return;
+    }
     // The bytes as they were sent, where there are any: a body parser in front may take for JSON what no gate does.
     let body: unknown = req.body;
     const raw = req.rawBody;
@@ -496,19 +506,25 @@ export interface VerifiedToken { key: Uint8Array; issuer: string }
  * not revoked (`req.ainraLink.issuer` names it). It says nothing about the agent the token names.
  */
 export function ainraLinkGate(verifier: Verifier, given: LinkGateOptions) {
-  aVerifier("ainraLinkGate", verifier);
+  aVerifier("ainraLinkGate", verifier, ["verifyLink"], false);
   const g = settingsOf("ainraLinkGate", given), fn = <T,>(name: string) => aFunction<T>("ainraLinkGate", name, g[name]);
   const opts: LinkGateOptions = {
-    ...(g as unknown as LinkGateOptions),
     verifiedKey: fn("verifiedKey"), verifiedToken: fn("verifiedToken"), source: fn<LinkGateOptions["source"]>("source") as LinkGateOptions["source"],
     capability: fn("capability"), now: fn("now"), onDeny: fn("onDeny"),
     decisions: withFunctions<DecisionLog>("ainraLinkGate", "decisions", g.decisions, ["record"]),
   };
   if (!opts.source) throw new Error("ainraLinkGate: source must be a function that returns the registrar's link index and its status publication. nothing was given.");
+  clockAtStart("ainraLinkGate", opts.now);
   if (!opts.verifiedKey === !opts.verifiedToken) throw new Error("ainraLinkGate: give verifiedKey or verifiedToken, one of them");
   const clock = opts.now ?? (() => Math.floor(Date.now() / 1000));
   return async (req: ReqLike & { ainraLink?: LinkVerdict }, res: ResLike, next: Next): Promise<void> => {
     const t = clock();
+    if (!isClock(t)) {
+      opts.onDeny?.("schema_violation");
+      res.setHeader("x-ainra-reason", "schema_violation");
+      res.status(403).json({ error: "ainra: key not attributable", reason: "schema_violation" });
+      return;
+    }
     let key: Uint8Array | null = null;
     // `undefined`: the key signed the request. A string: it signed a token naming this issuer (D-110).
     let issuer: string | undefined;

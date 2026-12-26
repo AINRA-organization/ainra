@@ -23,7 +23,7 @@
 // delegates come from the gate and its directory, never from the presenter (D-068).
 
 import { initAinra, engineReady, core } from "./_engine.mjs";
-import { settingsOf, yesNo, wholeNumber, aFunction, withFunctions, freshnessClass, policySettings, givenAs } from "./settings.mjs";
+import { settingsOf, yesNo, wholeNumber, aPeriod, aFunction, withFunctions, freshnessClass, policySettings, givenAs, isClock, clockAtStart, knownNames } from "./settings.mjs";
 
 export { initAinra };
 
@@ -39,7 +39,7 @@ const DIRECT_PASSPORT_TTL_SECS = 300;
 /** The send-once store (D-065): bounded, idle-first eviction, nothing outlives its credential. Only bundles that
  *  verified when they arrived are ever put here, and every request re-verifies what it names. */
 export function createStore(given = {}) {
-  const max = wholeNumber("createStore", "max", settingsOf("createStore", given).max, 1, "bundles") ?? 1024;
+  const given1 = settingsOf("createStore", given).max, max = given1 === null ? 1024 : wholeNumber("createStore", "max", given1, 1, "bundles") ?? 1024;
   const m = new Map();
   return {
     get(ref, now) {
@@ -59,7 +59,7 @@ export function createStore(given = {}) {
 /** Single use for request nonces. `seen(nonce, now)` records and answers "was this used before?". Bounded; an
  *  entry older than the acceptance window is forgotten, because a signature that old is refused as stale anyway. */
 export function createNonceCache(given = {}) {
-  const max = wholeNumber("createNonceCache", "max", settingsOf("createNonceCache", given).max, 1, "nonces") ?? 100_000;
+  const given1 = settingsOf("createNonceCache", given).max, max = given1 === null ? 100_000 : wholeNumber("createNonceCache", "max", given1, 1, "nonces") ?? 100_000;
   const m = new Map();
   return {
     seen(nonce, now) {
@@ -133,25 +133,33 @@ function accreditAtLeast(directoryJson, rootsJson, minEpoch) {
   return JSON.parse(core.accredit_at_least(directoryJson, rootsJson, BigInt(minEpoch)));
 }
 
-/** The gate's settings as they are used: read once, each of its kind (./settings.mjs), with its default where it is left out. */
+/** The gate's settings as they are used: each read one time from the caller's object, each of its kind (./settings.mjs),
+ *  with its default where it is left out. */
 function edgeGateSettings(given) {
-  const where = "createAinraEdgeGate", g = settingsOf(where, given);
-  if (g.audience !== undefined && g.audience !== null && (typeof g.audience !== "string" || g.audience.trim() === ""))
+  const where = "createAinraEdgeGate", none = (v) => v === undefined || v === null;
+  let g = settingsOf(where, given);
+  const s = { directory: g.directory, roots: g.roots, audience: g.audience, freshness: g.freshness, now: g.now, store: g.store, nonces: g.nonces,
+    primePath: g.primePath, maxPrimeBytes: g.maxPrimeBytes, maxBodyBytes: g.maxBodyBytes, decisions: g.decisions, minEpoch: g.minEpoch,
+    currency: g.currency, policy: g.policy };                 // asked once: what is checked below is what is used
+  g = { ...s, streams: g.streams, fix: g.fix };
+  if (!none(g.audience) && (typeof g.audience !== "string" || g.audience.trim() === ""))
     throw new Error(`${where}: audience must be text and not empty, the address this service is known by. ${givenAs(g.audience)} was given.`);
-  if (g.primePath !== undefined && g.primePath !== null && !(typeof g.primePath === "string" && g.primePath.startsWith("/")))
+  if (g.primePath !== undefined && !(typeof g.primePath === "string" && g.primePath.startsWith("/")))
     throw new Error(`${where}: primePath must be a path that begins with "/". ${givenAs(g.primePath)} was given.`);
+  const policy = policySettings(where, g.policy); // what kind it is first, then its names
   return {
     directory: g.directory, roots: g.roots, audience: g.audience, freshness: freshnessClass(where, g.freshness),
     now: aFunction(where, "now", g.now) ?? (() => Math.floor(Date.now() / 1000)),
     store: withFunctions(where, "store", g.store, ["get", "put"]) ?? createStore(),
     nonces: withFunctions(where, "nonces", g.nonces, ["seen"]) ?? createNonceCache(),
     primePath: g.primePath ?? PRIME_PATH,
-    maxPrimeBytes: wholeNumber(where, "maxPrimeBytes", g.maxPrimeBytes, 1, "bytes") ?? 256 * 1024,
-    maxBodyBytes: wholeNumber(where, "maxBodyBytes", g.maxBodyBytes, 1, "bytes") ?? 1024 * 1024,
+    maxPrimeBytes: wholeNumber(where, "maxPrimeBytes", g.maxPrimeBytes, 0, "bytes") ?? 256 * 1024,
+    maxBodyBytes: wholeNumber(where, "maxBodyBytes", g.maxBodyBytes, 0, "bytes") ?? 1024 * 1024,
     decisions: withFunctions(where, "decisions", g.decisions, ["record"]) ?? null,
-    minEpoch: g.minEpoch ?? 0, // a whole number or a bigint: accreditAtLeast holds it to that
+    // Left out, the floor is 0. Anything else goes to accreditAtLeast as it is: a whole number or a bigint, or the start stops.
+    minEpoch: g.minEpoch === undefined ? 0 : g.minEpoch,
     currency: yesNo(where, "currency", g.currency, false),
-    policy: policySettings(where, g.policy),
+    policy,
   };
 }
 
@@ -178,6 +186,7 @@ function edgeGateSettings(given) {
  */
 export async function createAinraEdgeGate(given = {}) {
   const { directory, roots, audience, freshness, now, store, nonces, primePath, maxPrimeBytes, maxBodyBytes, decisions, minEpoch, currency, policy } = edgeGateSettings(given);
+  clockAtStart("createAinraEdgeGate", now);
   if (typeof audience !== "string" || !audience) throw new Error("createAinraEdgeGate: `audience` is required — the gate must know who it is (ADR-019)");
   if (!["F1", "F2", "F3"].includes(freshness)) throw new Error(`createAinraEdgeGate: freshness must be F1, F2 or F3, not ${freshness}`);
   if (!engineReady()) throw new Error("@ainra/edge: call initAinra(wasm) before creating a gate");
@@ -229,6 +238,8 @@ export async function createAinraEdgeGate(given = {}) {
 
   return async function gate(request) {
     const t = now();
+    // A clock that gives no number now, whatever it gave at the start: nothing can be checked against it, and nothing is.
+    if (!isClock(t)) return deny(403, "schema_violation", null);
     const url = new URL(request.url);
 
     // ── send once (D-065): verify in full, keep the stable part, answer with its digest ─────────────────────────
@@ -321,8 +332,9 @@ export function linkFromIndex(index, publication, thumbprint) {
  *  (and `issuer` for an issuer link, D-110) or `{verdict:"invalid", reason}`. `presentedKeyB64u` is the key the host
  *  ALREADY verified a signature with: the request's, or with `issuer` a token's. */
 export async function createAinraLinkCheck(given = {}) {
-  const g = settingsOf("createAinraLinkCheck", given), { directory, roots } = g, minEpoch = g.minEpoch ?? 0;
+  const g = settingsOf("createAinraLinkCheck", given), directory = g.directory, roots = g.roots, floor = g.minEpoch, minEpoch = floor === undefined ? 0 : floor;
   const freshness = freshnessClass("createAinraLinkCheck", g.freshness), now = aFunction("createAinraLinkCheck", "now", g.now) ?? (() => Math.floor(Date.now() / 1000));
+  clockAtStart("createAinraLinkCheck", now);
   if (!["F1", "F2", "F3"].includes(freshness)) throw new Error(`createAinraLinkCheck: freshness must be F1, F2 or F3, not ${freshness}`);
   if (!engineReady()) throw new Error("@ainra/edge: call initAinra(wasm) before creating a link check");
   await engineReady();
@@ -334,9 +346,12 @@ export async function createAinraLinkCheck(given = {}) {
   const trust = JSON.stringify(acc.trust);
   // `issuer` (D-110): leave it out when the key signed the request; pass the issuer name when the key signed a token
   // instead (the token's `iss`, already matched to the key from the issuer's own published keys).
-  return (link, presentedKeyB64u, capability = "", issuer = undefined) =>
-    JSON.parse(core.link_check(JSON.stringify(link), trust, presentedKeyB64u, now(), freshness, capability ?? "",
+  return (link, presentedKeyB64u, capability = "", issuer = undefined) => {
+    const t = now();
+    if (!isClock(t)) return { verdict: "invalid", reason: "schema_violation" };
+    return JSON.parse(core.link_check(JSON.stringify(link), trust, presentedKeyB64u, t, freshness, capability ?? "",
       typeof issuer === "string" ? issuer : undefined));
+  };
 }
 
 

@@ -17,6 +17,7 @@ schema_violation → name_malformed → unknown_registrar → not_yet_valid → 
 
 from __future__ import annotations
 
+import math
 import zlib
 
 from . import reasons as R
@@ -258,6 +259,10 @@ def claims_error(presentation: dict):
 
 def _verify(anchors: dict, presentation: dict, now: int, only_claims: bool = False) -> Verdict:
     if not isinstance(presentation, dict):
+        return invalid(R.SCHEMA_VIOLATION)
+    # Every window below is held to this clock. One that is no finite number (nan, text, a clock left out) made each
+    # comparison answer "no", so nothing was expired, stale or not yet valid.
+    if not (isinstance(now, (int, float)) and not isinstance(now, bool) and math.isfinite(now) and now >= 0):
         return invalid(R.SCHEMA_VIOLATION)
 
     # ── Step 1: decode + schema ───────────────────────────────────────────

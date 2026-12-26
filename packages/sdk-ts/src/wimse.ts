@@ -242,6 +242,8 @@ export function verifyWimseRequest(args: {
   seenNonce?: (nonce: string) => boolean;
 }): { ok: true; sub: string; nonce: string; signResponse: boolean } | { ok: false; reason: string } {
   // 1 · the passport
+  // every window below is held to this clock: one that is no number would leave each comparison answering "no"
+  if (!(typeof args.now === "number" && Number.isFinite(args.now) && args.now >= 0)) return { ok: false, reason: "presentation_stale" };
   const v = args.verifier.verify(args.bundle, args.now);
   if (v.verdict !== "valid") return { ok: false, reason: v.reason };
   const passport = passportOf(args.bundle); // keys[0], the key ADR-019 signs instance credentials with

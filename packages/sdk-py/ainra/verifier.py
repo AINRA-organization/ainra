@@ -159,6 +159,8 @@ def apply_gate_policy(verdict: Verdict, claims, directory_issued_at: int, now: i
     """D-100: apply a gate's own policy to the verdict it reached. Only ever turns ``valid`` into ``denied_by_policy``."""
     if not verdict.valid:
         return verdict
+    if not S.is_clock(now):
+        return invalid(R.SCHEMA_VIOLATION)
     max_age = policy.get("max_directory_age_s")
     if max_age is not None and now > directory_issued_at + int(max_age):
         return invalid(R.DENIED_BY_POLICY)
@@ -235,7 +237,7 @@ class Verifier:
         registrar is trusted.
         """
         # first: a wrong setting is wrong under any directory
-        S.verifier_settings("Verifier.from_directory", audience, freshness, currency, None, policy)
+        S.verifier_settings("Verifier.from_directory", audience, freshness, currency, False, policy)
         res = verify_directory(
             {"directory": directory, "root_ed25519": root_ed25519, "root_slh": root_slh}
         )
@@ -279,7 +281,7 @@ class Verifier:
 
     def verify(self, bundle: dict, now: int) -> Verdict:
         """Verify a presentation bundle at caller-supplied ``now``. Fail closed."""
-        if not isinstance(bundle, dict):
+        if not isinstance(bundle, dict) or not S.is_clock(now):  # a clock that is no number can say nothing of any window
             return invalid("schema_violation")
         # Presenter-controlled fields the verifier MUST override — the bundle's word is never the policy:
         pres = dict(bundle)

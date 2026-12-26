@@ -19,6 +19,7 @@ cannot fill someone else's replay cache. This layer holds no state: pass ``seen`
 
 from __future__ import annotations
 
+import math
 import base64
 import json
 import re
@@ -178,6 +179,9 @@ def verify_presentation(*, method: str, authority: str, path: str, headers: Sequ
     if components != covered_components(has_body):
         return {"ok": False, "reason": "presentation_sig_invalid"}
     created = int(created_raw)
+    # the clock and the greatest age are numbers, or nothing here is fresh
+    if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0 for x in (now, max_age_secs)):
+        return {"ok": False, "reason": "presentation_stale"}
     age = now - created
     if age > max_age_secs or -age > MAX_FUTURE_SECS:
         return {"ok": False, "reason": "presentation_stale"}
