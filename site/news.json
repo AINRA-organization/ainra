@@ -9,6 +9,46 @@
   },
   "entries": [
     {
+      "id": "v0.10.4",
+      "date": "2026-12-26",
+      "kind": "security",
+      "major": true,
+      "title": "0.10.4: which log a passport is proven to, for the 0.10 line",
+      "body": [
+        "If you run our packages on the 0.10 line and don't want to move to 0.11 yet, this release has the same security fix as 0.11.1 and nothing else.",
+        "Every passport comes with a proof that it is written in its registrar's public log. That is what lets anybody watch a registrar: whatever it issues can be seen there. On 24 December we found that none of our verifiers looked at which log the proof was from. They checked that the registrar had signed it, and that the passport was in it.",
+        "So an accredited registrar could have kept a second log under another name and put passports only there. Every gate would have let them in, and nobody watching the registrar's real log could have seen them. Only a registrar can do this, or somebody who holds its keys. The only two accredited registrars today are ours, on a test network with test keys, and each keeps one log under the right name.",
+        "From 0.10.4 on, a proof counts only when it is from the registrar's own log, whose name is ainra-log/ and the registrar's id. The same holds for links and for the receipts of a gate's decision log. This does not end hidden passports: a registrar can still sign a second history of its log under the right name, and a gate still lets a passport from it in. The fix does not find such a history. Only outside witnesses would, whose signatures a gate asks for, and those do not exist yet.",
+        "Please upgrade every AINRA package you run on this line to 0.10.4. Nothing in your setup changes. A passport that its registrar kept in a log of another name is refused after the upgrade and has to be issued again. None of the passports in our published record is one of them. If you run a registrar with software of your own, see that it signs its log as ainra-log/ and your registrar's id."
+      ],
+      "proof": [
+        {
+          "label": "The post-mortem",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
+        },
+        {
+          "label": "Incident INC-2026-023",
+          "href": "incidents.json"
+        },
+        {
+          "label": "Decision D-145",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md"
+        },
+        {
+          "label": "Everything in it",
+          "href": "https://github.com/AINRA-organization/ainra/blob/main/CHANGELOG.md"
+        }
+      ],
+      "covers": {
+        "releases": [
+          "0.10.4"
+        ],
+        "incidents": [
+          "INC-2026-023"
+        ]
+      }
+    },
+    {
       "id": "a-passport-from-a-log-nobody-watches",
       "date": "2026-12-26",
       "kind": "security",

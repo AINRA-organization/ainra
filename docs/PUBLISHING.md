@@ -7,7 +7,8 @@
 lines; 0.9.1 under the npm tag `line-0.9`) on 2026-11-17, v0.10.2 (a security release) on 2026-12-15, v0.11.0 (a
 security release) on 2026-12-23,
 v0.10.3 (the same fixes for the 0.10 line, under the npm tag `line-0.10`) on 2026-12-23,
-v0.11.1 (a security release) on 2026-12-26 — by trusted publishing, all
+v0.11.1 (a security release) on 2026-12-26,
+v0.10.4 (the same fix for the 0.10 line, under the npm tag `line-0.10`) on 2026-12-26 — by trusted publishing, all
 five packages.** All five are live on the public
 registries **with Sigstore provenance** — built on a GitHub-hosted runner via
 `.github/workflows/publish.yml`, which is the only publish path because provenance cannot be retrofitted onto a

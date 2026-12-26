@@ -347,7 +347,7 @@ agent that signs its requests, always issue for the key it made itself, through 
 registrar makes, at issue or at a renewal, never reaches the agent. Keeping an agent's own key through a renewal comes
 in a later release.
 
-## Post-mortem: a passport from a log nobody watches was let in (INC-2026-023, D-145, fixed in 0.11.1)
+## Post-mortem: a passport from a log nobody watches was let in (INC-2026-023, D-145, fixed in 0.11.1 and 0.10.4)
 
 **What was wrong.** A passport is valid only with a proof that it is in its registrar's log. The proof ends in a
 checkpoint, a short statement the registrar signs: the name of the log, how many entries it has, and a digest over all
@@ -403,7 +403,8 @@ same day. A registrar that keeps the sizes apart leaves no such proof, and the o
 fix finds such a history. Only outside witnesses would, whose signatures a gate asks for, and those do not exist yet
 (D-121).
 
-**What you should do.** Upgrade every AINRA package you run, the `ainra` command and `registrar-box` to 0.11.1 (advisory
+**What you should do.** Upgrade every AINRA package you run, the `ainra` command and `registrar-box` to 0.11.1, or to
+0.10.4 if you stay on the 0.10 line (advisory
 [GHSA-v7mj-vv95-3vq9](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-v7mj-vv95-3vq9)). Nothing in
 your setup changes. If you wrote a verifier of your own, run the test vectors again. If you run a registrar with
 software of your own, see that it signs its checkpoints as `ainra-log/` and your registrar id.
