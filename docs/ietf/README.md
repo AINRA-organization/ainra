@@ -22,6 +22,8 @@ python3 -m venv ~/.venvs/ietf && ~/.venvs/ietf/bin/pip install xml2rfc
 
 On 18 November 2026 both steps ran with no warning and every line of the text version is within 72 characters. On the
 text of 25 December they ran without a network, with placeholders for the references, and the lines are within 72 too.
+The text changed again on 27 December, in what suspending an operator stops and in what the reference implementation
+does not log yet. The files for an upload have to be built from it.
 The datatracker runs `idnits` itself on upload.
 
 Submitting is the author's step, through the IETF datatracker. Nothing here has been sent anywhere.
