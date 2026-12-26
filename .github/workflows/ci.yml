@@ -92,8 +92,9 @@ jobs:
       - run: make py-test
       - run: make sign-diff
       # D-147: the verifier kit from end to end. A fresh challenge is answered by @ainra/sdk, the Rust core and the
-      # Python package, and a verifier with any one check taken out is refused. It asks the Python package, so it runs
-      # here, in the OpenSSL >= 3.5 container, and a Python that cannot verify is a failure and no skip.
+      # Python package, a verifier with any one check or rule left out is refused, and the board and the declaration
+      # count one verifier for each pair of a key and a challenge. It asks the Python package, so it runs here, in
+      # the OpenSSL >= 3.5 container, and a Python that cannot verify is a failure and no skip.
       - run: AINRA_REQUIRE_PYTHON=1 bash tools/verifier-kit-smoke.sh
       # D-054's number-syntax gate has a Python column that verifies SLH-DSA checkpoints — so it lives here too. On
       # ubuntu-latest the baseline itself read checkpoint_invalid (OpenSSL 3.0), which is the environment, not a

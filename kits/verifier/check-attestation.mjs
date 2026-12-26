@@ -14,20 +14,23 @@
 //                              [--canonical <dir>] [--party <id>] [--evidence-out <file>]
 //
 // WHAT A PASS SHOWS (docs/DECISIONS.md D-147). Whoever holds the key that signed the result gave the right answer for
-// every case of this challenge. A forged case has one thing wrong, so that takes every check the challenge asks: a
-// verifier that leaves one out answers `valid` for the cases of that check and is refused here.
-// WHAT IT DOES NOT SHOW. Which program gave the answers: ours and any other that makes these checks pass alike. That
+// every case of this challenge. A forged case breaks one rule, so that takes every rule the challenge asks: a
+// verifier that leaves a check or one of its rules out answers `valid` for the cases that ask it and is refused here.
+// WHAT IT DOES NOT SHOW. Which program gave the answers: ours and any other that keeps these rules pass alike. That
 // two results come from two people: a key costs nothing, and we give one challenge to each person we have looked at.
 // Who did the work: the folder can be passed on to somebody who runs our verifier. The checks a challenge does not
 // ask. SECURITY.md has the list.
 //
 // Reasons are compared, and every difference is printed. A refusal under another reason than ours does not fail a
-// result: one thing is wrong in a case, so whoever refuses it has found that thing.
+// result: one rule is broken in a case, so whoever refuses it has found that.
+//
+// A practice challenge (fewer valid cases than a full one, or minted from a seed somebody chose) is checked like any
+// other. Its evidence is marked, its nonce begins with `practice-`, and no reader counts it.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
-import { ATTESTATION_KIND, EVIDENCE_KIND, SECRET_KIND, grade, letsIn } from "./grade.mjs";
+import { createHash } from "node:crypto";
+import { ATTESTATION_KIND, EVIDENCE_KIND, SECRET_KIND, PRACTICE_NONCE, grade, letsIn, signedByItsKey } from "./grade.mjs";
 
 function arg(name, def) {
   const i = process.argv.indexOf(`--${name}`);
@@ -48,12 +51,6 @@ if (!attPath || !expectChallenge || !secretPath) {
 // The COMPLETE sample corpus. A result has to cover all of it: a part of it, or an empty map, does not pass.
 const REQUIRED = ["directory.json", "roots.json", "bundle-valid.json", "bundle-revoked.json"];
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
-// FULL recursive canonical JSON, as in verify-kit.mjs. An array replacer would drop nested keys.
-function canonicalJSON(v) {
-  if (v === null || typeof v !== "object") return JSON.stringify(v);
-  if (Array.isArray(v)) return "[" + v.map(canonicalJSON).join(",") + "]";
-  return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canonicalJSON(v[k])).join(",") + "}";
-}
 const eqArr = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]);
 
 const att = JSON.parse(readFileSync(attPath, "utf8"));
@@ -73,14 +70,8 @@ body.challenge && body.challenge === expectChallenge && secret.nonce === expectC
   ? pass("carries the challenge we issued, and so does the answer key")
   : fail(`challenge mismatch: the result has ${JSON.stringify(body.challenge)}, the answer key ${JSON.stringify(secret.nonce)}, and you expect ${JSON.stringify(expectChallenge)}`);
 
-// (1) the signature covers the WHOLE body under the key the result names.
-try {
-  const pub = createPublicKey({ key: Buffer.from(body.verifier_pubkey_spki_b64 || "", "base64"), format: "der", type: "spki" });
-  const good = edVerify(null, Buffer.from(canonicalJSON(body)), pub, Buffer.from(att.sig_ed25519_b64 || "", "base64"));
-  good ? pass("the signature covers the whole body: the challenge, the hashes and every answer") : fail("the signature does NOT verify");
-} catch (e) {
-  fail("the signature could not be checked: " + e.message);
-}
+// (1) the signature covers the WHOLE body under the key the result names (grade.mjs: full canonical JSON).
+signedByItsKey(att) ? pass("the signature covers the whole body: the challenge, the hashes and every answer") : fail("the signature does NOT verify");
 
 // (2) the sample corpus: every required file present and byte-matching, and no file we do not know.
 const attested = body.artifacts_sha256 || {};
@@ -123,7 +114,7 @@ if (!Array.isArray(body.challenge_verdicts)) {
   const expected = Array.isArray(secret.expected) ? secret.expected : [];
   judged = grade(expected, body.challenge_verdicts);
   const names = Object.keys(want).filter((n) => n !== "challenge.json");
-  const label = (i) => `${names[i] ?? `case ${i + 1}`}${secret.checks?.[i] ? ` [${secret.checks[i]}${secret.forms?.[i] ? `: ${secret.forms[i]}` : ""}]` : ""}`;
+  const label = (i) => `${names[i] ?? `case ${i + 1}`}${secret.rules?.[i] ? ` [${secret.rules[i]}${secret.forms?.[i] ? `: ${secret.forms[i]}` : ""}]` : ""}`;
   if (!expected.length) {
     fail("the answer key holds no answers");
   } else if (judged.answered !== judged.count) {
@@ -149,11 +140,20 @@ if (!Array.isArray(body.challenge_verdicts)) {
 console.log("");
 if (ok && judged?.ok) {
   const left = secret.chance_left || {};
+  // A practice challenge has fewer cases than a full one, or comes from a seed somebody chose. Its result can be
+  // right. It is counted nowhere: the mark goes into the evidence, and the nonce carries it under the signature.
+  const practice = secret.practice || (PRACTICE_NONCE.test(expectChallenge) ? "its nonce says so" : "");
+  const guess = (k) => left[k]?.best_guess || "not worked out";
   console.log(`ATTESTATION VALID: whoever holds key ${(body.verifier_pubkey_spki_b64 || "").slice(0, 16)}… answered all ${judged.count} cases of challenge ${expectChallenge} right.`);
   console.log(`  The verifier the result names is "${body.verifier}". That is the sender's word.`);
-  console.log(`  A verifier that leaves one check out fails. By guessing that check's cases it would pass ${left.one_check_left_out_and_guessed || "rarely"}, or ${left.the_same_for_a_check_that_shape_or_member_narrows || "a little more often"} for a check that a shape or a member narrows.`);
-  console.log("  Count it as ONE external verifier. It does not show which program answered, who ran it, or that this is");
-  console.log("  another person than the last one. That stays with you: one challenge for each person you looked at.");
+  console.log("  A verifier that leaves out a whole check, or one rule of a check, answers some of these cases wrong. The best guess");
+  console.log(`  at which ones, in this challenge: ${guess("a_whole_check_left_out")} for a whole check, ${guess("one_rule_of_a_check_left_out")} for one rule.`);
+  if (practice) {
+    console.log(`  PRACTICE CHALLENGE (${practice}). It is counted nowhere: not as an external verifier, not on the board.`);
+  } else {
+    console.log("  Count it as ONE external verifier. It does not show which program answered, who ran it, or that this is");
+    console.log("  another person than the last one. That stays with you: one challenge for each person you looked at.");
+  }
   // Durable evidence for the genesis board. It embeds the FULL result, so the board checks the signature itself, and
   // the HASH of the answer key, so the key can be audited later. Never the key.
   if (evidenceOut) {
@@ -164,17 +164,19 @@ if (ok && judged?.ok) {
       verifier_pubkey_spki_b64: body.verifier_pubkey_spki_b64,
       challenge_nonce: expectChallenge,
       challenge_cases: judged.count,
-      per_check: secret.per_check ?? null,
+      ...(practice ? { practice } : {}),
       verifier_named: body.verifier ?? null,
       reasons_differ: judged.otherReason.length,
-      chance_left: { one_check_left_out_and_guessed: left.one_check_left_out_and_guessed ?? null, the_same_for_a_check_that_shape_or_member_narrows: left.the_same_for_a_check_that_shape_or_member_narrows ?? null },
+      // What a guess was worth against this challenge (kits/verifier/odds.mjs), as its answer key states it.
+      chance_left: { note: left.note ?? null, a_whole_check_left_out: left.a_whole_check_left_out ?? null, one_rule_of_a_check_left_out: left.one_rule_of_a_check_left_out ?? null, status_bit_only: left.status_bit_only ?? null },
       answer_key_sha256: sha256(JSON.stringify(secret)),
       attestation: att,
       note: "Every answer let in what the private answer key lets in and refused what it refuses (D-147). This does not show which program answered or who ran it, and that two results come from two people is settled by hand: one challenge for each person looked at.",
     };
     try { mkdirSync(dirname(evidenceOut), { recursive: true }); } catch { /* exists */ }
     writeFileSync(evidenceOut, JSON.stringify(evidence, null, 2) + "\n");
-    console.log(`  wrote evidence ${evidenceOut} (no secret inside). 'make genesis-status' now counts ${party ? `"${party}"` : "this verifier"}.`);
+    console.log(practice ? `  wrote evidence ${evidenceOut} (no secret inside), marked as practice. 'make genesis-status' does not count it.`
+      : `  wrote evidence ${evidenceOut} (no secret inside). 'make genesis-status' now counts ${party ? `"${party}"` : "this verifier"}.`);
   }
   process.exit(0);
 }

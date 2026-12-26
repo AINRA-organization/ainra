@@ -10,10 +10,11 @@
 //      refuses it (docs/DECISIONS.md D-147). A verifier that leaves a check out lets those cases in and fails.
 //
 //   node verify-kit.mjs [--artifacts <dir>] [--now <unix>] [--out verifier-attestation.json]
-//                       [--challenge-dir <dir>] [--challenge <nonce>] [--impl "<command>"]
+//                       [--challenge-dir <dir>] [--challenge <nonce>] [--impl "<command>" --impl-name "<name>"]
 //
 // With --impl every case goes to a verifier of your own in place of @ainra/sdk: any command that follows
 // tools/conformance/CONTRACT.md for the kind `gate` (one case a line on stdin, `<name>\t<result>` a line on stdout).
+// --impl-name is what you call that verifier. The signed result carries the name. The command stays on your machine.
 //
 // The result is signed with a key made for this run. It shows that whoever holds that key gave the right answer for
 // every case. It cannot show which program gave the answers, or who ran it. README.md and SECURITY.md say more.
@@ -35,6 +36,7 @@ const outPath = arg("out", "verifier-attestation.json");
 const challenge = arg("challenge", ""); // the nonce the maintainer gave you; it must be the one in the folder
 const challengeDir = arg("challenge-dir", "");
 const impl = arg("impl", "");
+const implName = arg("impl-name", "");
 const read = (f) => readFileSync(`${dir}/${f}`, "utf8");
 const readJson = (f) => JSON.parse(read(f));
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
@@ -52,8 +54,15 @@ function canonicalJSON(v) {
 // A case is what a gate is handed: {name, roots, directory, bundle, now, freshness, audience}. The answer is `valid`,
 // `invalid:<reason>`, or `no_gate` when the directory is not signed by the two roots.
 let decideAll, verifierName;
-if (impl) {
-  verifierName = `own: ${impl}`;
+if (impl || implName) {
+  // The result is sent to us, so it carries a name you chose and never the command, which can hold a path, a user
+  // name or a host of yours.
+  if (!impl) stop(2, "--impl-name names the verifier that --impl runs. Give both, or neither to use @ainra/sdk.");
+  if (!implName) stop(2, "--impl needs --impl-name \"<name>\": what you call your verifier, in a few words.",
+    "  The signed result carries that name. The command stays on your machine and is written into no file.");
+  if (!/^[A-Za-z0-9 ._+()@:,-]{1,80}$/.test(implName)) stop(2, "--impl-name is 1 to 80 letters, digits, spaces and . _ + ( ) @ : , - and holds no path.",
+    "  It goes into the signed result as you write it.");
+  verifierName = `own: ${implName}`;
   decideAll = (cases) => {
     const run = spawnSync(`${impl} gate`, { shell: true, input: cases.map((c) => c.line).join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 28 });
     if (run.status !== 0) stop(2, `FAIL: "${impl} gate" ended with ${run.status ?? run.signal ?? run.error?.message}.`, (run.stderr || "").trim().split("\n").slice(-5).join("\n"));

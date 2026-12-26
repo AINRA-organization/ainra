@@ -61,8 +61,11 @@ function checkAttestation(file, j) {
   if (!declared || typeof declared !== "object" || Object.keys(declared).length !== answers.length + 1)
     return bad(file, "body.challenge_corpus_sha256 does not hash challenge.json and one file for each answer");
   ok(file, `hashes ${Object.keys(declared).length} challenge files, which the maintainer's private check compares with what was minted`);
-  // nonce sanity (freshness is decided by the maintainer against the issued nonce list, not here)
-  if (!/^[0-9a-f]{16,}$/i.test(body.challenge)) return bad(file, "challenge nonce is not a hex string of >=16 chars");
+  // The nonce, as a full challenge carries it (kits/verifier/grade.mjs NONCE). A practice challenge, which has fewer
+  // cases than a full one or comes from a seed somebody chose, carries `practice-` before it and is counted nowhere.
+  // (Whether the nonce is one we issued is decided by the maintainer against the answer key, not here.)
+  if (/^practice-[0-9a-f]{16,}$/.test(body.challenge)) return bad(file, "this answers a practice challenge: it can be checked, and it is counted nowhere (D-147)");
+  if (!/^[0-9a-f]{16,}$/.test(body.challenge)) return bad(file, "challenge nonce is not 16 or more lowercase hex characters");
   ok(file, "challenge nonce well-formed");
   console.log(`  · ${file}: PUBLIC CHECKS PASS — not counted until the maintainer runs check-attestation.mjs --secret`);
 }

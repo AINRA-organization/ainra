@@ -3,24 +3,26 @@
 // one minted challenge with its answer key and shows two things.
 //
 //   1. The files give nothing away. The cases are numbered and nothing else is in the folder; a forged case has the
-//      members a valid one has; a signature, key or hash has one length everywhere; no long string stands in two
-//      cases; every Ed25519 and ML-DSA signature has the form of a good one, the wrong ones too; and half of the valid
-//      cases have each shape that a check needs, so its forged cases have valid ones to hide among.
-//   2. A verifier with ONE check taken out fails. For each check, a copy of the built @ainra/sdk is made with the
-//      lines of that check removed. It answers every case. It has to let in the cases of its check, answer every
-//      other case exactly as the answer key does, and be refused by the collector's rule (kits/verifier/grade.mjs).
-//      The same for a verifier without ML-DSA, without SLH-DSA, without Ed25519, one that takes either half of a
-//      hybrid signature, a reader of the status bit, one that lets everything in and one that refuses everything.
-//      A verifier that makes every check and calls its reasons by other names has to pass.
+//      members a valid one has; a signature, key or hash has one length everywhere; no key, signature or hash stands
+//      in two cases; every Ed25519 and ML-DSA signature has the form of a good one, the wrong ones too; what is the
+//      same in every valid case is the same in every forged one; every rule of the table has its cases; and the valid
+//      cases of each shape that a rule needs are at or above the floor under which the minter draws a plan again.
+//   2. A verifier that leaves ONE thing out fails. For each check, and for each rule of a check that has several, a
+//      copy of the built @ainra/sdk is made with those lines removed or loosened (tools/verifier-challenge-omissions.mjs).
+//      It answers every case. It has to let in the cases of what it leaves out, answer every other case exactly as the
+//      answer key does, and be refused by the collector's rule (kits/verifier/grade.mjs). The same for a verifier
+//      without ML-DSA, without SLH-DSA, without Ed25519, one that takes either half of a hybrid signature, one that
+//      takes the presenter's word for the time or for the class, a reader of the status bit, one that lets everything
+//      in and one that refuses everything. A verifier that makes every check and calls its reasons by other names has
+//      to pass.
 //
-// A control is a piece of the verifier's built code and what stands in its place. When the piece is not found exactly
-// as written, the control stops with an error: a control that no longer fits proves nothing.
-//
-// WITNESS (the negative control of this tool itself). `--negative` takes the same challenge and breaks five things on
+// WITNESS (the negative control of this tool itself). `--negative` takes the same challenge and breaks seven things on
 // purpose, and each has to turn this tool red: a challenge with its forged cases taken out, which is the first kind of
 // challenge and is answered by the status bit; a case that carries its answer; a signature that stands in two cases;
-// a signature cut short; and a control whose copy of the verifier still makes its check. If this tool stayed green on
-// one of them, it could not tell a challenge that catches something from one that catches nothing.
+// a signature cut short; a control whose copy of the verifier still makes its check; a challenge whose valid cases
+// without a chain were taken out, so the cases that need none have nothing to hide among; and a challenge that lost
+// the case of one rule. If this tool stayed green on one of them, it could not tell a challenge that catches
+// something from one that catches nothing.
 //
 //   node tools/verifier-challenge-controls.mjs --challenge-dir <dir> --secret <answer-key.json> [--jobs <n>] [--negative]
 //                                              [--only <control,control|none>]
@@ -34,6 +36,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 import { CHALLENGE_KIND, SECRET_KIND, answerOf, grade, letsIn } from "../kits/verifier/grade.mjs";
+import { HELPERS, ONE_RULE, SIGNATURES, WHOLE_CHECKS } from "./verifier-challenge-omissions.mjs";
 
 const A = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : d; };
 const SELF = fileURLToPath(import.meta.url);
@@ -49,101 +52,14 @@ if (!challengeDir || (!secretPath && !answerAs)) {
 }
 
 // ── the controls ────────────────────────────────────────────────────────────────────────────────────────────────────
-// Two helpers put at the top of a copy's engine.js: a hybrid signature checked in one half only.
-const HALVES = `import { ed25519 as __ed } from "@noble/curves/ed25519";
-import { ml_dsa65 as __ml } from "@noble/post-quantum/ml-dsa";
-const __edOnly = (pk, msg, sig) => { try { return sig.ed25519.length === 64 && __ed.verify(sig.ed25519, msg, pk.ed25519) ? null : "sig_invalid"; } catch { return "sig_invalid"; } };
-const __mlOnly = (pk, msg, sig) => { try { return __ml.verify(pk.mldsa65, msg, sig.mldsa65) ? null : "sig_invalid"; } catch { return "sig_invalid"; } };
-`;
-const ISSUER = "const h = verifyHybrid(reg.issuerKey, pres.claims, pres.issuerSig);";
-const STATUS = "if (verifyHybrid(info.statusKey, signing, { ed25519: ed, mldsa65: ml }))";
-const out = (text) => [text, ""]; // a piece taken out
-const only = (...checks) => (check) => checks.includes(check);
-const hopHalf = (half) => (check, form) => (check === "hop-delegator-sig" || check === "hop-delegatee-sig") && form.includes(`the ${half} half`);
-
-// name: the check that is taken out. wrong: the cases this verifier has to let in, by check and form.
-const TAKEN_OUT = [
-  { name: "dir-ed25519", what: "the root's Ed25519 signature on the directory", wrong: only("dir-ed25519"),
-    engine: [["if (edSig.length !== 64 || !ed25519Verify(rootEd25519, msg, edSig))\n        return null;", "if (edSig.length !== 64)\n        return null;"]] },
-  { name: "dir-slh", what: "the root's SLH-DSA signature on the directory", wrong: only("dir-slh"),
-    engine: [out("if (!slhVerify(rootSlh, msg, slhSig))\n        return null;")] },
-  { name: "dir-registrar", what: "that the directory names the registrar", wrong: only("dir-registrar"),
-    engine: [["if (!Object.hasOwn(this.anchors, registrar))\n                throw new Reject(\"unknown_registrar\");", "if (!Object.hasOwn(this.anchors, registrar))\n                return VALID;"]] },
-  { name: "dir-delegate-revoked", what: "the delegates the directory revokes", wrong: only("dir-delegate-revoked"),
-    engine: [out("if (pres.checkpointSig.mode === \"delegate\" && pres.revokedDelegates.has(certFingerprintB64(pres.checkpointSig.cert)))\n            throw new Reject(\"checkpoint_invalid\");")] },
-  { name: "dir-distrust", what: "the directory's cutoff for a distrusted registrar", wrong: only("dir-distrust"),
-    engine: [out("if (reg.distrustFromLeaf !== undefined && pres.leafIndex >= reg.distrustFromLeaf)\n        throw new Reject(\"registrar_distrusted\");"),
-      out("if (reg.distrustFromLeaf !== undefined && hp.leafIndex >= reg.distrustFromLeaf)\n            throw new Reject(\"registrar_distrusted\");")] },
-  { name: "issuer-ed25519", what: "the Ed25519 half of the issuer's signature", wrong: only("issuer-ed25519"), halves: true,
-    engine: [[ISSUER, "const h = __mlOnly(reg.issuerKey, pres.claims, pres.issuerSig);"]] },
-  { name: "issuer-mldsa", what: "the ML-DSA half of the issuer's signature", wrong: only("issuer-mldsa"), halves: true,
-    engine: [[ISSUER, "const h = __edOnly(reg.issuerKey, pres.claims, pres.issuerSig);"]] },
-  { name: "claims-changed", what: "the issuer's signature, both halves", wrong: only("issuer-ed25519", "issuer-mldsa", "claims-changed"),
-    engine: [[ISSUER, "const h = null;"]] },
-  { name: "window-early", what: "the start of the passport's window", wrong: only("window-early"),
-    engine: [out("if (pres.now < p.nbf)\n        throw new Reject(\"not_yet_valid\");")] },
-  { name: "window-late", what: "the end of the passport's window", wrong: only("window-late"),
-    engine: [out("if (pres.now >= p.exp)\n        throw new Reject(\"expired\");")] },
-  { name: "ceiling", what: "the scope ceiling", wrong: only("ceiling"),
-    engine: [out("if (!subset(p.capabilities, p.scope_ceiling))\n        throw new Reject(\"ceiling_exceeded\");")] },
-  { name: "hop-delegator-sig", what: "the delegator's signature on a hop", wrong: only("hop-delegator-sig"),
-    engine: [["const rp = verifyHybrid(pres.chainKeys[i], msg, parent);", "const rp = null;"]] },
-  { name: "hop-delegatee-sig", what: "the delegatee's counter-signature on a hop", wrong: only("hop-delegatee-sig"),
-    engine: [["const rc = verifyHybrid(pres.chainKeys[i + 1], msg, child);", "const rc = null;"]] },
-  { name: "chain-widening", what: "that a chain only narrows what may be done", wrong: only("chain-widening"),
-    engine: [out("if (!subset(p.act_chain[0].granted, p.scope_ceiling))\n            throw new Reject(\"chain_widening\");"),
-      out("if (!subset(hop.granted, effCaps))\n                throw new Reject(\"chain_widening\");"),
-      out("if (!subset(p.capabilities, effCaps))\n            throw new Reject(\"chain_widening\");")] },
-  { name: "chain-expiry", what: "that a chain only shortens the time", wrong: only("chain-expiry"),
-    engine: [out("if (hop.exp > effExp)\n                throw new Reject(\"chain_expired\");"),
-      out("if (p.exp > effExp)\n            throw new Reject(\"chain_expired\");")] },
-  { name: "hop-unlogged", what: "that every hop is in the log", wrong: only("hop-unlogged"),
-    engine: [out("if (anchored.length !== 32 || !eqBytes(anchored, recomputed))\n            throw new Reject(\"not_logged\");"),
-      out("if (!verifyInclusion(anchored, hp.leafIndex, pres.checkpoint.size, hp.proof, pres.checkpoint.root))\n            throw new Reject(\"not_logged\");")] },
-  { name: "status-ed25519", what: "the Ed25519 half of the status list's signature", wrong: only("status-ed25519"), halves: true,
-    engine: [[STATUS, "if (__mlOnly(info.statusKey, signing, { ed25519: ed, mldsa65: ml }))"]] },
-  { name: "status-mldsa", what: "the ML-DSA half of the status list's signature", wrong: only("status-mldsa"), halves: true,
-    engine: [[STATUS, "if (__edOnly(info.statusKey, signing, { ed25519: ed, mldsa65: ml }))"]] },
-  { name: "status-changed", what: "the status list's signature, both halves", wrong: only("status-ed25519", "status-mldsa", "status-changed"),
-    engine: [[STATUS, "if (false)"]] },
-  { name: "status-age", what: "the age of the status list", wrong: only("status-age"),
-    engine: [out("if (pres.statusIssuedAt > pres.now || pres.now - pres.statusIssuedAt > maxAge)\n        throw new Reject(\"stale_status\");")] },
-  { name: "status-uri", what: "that passport, list and directory name one status address", wrong: only("status-uri"),
-    engine: [out("if (uri !== info.statusUri || claimedUri !== info.statusUri)\n        throw new Reject(\"stale_status\");")] },
-  { name: "revoked", what: "the passport's bit in the status list", wrong: only("revoked"),
-    engine: [out("if (revoked)\n        throw new Reject(\"revoked\");")] },
-  { name: "log-proof", what: "the proof that the passport is in the log", wrong: only("log-proof"),
-    engine: [out("if (!verifyInclusion(claimedLeaf, pres.leafIndex, pres.checkpoint.size, pres.inclusionProof, pres.checkpoint.root)) {\n        throw new Reject(\"not_logged\");\n    }")] },
-  { name: "log-leaf", what: "that the leaf the passport names is its own", wrong: only("log-leaf"),
-    engine: [["if (claimedLeaf.length !== 32 || !eqBytes(claimedLeaf, expectedLeaf))", "if (claimedLeaf.length !== 32)"]] },
-  { name: "checkpoint-sig", what: "the delegate's signature on the checkpoint", wrong: only("checkpoint-sig"),
-    engine: [["return ed25519Verify(c.delegateEd25519, cpMsg, sig.sigEd25519);", "return true;"]] },
-  { name: "cert-sig", what: "the log key's signature on the delegate's certificate", wrong: only("cert-sig"),
-    engine: [out("if (!slhVerify(rootKey, certMsg, cert.sigSlh))\n        return false;")] },
-  { name: "cert-window", what: "the time of the delegate's certificate", wrong: only("cert-window"),
-    engine: [out("if (cert.exp <= cert.nbf || cert.exp - cert.nbf > DELEGATE_CERT_MAX_SECS)\n        return false;\n    if (now < cert.nbf || now >= cert.exp)\n        return false;")] },
-  { name: "cert-scope", what: "what the delegate's certificate allows", wrong: only("cert-scope"),
-    engine: [out("if (!cert.scopes.includes(scope))\n        return false;")] },
-  { name: "log-name", what: "the log's name, as a verifier before 0.11.1", wrong: only("log-name"),
-    engine: [out("ofRegistrar(pres.checkpoint.origin, registrar);")] },
-  // A whole primitive, or the rule that both halves count.
-  { name: "no ML-DSA", what: "every ML-DSA signature", wrong: (c, f) => only("issuer-mldsa", "status-mldsa")(c) || hopHalf("ML-DSA")(c, f),
-    crypto: [out("if (!ml_dsa65.verify(pk.mldsa65, msg, sig.mldsa65))\n            return \"sig_invalid\";")] },
-  { name: "no SLH-DSA", what: "every SLH-DSA signature", wrong: only("dir-slh", "cert-sig"),
-    crypto: [["return slh_dsa_sha2_128s.verify(pk, framed, sig);", "return true;"]] },
-  { name: "no Ed25519", what: "every Ed25519 signature", wrong: (c, f) => only("issuer-ed25519", "status-ed25519", "dir-ed25519", "checkpoint-sig")(c) || hopHalf("Ed25519")(c, f),
-    crypto: [["ok = ed25519.verify(sig.ed25519, msg, pk.ed25519);", "ok = true;"], ["return ed25519.verify(sig, msg, pk);", "return true;"]] },
-  { name: "either half", what: "the rule that both halves of a hybrid signature count", wrong: only("issuer-ed25519", "issuer-mldsa", "status-ed25519", "status-mldsa", "hop-delegator-sig", "hop-delegatee-sig"),
-    crypto: [["if (!ok)\n        return \"sig_invalid\";", "if (ok)\n        return null;"]] },
-];
-// No copy of the verifier is needed for these.
-const forged = (check) => check !== "valid" && check !== "revoked";
+// A copy of the verifier with something left out: tools/verifier-challenge-omissions.mjs. And three that need no copy.
+const TAKEN_OUT = [...WHOLE_CHECKS, ...ONE_RULE, ...SIGNATURES];
 const PLAIN = [
-  { name: "status bit only", what: "it reads the passport's bit in the status list and nothing else", wrong: forged },
-  { name: "lets everything in", what: "it makes no check", wrong: (check) => check !== "valid" },
-  { name: "refuses everything", what: "it refuses whatever it is shown", wrong: (check) => check === "valid", refuses: true },
+  { name: "status bit only", what: "it reads the passport's bit in the status list and nothing else", lets: (rule) => rule !== "revoked" },
+  { name: "lets everything in", what: "it makes no check", lets: () => true },
+  { name: "refuses everything", what: "it refuses whatever it is shown", lets: () => false, refuses: true },
 ];
-const OTHER_WORDS = { name: "other words", what: "it makes every check and calls its reasons by other names", wrong: () => false };
+const OTHER_WORDS = { name: "other words", what: "it makes every check and calls its reasons by other names", lets: () => false };
 
 // ── the cases ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const challenge = JSON.parse(readFileSync(join(challengeDir, "challenge.json"), "utf8"));
@@ -162,13 +78,14 @@ function copyOfTheVerifier(control) {
       if (times !== 1) throw new Error(`the control "${control.name}" no longer fits: its piece of dist/${file} is there ${times} times, not once.\n  ${piece.split("\n")[0]}\n  The verifier's code changed. Bring tools/verifier-challenge-controls.mjs up to date.`);
       text = text.replace(piece, () => put);
     }
-    writeFileSync(join(dir, file), (control.halves && file === "engine.js" ? HALVES : "") + text);
+    writeFileSync(join(dir, file), (control.helpers && file === "engine.js" ? HELPERS : "") + text);
   }
   return dir;
 }
-const asGate = (Verifier) => (c) => {
-  const gate = Verifier.fromDirectoryB64(c.directory, c.roots.root_ed25519, c.roots.root_slh, c.freshness, false, c.audience);
-  return gate ? answerOf(gate.verify(c.bundle, c.now)) : "no_gate";
+// `word`: whose word the gate takes. Its own (undefined), or the presenter's for the time (`clock`) or the class (`class`).
+const asGate = (Verifier, word) => (c) => {
+  const gate = Verifier.fromDirectoryB64(c.directory, c.roots.root_ed25519, c.roots.root_slh, word === "class" ? c.bundle.freshness : c.freshness, false, c.audience);
+  return gate ? answerOf(gate.verify(c.bundle, word === "clock" ? c.bundle.now : c.now)) : "no_gate";
 };
 function statusBitOnly(c) {
   const claims = JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8"));
@@ -185,21 +102,24 @@ if (answerAs) {
   else if (answerAs === "refuses everything") answers = cases.map(() => "invalid:refused");
   else {
     const control = TAKEN_OUT.find((c) => c.name === answerAs);
-    const dir = answerAs === OTHER_WORDS.name ? join(SDK, "dist") : copyOfTheVerifier(control);
+    const copy = control && !control.gate; // a gate that takes the presenter's word is the verifier as it is built
+    const dir = copy ? copyOfTheVerifier(control) : join(SDK, "dist");
     try {
       const { Verifier } = await import(pathToFileURL(join(dir, "index.js")).href);
-      answers = cases.map(asGate(Verifier));
+      answers = cases.map(asGate(Verifier, keepCheck === answerAs ? undefined : control?.gate));
       // Every check made, every reason under a name of its own, and an unsigned directory called a refusal.
       if (answerAs === OTHER_WORDS.name) answers = answers.map((a) => (a === "valid" ? a : `invalid:E${a.length}-${a.replace(/^invalid:/, "").toUpperCase()}`));
     } finally {
-      if (control) rmSync(dir, { recursive: true, force: true });
+      if (copy) rmSync(dir, { recursive: true, force: true });
     }
   }
   process.stdout.write(JSON.stringify(answers));
   process.exit(0);
 }
 
-// ── --negative: five things broken on purpose, and this tool has to go red on each ─────────────────────────────────
+// ── --negative: seven things broken on purpose, and this tool has to go red on each ────────────────────────────────
+// What the answer key holds for every case, in the order of the cases.
+const PER_CASE = ["expected", "checks", "rules", "variants", "forms", "shapes", "by_presenter_clock", "by_presenter_class"];
 if (process.argv.includes("--negative")) {
   const key = JSON.parse(readFileSync(secretPath, "utf8"));
   const work = mkdtempSync(join(tmpdir(), "ainra-controls-negative-"));
@@ -207,7 +127,7 @@ if (process.argv.includes("--negative")) {
   const planted = (name, keep, change) => {
     const dir = join(work, name);
     mkdirSync(dir);
-    const kept = cases.map((_, i) => i).filter((i) => keep(key.checks[i]));
+    const kept = cases.map((_, i) => i).filter((i) => keep(key.rules[i], key.shapes[i]));
     const files = kept.map((_, k) => `case-${String(k + 1).padStart(Math.max(2, String(kept.length).length), "0")}.json`);
     kept.forEach((i, k) => {
       const c = structuredClone(cases[i]);
@@ -217,14 +137,15 @@ if (process.argv.includes("--negative")) {
     });
     writeFileSync(join(dir, "challenge.json"), JSON.stringify({ ...challenge, cases: files }, null, 2) + "\n");
     const keyFile = join(work, `${name}.key.json`);
-    writeFileSync(keyFile, JSON.stringify({ ...key, cases: kept.length, expected: kept.map((i) => key.expected[i]), checks: kept.map((i) => key.checks[i]), forms: kept.map((i) => key.forms[i]) }));
+    writeFileSync(keyFile, JSON.stringify({ ...key, cases: kept.length, ...Object.fromEntries(PER_CASE.map((m) => [m, kept.map((i) => key[m][i])])) }));
     return ["--challenge-dir", dir, "--secret", keyFile];
   };
   const all = () => true, same = () => {};
+  const LENGTH = "the certificate: its length not asked";
   const PLANTS = [
     { what: "a challenge of valid and revoked passports only, which the status bit answers", says: "✗ status bit only",
-      args: [...planted("first-kind", (check) => check === "valid" || check === "revoked", same), "--only", "status bit only,issuer-ed25519"] },
-    { what: "a case that carries its answer", says: "carries an answer",
+      args: [...planted("first-kind", (rule) => rule === "valid" || rule === "revoked", same), "--only", "status bit only,issuer-ed25519"] },
+    { what: "a case that carries its answer", says: "a case or challenge.json carries an answer",
       args: [...planted("answer-inside", all, (c, k) => { if (k === 0) c.expect = { verdict: "valid" }; }), "--only", "none"] },
     { what: "one signature that stands in two cases", says: "stand in more than one case",
       args: [...planted("shared", all, (c, k) => { if (k === 1) c.bundle.status_sig_ed25519 = cases[0].bundle.status_sig_ed25519; }), "--only", "none"] },
@@ -232,6 +153,10 @@ if (process.argv.includes("--negative")) {
       args: [...planted("short", all, (c, k) => { if (k === 2) c.bundle.status_sig_ed25519 = c.bundle.status_sig_ed25519.slice(0, 80); }), "--only", "none"] },
     { what: "a control whose copy of the verifier still makes its check", says: "✗ issuer-ed25519",
       args: ["--challenge-dir", challengeDir, "--secret", secretPath, "--only", "issuer-ed25519", "--keep-check", "issuer-ed25519"] },
+    { what: "a challenge whose valid cases without a chain were taken out", says: "too few valid cases",
+      args: [...planted("no-crowd", (rule, shape) => !(rule === "valid" && shape.hops === 0), same), "--only", "none"] },
+    { what: "a challenge that lost the case of one rule", says: `✗ ${LENGTH}`,
+      args: [...planted("rule-gone", (rule) => rule !== "cert-window/over-92-days", same), "--only", LENGTH] },
   ];
   let missed = 0;
   console.log(`the controls of the controls: ${PLANTS.length} things broken on purpose, and each has to turn this tool red`);
@@ -255,13 +180,14 @@ let failed = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
 const bad = (m) => { console.log(`  ✗ ${m}`); failed++; };
 const say = (cond, good, wrong) => (cond ? ok(good) : bad(wrong));
-if (challenge.kind !== CHALLENGE_KIND || secret.kind !== SECRET_KIND || secret.nonce !== challenge.nonce || secret.expected?.length !== cases.length) {
+if (challenge.kind !== CHALLENGE_KIND || secret.kind !== SECRET_KIND || secret.nonce !== challenge.nonce || PER_CASE.some((m) => secret[m]?.length !== cases.length) || !secret.plan?.rules) {
   console.error("this answer key is not the key of this challenge, or one of them is of another kind");
   process.exit(2);
 }
-const { expected, checks, forms } = secret;
-const validAt = checks.map((c, i) => (c === "valid" ? i : -1)).filter((i) => i >= 0);
-const forgedAt = checks.map((c, i) => (c === "valid" ? -1 : i)).filter((i) => i >= 0);
+const { expected, rules, variants, forms, shapes, plan } = secret;
+const validAt = rules.map((r, i) => (r === "valid" ? i : -1)).filter((i) => i >= 0);
+const forgedAt = rules.map((r, i) => (r === "valid" ? -1 : i)).filter((i) => i >= 0);
+const opened = cases.map((c) => ({ ...c, bundle: { ...c.bundle, claims: JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8")) } }));
 
 console.log(`what the files of challenge ${challenge.nonce} show (${cases.length} cases)`);
 {
@@ -282,10 +208,10 @@ console.log(`what the files of challenge ${challenge.nonce} show (${cases.length
       if (Array.isArray(v)) v.forEach((x) => walk(x, `${p}[]`));
       else if (v && typeof v === "object") for (const k of Object.keys(v)) { seen.add(`${p}.${k}`); walk(v[k], `${p}.${k}`); }
     };
-    walk({ ...c, bundle: { ...c.bundle, claims: JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8")) } }, "");
+    walk(c, "");
     return seen;
   };
-  const all = cases.map(members);
+  const all = opened.map(members);
   const inSomeValid = new Set(validAt.flatMap((i) => [...all[i]]));
   const inEveryValid = [...inSomeValid].filter((m) => validAt.every((i) => all[i].has(m)));
   const odd = forgedAt.flatMap((i) => [...[...all[i]].filter((m) => !inSomeValid.has(m)).map((m) => `${challenge.cases[i]} has ${m}`),
@@ -309,7 +235,7 @@ console.log(`what the files of challenge ${challenge.nonce} show (${cases.length
   };
   const seen = new Set(), off = [], where = new Map();
   let shared = 0;
-  cases.forEach((c, i) => {
+  opened.forEach((c, i) => {
     const walk = (v, p) => {
       if (Array.isArray(v)) v.forEach((x) => walk(x, `${p}[]`));
       else if (v && typeof v === "object") for (const k of Object.keys(v)) walk(v[k], `${p}.${k}`);
@@ -320,7 +246,7 @@ console.log(`what the files of challenge ${challenge.nonce} show (${cases.length
         where.set(v, i);
       }
     };
-    walk({ ...c, bundle: { ...c.bundle, claims: JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8")) } }, "");
+    walk(c, "");
   });
   const unseen = Object.keys(FIXED).filter((p) => !seen.has(p));
   say(!off.length && !unseen.length, `a signature, a key and a hash have one length in every case (${Object.keys(FIXED).length} members)`,
@@ -362,19 +288,34 @@ console.log(`what the files of challenge ${challenge.nonce} show (${cases.length
       if (b.length === 3309) { ml++; if (!mlForm(b)) illFormed++; }
     }
   };
-  cases.forEach((c) => sigs({ ...c, bundle: { ...c.bundle, claims: JSON.parse(Buffer.from(c.bundle.claims, "base64url").toString("utf8")) } }, false));
+  opened.forEach((c) => sigs(c, false));
   say(illFormed === 0 && ed >= 4 * cases.length && ml >= 2 * cases.length, `all ${ed} Ed25519 and ${ml} ML-DSA signatures have the form of a good one, the wrong ones too`, `${illFormed} signatures are not of the form of a good one (${ed} Ed25519, ${ml} ML-DSA looked at)`);
 
-  // 6. what a forged case hides among. Four checks can only be asked of a passport with a certain shape or of a
-  //    directory with a certain member, so half of the valid cases have to have each: a chain, no chain, revoked
-  //    delegates (of others), a cutoff (after them). The chance D-147 gives for a guess rests on these numbers.
-  const shapes = validAt.map((i) => {
-    const claims = JSON.parse(Buffer.from(cases[i].bundle.claims, "base64url").toString("utf8"));
-    return { chain: (claims.act_chain || []).length > 0, revoked: cases[i].directory.revoked_delegates.length > 0, cutoff: cases[i].directory.entries.some((e) => e.distrust_from_leaf !== undefined) };
-  });
-  const among = { "with a chain": shapes.filter((s) => s.chain).length, "without one": shapes.filter((s) => !s.chain).length, "with revoked delegates": shapes.filter((s) => s.revoked).length, "with a cutoff": shapes.filter((s) => s.cutoff).length };
-  const told = Object.entries(among).map(([k, n]) => `${n} ${k}`).join(", ");
-  say(Object.values(among).every((n) => n >= Math.floor(validAt.length / 2)), `of the ${validAt.length} valid cases: ${told}. Half or more for every shape a check needs`, `too few valid cases of one shape for a forged case to hide among: ${told}`);
+  // 6. what is the same in every valid case is the same in every forged one: the directory distrusts every registrar
+  //    it names from some entry on and revokes one or two delegates, the presenter says the laxest class, and the
+  //    presenter's clock is never the gate's. None of these can tell a case apart, because no case is without them.
+  const plainly = (c) => c.directory.entries.length >= 1 && c.directory.entries.length <= 3 && c.directory.entries.every((e) => Number.isInteger(e.distrust_from_leaf))
+    && [1, 2].includes(c.directory.revoked_delegates.length) && c.bundle.freshness === "F3" && c.bundle.now !== c.now;
+  const unlike = cases.map((c, i) => (plainly(c) ? -1 : i)).filter((i) => i >= 0);
+  say(!unlike.length, "every case has a cutoff on every entry of its directory, one or two revoked delegates, the presenter's class F3 and a presenter's clock that is not the gate's",
+    `a case differs in what every case should share: ${unlike.slice(0, 4).map((i) => challenge.cases[i]).join(", ")}`);
+
+  // 7. the table. Every rule has as many cases as the table says, and the shapes the answer key states are the shapes
+  //    of the files. The chances a challenge is given rest on both.
+  const count = (rule) => rules.filter((r) => r === rule).length;
+  const short = plan.rules.filter((r) => count(r.rule) !== r.cases).map((r) => `${r.rule} has ${count(r.rule)} of ${r.cases}`);
+  const shapeOf = (c) => ({ hops: (c.bundle.claims.act_chain || []).length, class: c.freshness, far_clock: Math.abs(c.bundle.now - c.now) > 3600 });
+  const misstated = opened.map((c, i) => (JSON.stringify(shapeOf(c)) === JSON.stringify({ hops: shapes[i].hops, class: shapes[i].class, far_clock: shapes[i].far_clock }) ? -1 : i)).filter((i) => i >= 0);
+  say(!short.length && !misstated.length && count("valid") === plan.valid, `every one of the ${plan.rules.length} rules of the table has its cases, ${forgedAt.length} in all, beside ${validAt.length} valid ones`,
+    short.length ? `the table is not kept: ${short.slice(0, 4).join("; ")}` : `the answer key states another shape than the file has, or another number of valid cases: ${misstated.slice(0, 4).map((i) => challenge.cases[i]).join(", ")}`);
+
+  // 8. what a forged case hides among. A rule that can only be asked of a passport without a chain, or with two hops,
+  //    hides among the valid cases of that shape. The minter draws every shape at random, with the same odds for valid
+  //    and forged cases, and draws the whole plan again when the valid cases of a needed shape are below a floor.
+  const hops = (h) => validAt.filter((i) => shapes[i].hops === h).length;
+  const told = `of the ${validAt.length} valid cases ${hops(0)} have no chain, ${hops(1)} one hop and ${hops(2)} two`;
+  say(hops(0) >= plan.floors.no_chain && hops(2) >= plan.floors.two_hops, `${told}: at or above the floors (${plan.floors.no_chain} without a chain, ${plan.floors.two_hops} with two hops)`,
+    `too few valid cases of one shape for a forged case to hide among: ${told}, and the floors are ${plan.floors.no_chain} and ${plan.floors.two_hops}`);
 }
 
 // ── every control answers every case ────────────────────────────────────────────────────────────────────────────────
@@ -394,35 +335,54 @@ async function inTurn(list, n, f) {
 const controls = [...TAKEN_OUT, ...PLAIN, OTHER_WORDS].filter((c) => !onlyThese || onlyThese.split(",").includes(c.name));
 const results = await inTurn(controls, jobs, (c) => answersOf(c.name));
 
-console.log(`\na verifier with one check taken out, named by the check (each answers all ${cases.length} cases)`);
+// The cases a control has to let in. For a gate that takes the presenter's word, the answer key says what such a
+// gate does with every case; for the others, the rule a case breaks says it.
+const letsInWrongly = (control) => (typeof control.lets === "string"
+  ? rules.map((_, i) => i).filter((i) => secret[control.lets][i] && !letsIn(expected[i]))
+  : rules.map((r, i) => (r !== "valid" && control.lets(r, variants[i]) ? i : -1)).filter((i) => i >= 0));
+const HEADINGS = new Map([
+  [WHOLE_CHECKS[0], `a verifier with one check left out, named by the check (each answers all ${cases.length} cases)`],
+  [ONE_RULE[0], "a verifier with one rule of a check left out, or kept a second or an entry too loosely"],
+  [SIGNATURES[0], "a verifier without one kind of signature, or one that takes either half of a pair"],
+  [PLAIN[0], "a verifier that makes no check, and one that makes them all under other names"],
+]);
 controls.forEach((control, k) => {
-  if (control === TAKEN_OUT.find((c) => c.crypto)) console.log("\na verifier without one kind of signature, or one that takes either half of a pair");
-  if (control === PLAIN[0]) console.log("\na verifier that makes no check, and one that makes them all under other names");
+  if (HEADINGS.has(control)) console.log(`\n${HEADINGS.get(control)}`);
   const r = results[k];
   if (r.e) return bad(`${control.name}: ${r.e.message}`);
   const answers = r.v;
   const g = grade(expected, answers);
-  const its = checks.map((c, i) => (control.wrong(c, forms[i]) ? i : -1)).filter((i) => i >= 0);
   if (control === OTHER_WORDS) {
     const refused = expected.filter((e) => !letsIn(e)).length;
     return say(g.ok && g.otherReason.length === refused, `${control.name} (${control.what}): no wrong answer, ${refused} reasons listed as different, accepted`,
       `${control.name}: a verifier that makes every check was refused, or its other reasons were not noticed (${g.wrong.length} wrong, ${g.otherReason.length} of ${refused} listed)`);
   }
-  // It lets in every case of its check (or, for the one that refuses everything, refuses the valid ones) …
+  const byWord = typeof control.lets === "string";
+  // It lets in every case of what it leaves out …
+  const its = control.refuses ? validAt : letsInWrongly(control);
   const fooled = its.filter((i) => (control.refuses ? !letsIn(answers[i]) : answers[i] === "valid"));
-  // … and answers every other case exactly as the answer key does, reason and all.
-  const strays = checks.map((_, i) => i).filter((i) => !its.includes(i) && answers[i] !== expected[i] && !(control.refuses && !letsIn(expected[i])));
-  const caught = !g.ok && g.wrong.length === its.length;
+  // … and answers every other case exactly as the answer key does, reason and all. A gate that takes the presenter's
+  // word reads another time or class, so it can refuse a forged case for another reason, and it can refuse a valid
+  // case: the answer key says for every case whether such a gate lets it in, and that is what it is held to.
+  const strays = rules.map((_, i) => i).filter((i) => !its.includes(i) && (byWord ? letsIn(answers[i]) !== secret[control.lets][i] : answers[i] !== expected[i] && !(control.refuses && !letsIn(expected[i]))));
+  const alsoRefused = byWord ? validAt.filter((i) => !secret[control.lets][i]).length : 0;
+  const caught = !g.ok && g.wrong.length === its.length + alsoRefused;
   if (its.length && fooled.length === its.length && !strays.length && caught)
-    ok(`${control.name} (${control.what}): ${its.length} wrong ${its.length === 1 ? "answer" : "answers"} of ${cases.length}, refused`);
+    ok(`${control.name} (${control.what}): ${g.wrong.length} wrong ${g.wrong.length === 1 ? "answer" : "answers"} of ${cases.length}${alsoRefused ? `, ${alsoRefused} of them valid cases it refuses` : ""}, refused`);
   else
-    bad(`${control.name} (${control.what}). Its cases: ${its.length}, of which it got wrong: ${fooled.length}. Other cases answered differently: ${strays.length}${strays.length ? ` (${strays.slice(0, 3).map((i) => `${challenge.cases[i]} [${checks[i]}] ${answers[i]}`).join("; ")})` : ""}. The collector ${g.ok ? "ACCEPTED it" : `refused it with ${g.wrong.length} wrong`}`);
+    bad(`${control.name} (${control.what}). Its cases: ${its.length}, of which it got wrong: ${fooled.length}. Other cases answered differently: ${strays.length}${strays.length ? ` (${strays.slice(0, 3).map((i) => `${challenge.cases[i]} [${rules[i]}] ${answers[i]}`).join("; ")})` : ""}. The collector ${g.ok ? "ACCEPTED it" : `refused it with ${g.wrong.length} wrong`}`);
 });
 
-// Every check the challenge asks has a control of its own name, so none is asked without being shown to matter.
-const asked = [...new Set(checks)].filter((c) => c !== "valid");
-const uncovered = asked.filter((c) => !TAKEN_OUT.some((t) => t.name === c));
-say(!uncovered.length, `each of the ${asked.length} checks this challenge asks has a control of its own`, `no control for: ${uncovered.join(", ")}`);
+// Every check the table counts has a control of its own name, and every rule of such a check is let in by a control
+// that leaves one thing out: no rule is asked without being shown to matter.
+if (!onlyThese) {
+  const counted = plan.rules.filter((r) => r.counted);
+  const unnamed = [...new Set(counted.map((r) => r.check))].filter((c) => !WHOLE_CHECKS.some((t) => t.name === c));
+  say(!unnamed.length, `each of the ${new Set(counted.map((r) => r.check)).size} checks the table counts has a control of its own`, `no control for: ${unnamed.join(", ")}`);
+  const single = [...WHOLE_CHECKS, ...ONE_RULE];
+  const unshown = counted.filter((r) => !rules.some((x, i) => x === r.rule && single.some((t) => letsInWrongly(t).includes(i)))).map((r) => r.rule);
+  say(!unshown.length, `each of their ${counted.length} rules is let in by a verifier that leaves one thing out`, `no control lets in: ${unshown.join(", ")}`);
+}
 
 console.log("");
 if (failed) {

@@ -20,7 +20,7 @@ import { readFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ATTESTATION_KIND, EVIDENCE_KIND, SECRET_KIND, grade } from "../../kits/verifier/grade.mjs";
+import { ATTESTATION_KIND, NONCE, SECRET_KIND, distinctVerifiers, evidenceCounts, grade, signedByItsKey } from "../../kits/verifier/grade.mjs";
 
 const A = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : d; };
 const EV = A("evidence", "genesis-evidence");
@@ -46,22 +46,18 @@ const dir = (p) => (existsSync(p) ? readdirSync(p, { withFileTypes: true }).filt
 const files = (p, ext) => (existsSync(p) ? readdirSync(p, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(ext)).map((e) => e.name) : []);
 
 // The DURABLE evidence the operator's `check-attestation.mjs --party` emits (evidence/verifier/<party>.json). It holds
-// no secret; the board independently RE-VERIFIES the embedded attestation signature and requires the operator marked it
-// valid (the operator held the answer key; the board doesn't). Distinctness = the verifier's public key.
+// no secret. The board has no answer key, so it takes the operator's mark that the answers were right, and checks the
+// rest itself: the kinds, the signature of the result inside, the key, the nonce and the number of answers. The rule
+// is `evidenceCounts` in kits/verifier/grade.mjs, and tools/declaration.mjs reads the same one.
 // Only the second kind is counted (D-147): a challenge of the first kind held no forged passport, so one bit of the
-// status list answered it, and a result of it shows nothing about the checks a verifier makes.
+// status list answered it, and a result of it shows nothing about the checks a verifier makes. A practice challenge
+// (fewer cases than a full one, or minted from a seed somebody chose) is counted nowhere either.
 function checkVerifierEvidence(file) {
   const base = `${EV}/verifier/${file}`;
   try {
     const ev = JSON.parse(readFileSync(base, "utf8"));
-    const att = ev.attestation || {};
-    const body = att.body || {};
-    const pub = createPublicKey({ key: Buffer.from(body.verifier_pubkey_spki_b64 || "", "base64"), format: "der", type: "spki" });
-    const sigOk = edVerify(null, Buffer.from(canonicalJSON(body)), pub, Buffer.from(att.sig_ed25519_b64 || "", "base64"));
-    const ok = sigOk && ev.kind === EVIDENCE_KIND && body.kind === ATTESTATION_KIND && ev.valid === true &&
-      Array.isArray(body.challenge_verdicts) && body.challenge_verdicts.length === ev.challenge_cases && body.challenge === ev.challenge_nonce &&
-      typeof ev.verifier_pubkey_spki_b64 === "string" && ev.verifier_pubkey_spki_b64 === body.verifier_pubkey_spki_b64;
-    return { name: ev.party || file.replace(/\.json$/, ""), valid: ok, key: body.verifier_pubkey_spki_b64, nonce: body.challenge };
+    const r = evidenceCounts(ev);
+    return { name: ev.party || file.replace(/\.json$/, ""), valid: r.counts, key: r.key, nonce: r.nonce, why: r.why };
   } catch (e) { return { name: file, valid: false, error: e.message }; }
 }
 
@@ -73,9 +69,8 @@ function checkVerifier(name) {
     const att = JSON.parse(readFileSync(`${base}/attestation.json`, "utf8"));
     const secret = JSON.parse(readFileSync(`${base}/secret.json`, "utf8"));
     const body = att.body || {};
-    const pub = createPublicKey({ key: Buffer.from(body.verifier_pubkey_spki_b64 || "", "base64"), format: "der", type: "spki" });
-    const sigOk = edVerify(null, Buffer.from(canonicalJSON(body)), pub, Buffer.from(att.sig_ed25519_b64 || "", "base64"));
-    const ok = sigOk && body.kind === ATTESTATION_KIND && secret.kind === SECRET_KIND && body.challenge === secret.nonce &&
+    const ok = signedByItsKey(att) && body.kind === ATTESTATION_KIND && secret.kind === SECRET_KIND && body.challenge === secret.nonce &&
+      NONCE.test(secret.nonce) && !secret.practice &&
       grade(secret.expected, body.challenge_verdicts).ok &&
       eqArr(Object.keys(body.challenge_corpus_sha256 || {}).sort(), Object.keys(secret.corpus_sha256 || {}).sort()) &&
       Object.keys(secret.corpus_sha256 || {}).every((k) => body.challenge_corpus_sha256[k] === secret.corpus_sha256[k]);
@@ -184,9 +179,10 @@ function checkRebuild(file) {
 // Durable per-party evidence (the operator flow, evidence/verifier/*.json) + the legacy demo layout.
 const verifiers = [...files(`${EV}/verifier`, ".json").map(checkVerifierEvidence), ...dir(`${EV}/verifiers`).map(checkVerifier)];
 const validVerifiers = verifiers.filter((v) => v.valid);
-// One challenge is for one person. Two results for one challenge are one result, whatever keys signed them: the kit
-// makes a new key at every run, so a second run of one person would otherwise count as a second verifier.
-const distinctKeys = Math.min(new Set(validVerifiers.map((v) => v.key)).size, new Set(validVerifiers.map((v) => v.nonce)).size);
+// One challenge is for one person, and the kit makes a new key at every run. So keys and challenges are paired one to
+// one and the pairs are counted (kits/verifier/grade.mjs): two keys on one challenge are one verifier, and so is one
+// key on two challenges.
+const distinctKeys = distinctVerifiers(validVerifiers);
 const ceremony = checkCeremony();
 const soaks = dir(`${EV}/soak`).map(checkSoak);
 const validSoaks = soaks.filter((s) => s.valid);

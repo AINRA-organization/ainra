@@ -8543,8 +8543,9 @@ fn main() {
     let mut challenge_out: Option<String> = None;
     let mut challenge_answers: Option<String> = None;
     let mut challenge_time: Option<u64> = None;
-    let mut per_check: usize = 2;
-    let mut valid: usize = 24;
+    let mut challenge_plans: Option<usize> = None;
+    let mut copies: usize = 1;
+    let mut valid: usize = challenge::VALID_DEFAULT;
     let mut min: usize = 0;
     let mut it = args.iter().skip(1);
     while let Some(a) = it.next() {
@@ -8572,7 +8573,8 @@ fn main() {
             "--challenge-out" => challenge_out = it.next().cloned(),
             "--challenge-answers" => challenge_answers = it.next().cloned(),
             "--challenge-time" => challenge_time = it.next().and_then(|s| s.parse().ok()),
-            "--per-check" => per_check = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
+            "--challenge-plans" => challenge_plans = it.next().and_then(|s| s.parse().ok()),
+            "--copies" => copies = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
             "--valid" => valid = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
             "--bench" => {} // handled after parsing
             "--min" => min = it.next().and_then(|s| s.parse().ok()).unwrap_or(0),
@@ -8587,17 +8589,27 @@ fn main() {
         bench_mode();
         return;
     }
-    if let Some(dir) = challenge_out {
-        let (Some(answers), Some(at)) = (challenge_answers, challenge_time) else {
-            eprintln!("usage: ainra-vector-gen --challenge-out DIR --challenge-answers FILE --challenge-time UNIX [--per-check N] [--valid N]  (64 hex characters on stdin)");
-            std::process::exit(2);
-        };
+    if challenge_out.is_some() || challenge_plans.is_some() {
         let mut line = String::new();
-        let made = std::io::stdin()
+        let seed = std::io::stdin()
             .read_line(&mut line)
             .map_err(|e| e.to_string())
-            .and_then(|_| challenge::seed_from_hex(&line))
-            .and_then(|seed| challenge::mint(&dir, &answers, per_check, valid, at, seed));
+            .and_then(|_| challenge::seed_from_hex(&line));
+        let made = match (challenge_out, challenge_plans) {
+            // The plans alone, as the minter draws them: no case is built.
+            (None, Some(count)) => {
+                seed.and_then(|seed| challenge::print_plans(count, valid, copies, seed))
+            }
+            (Some(dir), _) => {
+                let (Some(answers), Some(at)) = (challenge_answers, challenge_time) else {
+                    eprintln!("usage: ainra-vector-gen --challenge-out DIR --challenge-answers FILE --challenge-time UNIX [--valid N] [--copies N]  (64 hex characters on stdin)");
+                    eprintln!("       ainra-vector-gen --challenge-plans N [--valid N] [--copies N]  (64 hex characters on stdin)");
+                    std::process::exit(2);
+                };
+                seed.and_then(|seed| challenge::mint(&dir, &answers, valid, copies, at, seed))
+            }
+            (None, None) => Ok(()),
+        };
         if let Err(e) = made {
             eprintln!("no challenge written: {e}");
             std::process::exit(1);

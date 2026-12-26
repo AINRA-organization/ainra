@@ -11,6 +11,7 @@
 //   evidence/soak/<region>/soak-report.json  (signed; days≥14, regions≥3, p95<60)
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { distinctVerifiers, evidenceCounts } from "../kits/verifier/grade.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith("--") ? process.argv[i + 1] : d; };
 const EV = arg("evidence", "genesis-evidence");
@@ -57,19 +58,19 @@ const resolvers = {
   VERIFIER_COUNT() {
     const dir = `${EV}/verifier`;
     if (!exists(dir)) return { missing: "no verifier attestations (evidence/verifier/)" };
-    const keys = new Set(), challenges = new Set();
+    // The genesis board's rule, and no second one beside it (kits/verifier/grade.mjs): a file counts when it is
+    // evidence of the second kind (D-147) around a result of the second kind, marked valid against the private answer
+    // key, not of a practice challenge, and the result inside is signed by the key it names. An earlier version of this
+    // looked at the kind and the key and not at the signature, and counted three files that nobody had signed.
+    const counted = [];
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json"))) {
       try {
-        const ev = jparse(`${dir}/${f}`);
-        // What check-attestation.mjs --party writes: the evidence of the second kind (D-147), marked valid against the
-        // private answer key, around the signed result. This read `ev.accepted`, a member nothing ever wrote, so it
-        // would have counted no verifier on the day; and a result of the first kind is counted nowhere.
-        const key = ev.attestation?.body?.verifier_pubkey_spki_b64;
-        if (key && ev.kind === "ainra/verifier-evidence/v2" && ev.valid === true && ev.verifier_pubkey_spki_b64 === key) { keys.add(key); challenges.add(ev.challenge_nonce); }
+        const r = evidenceCounts(jparse(`${dir}/${f}`));
+        if (r.counts) counted.push(r);
       } catch { /* skip malformed */ }
     }
-    // As the genesis board counts: one result for each key and for each challenge.
-    const n = Math.min(keys.size, challenges.size);
+    // One challenge is for one person: keys and challenges are paired one to one, and the pairs are counted.
+    const n = distinctVerifiers(counted);
     return n >= 3 ? { value: String(n) } : { missing: `${n} distinct valid attestation(s); need ≥3` };
   },
   WITNESS_COUNT() {
