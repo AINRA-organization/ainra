@@ -4689,20 +4689,37 @@ Two honest cases are refused, or would be:
 - **A gate's record of a refusal** still holds whatever name the presenter showed. It says what was shown, and nothing
   about the log of that name.
 
-*Decided by the operator on 25 December 2026:*
+*Decided by the operator on 25 December 2026:* both questions were put to the operator with two answers to choose from,
+the recommended one marked as such. Both times they chose the recommended one:
+
+- "Do you decide that the fault in our checkers (they never read which log a passport comes from) is a security incident
+  of class HIGH, and that both repaired versions, 0.11.1 and 0.10.4, go out today? You already said yes to this at
+  13:17; I'm asking again because your own words will stand in the public record." The answer: "Yes, HIGH, both today".
+- "Our own rules say that a change to the rules stays open for public comment for at least 14 days. May this repair go
+  out without those 14 days, as a security repair? It adds one sentence to the locked specification, so somebody could
+  say it is a rule change." The answer: "Yes, without the 14 days".
+
+Both versions were ready that evening, and their tags were not signed before midnight. So both carry the day on which
+they went out, which is later than the "today" of the first answer.
+
+What follows from the two answers:
 
 - **It is an incident, INC-2026-023, of class HIGH.** The runbook's first words for that class are "a published verifier
   or gate accepts something it should refuse", and between two classes the higher one applies. Its clock started on
   24 December 2026, the day it was found.
 - **It is a security fix, and a patch of each supported line carries it:** 0.11.1 and 0.10.4. D-114 names three kinds of
   change, and by its words this is none of them: no directory entry turns it on, every earlier vector keeps its answer,
-  and a security release "changes no rule" while this puts a sentence into the verify path. So the question was whether
-  it has to wait the 14 days of a change proposal and go to the newest line only. It does neither. The nearest case
-  before it is D-118, which refused bytes "no conforming issuer produces" and went out on both lines the day it was
-  found. Here the monitor, the witness, the root's door and `docs/ACCREDITATION-CHECKS.md` already held a registrar to
-  this one name, and the verifiers are brought to it. What speaks against it stands above: the root's door accredits a
-  registrar whose log is called something else, and until now no page told a registrar which name to sign. No such
-  registrar is accredited.
+  and a security release "changes no rule" while this puts a sentence into the verify path. The nearest case before it
+  is D-118, which refused bytes "no conforming issuer produces" and went out on both lines the day it was found. Here
+  the monitor, the witness, the root's door and `docs/ACCREDITATION-CHECKS.md` already held a registrar to this one
+  name, and the verifiers are brought to it.
+- **The 14 days of D-114 were not kept.** A change to the rules is open for comment for at least 14 days before it is
+  decided ([CHANGE-PROPOSALS.md](CHANGE-PROPOSALS.md)). This fix adds a sentence to the frozen specification, so it can
+  be called a change to the rules, and nobody outside had those days to object. It went out without them for two
+  reasons. It closes a hole: a verifier without it lets in a passport from a log that nobody watches. And it takes
+  nothing from any registrar there is: the two accredited registrars keep their one log under this name, and so does
+  everything we ship. What speaks against it stands above: the root's door accredits a registrar whose log is called
+  something else, and until now no page told a registrar which name to sign. No such registrar is accredited.
 - **The entry, the post-mortem and the fixed releases come out together,** within the 72 hours the runbook gives a HIGH.
   They end on 27 December 2026. The runbook would allow the entry before the fix. `SECURITY.md` wants a fix released
   together with its entry, and that is what is done.

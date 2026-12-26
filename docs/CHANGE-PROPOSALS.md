@@ -37,6 +37,12 @@ the deciders change.
 | **Hard change** (a hard fork) | Old software can no longer check new credentials, or refuses the new directory. | A new **edition** of the Standard, with its own test corpus. Verifiers support two editions at once; the old one ends at a published log position. An edition is never activated without a released verifier for it first. None has been needed yet. |
 | **Maintenance and security release** | Nothing changes in the rules. | A patch release of each supported version line (see [SECURITY.md](../SECURITY.md#supported-versions)). A security fix ships with its post-mortem and its incident entry. |
 
+**One security fix has put a sentence into the rules without the 14 days.** D-145 (25 December 2026) closes a hole in
+every published verifier: none read the name of the log a passport is proven to. The fix adds one sentence to the verify
+path of the frozen specification, so it can be called a change to the rules. The operator was asked whether it may go
+out without the 14 days, as a security fix, and chose the answer "Yes, without the 14 days". They were not kept. The
+reasons stand in [D-145](DECISIONS.md): it closes a hole, and it takes nothing from any registrar there is.
+
 ## Switching a change on
 
 1. **Verifiers first.** The release that can check a new rule is published before any directory turns the rule on.

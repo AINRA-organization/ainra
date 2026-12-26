@@ -78,7 +78,7 @@ has:
 - The link carries an entry in a status list in the format of {{I-D.ietf-oauth-status-list}}, together with an entry for
   the operator, so suspending the operator refuses every key linked to it.
 - Every link and every revocation is appended to an append-only log {{RFC6962}}, so the log alone states which keys were
-  ever attributable and when that ended.
+  ever attributable and when that ended, as long as the registrar keeps one history.
 - A relying party checks a link offline, in a fixed order, after it has verified the request's or the token's
   signature by whatever means it already uses.
 
@@ -98,6 +98,10 @@ Operator:
 Registrar:
 : A party that has established an operator's identity under published rules, and signs link records. A relying party
   decides which registrars it trusts.
+
+Checkpoint:
+: A registrar's signed statement of its log's state: the log's name, the number of its entries, and the root of its
+  Merkle tree {{RFC6962}}. A registrar has one log, and that log has one name.
 
 Linked key:
 : A public key of one of the algorithms in {{algs}}, named in a link record by its JWK thumbprint {{RFC7638}}.
@@ -225,8 +229,8 @@ Revoke:
 # Verification {#verification}
 
 A relying party has already verified a request's signature, or a token's signature, with a key of one of the
-algorithms in {{algs}}, and holds a trusted set of registrars with their signature keys, status keys, status list URIs
-and log keys. It checks a link in this order; the first failure is the answer:
+algorithms in {{algs}}, and holds a trusted set of registrars with their signature keys, status keys, status list URIs,
+log keys and log names. It checks a link in this order; the first failure is the answer:
 
 1. The record is well formed ({{record}}), including the canonical-bytes comparison.
 2. The registrar is trusted.
@@ -241,8 +245,9 @@ and log keys. It checks a link in this order; the first failure is the answer:
 7. If the request exercises a capability and `scope` is not empty, the capability is in `scope`.
 8. The status list is fresh enough for the relying party's own policy; the link's entry is not set; the operator's
    entry is not set. An index at or beyond the end of the list is treated as set.
-9. The checkpoint signature verifies, `log.leaf` is the leaf hash of the record without `log`, and the inclusion proof
-   leads to the checkpoint's root.
+9. The checkpoint is of the log of the registrar the record names in `registrar`: the log name in it equals, byte for
+   byte, the one the trusted set gives for that registrar. The checkpoint signature verifies under that registrar's log
+   key, `log.leaf` is the leaf hash of the record without `log`, and the inclusion proof leads to the checkpoint's root.
 
 A key with no link at all is "not linked": an outcome for the relying party's policy, typically refusal.
 
@@ -315,11 +320,15 @@ Signature malleability and encodings:
 
 Log binding:
 : Step 9 binds `log.leaf` to the record's own bytes before checking inclusion; a record that points at another logged
-  leaf is refused.
+  leaf is refused. It also binds the checkpoint to the registrar's one log by name. The registrar signs that name
+  itself, so its signature says nothing against a second log kept under another name, which nobody who watches the first
+  one would see. The reference implementation did not check the name at first, and accepted links from such a log. In it
+  the name is the fixed text `ainra-log/` followed by the registrar's identifier. The step does not find a registrar that
+  signs two histories under one name.
 
 Registrar compromise:
-: A registrar can link keys falsely. The append-only log makes every link visible to monitors; a relying party's trusted
-  set may withdraw a registrar, and may limit trust to links logged before a given leaf.
+: A registrar can link keys falsely. The append-only log makes every link in it visible to monitors; a relying party's
+  trusted set may withdraw a registrar, and may limit trust to links logged before a given leaf.
 
 Quantum:
 : Link records live as long as their windows. A deployment that needs assurance beyond the life of classical signatures
