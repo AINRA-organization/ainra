@@ -156,7 +156,9 @@ frozen verify (differential unchanged: **684/684 + 9/9**). **(A) The fork catch 
 party counts only cosignatures that are cryptographically valid, roster-known, distinct, and over the exact
 checkpoint (`valid_cosigns`, fail-closed), and **supplies its OWN k** to `certified` (the certificate carries none).
 Once the quorum certifies the honest head at size N, an equivocating fork at N is refused by every honest witness →
-gathers cosignatures only from adversarial/partitioned witnesses → certifiable only if **f ≥ k**. `make drill`: 5
+gathers cosignatures only from adversarial/partitioned witnesses → certifiable only if **f ≥ k**. (Later, 26 December 2026: that holds only when
+every honest witness has signed the honest head already. Before that a fork needs 2k − N cheating witnesses, with
+N = 5 and k = 3 only one: `kits/witness/README.md`.) `make drill`: 5
 witnesses, k=3, fork refused 5/5 → 0 cosigns → not certified; `tests/fork_drill.rs` pins the `f < k` boundary + the
 fail-closed counting. **(B) Fresh-head currency mode** closes the M5 review's replay LOW: the `/present` bundle now
 carries the registrar's delegate-signed fresh head + cert, and an opt-in `currency` Verifier **requires + verifies**
@@ -288,7 +290,7 @@ all fixed and gate-tested before this status:
 
 ## M12 — validity & renewal (ADR-017), shipped
 
-The identity (lineage + AINRA Number) is permanent; the credential is bounded: **366-day default window** (one
+The lineage is permanent, and the AINRA Number changes only with a move or a new owner; the credential is bounded: **366-day default window** (one
 constants module — `ainra_core::consts` — cited by the issuer, the registrar-box, the demo seeds, the P0 CLI, and
 the TS SDK), exact window comparison pinned by `boundary-*` vectors (`nbf` inclusive, `exp` exclusive — no skew,
 no grace period), and **REISSUE as a first-class renewal**: fresh window, new status index, and a signed+logged

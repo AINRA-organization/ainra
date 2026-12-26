@@ -61,7 +61,7 @@ forged status -> stale_status
 - `.verify()` **never raises** — any malformed bundle is a `Verdict(valid=False, reason=…)`, one of the 21 in
   [`reasons.json`](../reasons.json).
 - `verdict.event()` is the M16 verdict event ([`PRESENTATION.md`](../PRESENTATION.md)): `status`, `reason`, `name`,
-  `number` (the permanent version-less AINRA Number), `tier`, `freshness_age_s`.
+  `number` (the version-less AINRA Number, which changes only with a move or a new owner), `tier`, `freshness_age_s`.
 
 ## Gate a route, fail closed (ASGI)
 

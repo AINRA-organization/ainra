@@ -66,8 +66,9 @@ an hour later -> stale_status
 forged status -> stale_status
 ```
 
-All AINRA programs write the verdict in this form (`docs/PRESENTATION.md`): `status`, `reason`, `name`, `number` (the permanent
-version-less AINRA Number), `tier`, `freshness_age_s`.
+All AINRA programs write the verdict in this form (`docs/PRESENTATION.md`): `status`, `reason`, `name`, `number` (the
+version-less AINRA Number, which stays the same through renewals and new versions and changes after a move to another
+registrar or a change of owner), `tier`, `freshness_age_s`.
 
 ## Put a gate in front of a route
 

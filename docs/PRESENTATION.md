@@ -83,7 +83,7 @@ Every surface emits the same event when it reports a verdict. Fields, in this fi
 | `instance_iid` | string \| `null` | ADR-019 — the running copy's opaque instance id; `null` when a passport was presented directly |
 | `instance_exp` | number \| `null` | ADR-019 — when that copy's credential expires. An operator watching these sees short numbers; a long one is a finding |
 | `name` | string \| `null` | the full **versioned credential** name (`…@version`) |
-| `number` | string \| `null` | the permanent **AINRA Number** — the version-less DID `did:ainra:reg:op:lineage`; identity is eternal, the credential is not |
+| `number` | string \| `null` | the **AINRA Number**, the version-less DID `did:ainra:reg:op:lineage`. It stays through renewals and new versions, and changes when the agent moves to another registrar or gets a new owner (D-102, D-103) |
 | `tier` | `L0`…`L4` \| `null` | accreditation level (never a score) |
 | `freshness_age_s` | integer \| `null` | age of the revocation info: `now − status_issued_at`, seconds |
 

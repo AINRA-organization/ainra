@@ -213,8 +213,10 @@ own. Four independent implementations exist: `ainra-core`, the TypeScript SDK an
 the same reason on every one of the **1221** passport vectors (`make diff`), and the Node CLI (P0) matches their canonical
 encoding byte for byte. The core compiled to WebAssembly gives the same answers in a browser.
 
-**How long a passport lasts (ADR-017).** An agent keeps its *identity*, that is its lineage and its AINRA Number, for good.
-The *credential* is valid for **366 days** unless you choose otherwise, and `ainra renew` issues the next one before it
+**How long a passport lasts (ADR-017).** An agent keeps its *identity*, that is its lineage, for good. Its AINRA Number
+stays the same through renewals and new versions. The number names the registrar and the operator, so it changes when the
+agent moves to another registrar (D-102) or gets another owner (D-103), and the new passport's signed history names the
+old one. The *credential* is valid for **366 days** unless you choose otherwise, and `ainra renew` issues the next one before it
 runs out. The log entry of each new passport points to the one before (`prev_leaf`), so you can follow the whole line back.
 A year is a long time for a key that might be stolen, so a passport can be revoked, and a verifier whose status list is too
 old **refuses**: after 30 seconds at the strict setting and after five minutes by default. An expired passport is refused
