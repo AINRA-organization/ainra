@@ -10,6 +10,31 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.11.2] — 2026-12-27
+
+The release commit; its board is `docs/releases/v0.11.2-board.md`. A security release, published to npm and
+PyPI from the tag on the operator's instruction. It fixes two faults. Each is an incident of class HIGH, and each
+needs a mistake in a service's own code before anybody can use it:
+- **a gate's setting written as text switched a check off** (INC-2026-024, D-148): with `requireSignature: "true"`
+  or `1` the Node gate asked for a signature and skipped the look at the body. Our documentation says `true`, and we
+  know nobody who writes it otherwise. A gate now reads every setting once at its start, and a wrong one stops the
+  start. The command `ainra verify-request` does the same with its flags.
+- **a check without a time said yes to a passport that had ended** (INC-2026-025, D-149): `verify` with the time
+  left out, and a gate whose clock answers with a promise. Every example of these packages passes the time. A time
+  that is no number is refused now.
+- **what they do not do:** a setting of the right kind is taken as written, and so is a time that is a number and
+  wrong. A name that is not known still passes in a few places, and the entry below names the ones we know.
+- It is a patch and not a minor release: no reason is new, no test vector changes, and a gate whose settings were
+  right answers as before. A service whose settings were wrong does not start after the upgrade until they are put
+  right.
+- With it, what main gathered since 0.11.1 and is listed below: the README, the package pages and the kits are
+  written again in plain sentences, three sentences that were not so are corrected, and AINRA Neural has its pages
+  at `/ainra-n`.
+
+The post-mortems are in `SECURITY.md`. The 0.10 line gets the same two fixes as 0.10.5.
+
+Versions 0.11.1 → 0.11.2 in the five packages.
+
 ### Security: a gate's setting written as text switched a check off
 
 - In the Node gate (`@ainra/middleware`) `requireSignature: "true"`, which is what a text file or an environment
