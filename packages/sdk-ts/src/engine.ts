@@ -570,7 +570,7 @@ export const RENEWAL_LEAD_SECS = 30 * 24 * 60 * 60;
 /** True once a credential has entered its ADR-017 renewal window (now ≥ exp − 30 d). A scheduling hint for
  *  holders — the verifier's window check is unaffected (no grace period anywhere; expiry is expiry). */
 export function renewalDue(exp: number, now: number): boolean {
-  return now >= exp - RENEWAL_LEAD_SECS;
+  return !(now < exp - RENEWAL_LEAD_SECS); // a clock that is no number says "due", never "there is time"
 }
 
 /** SHA-256 fingerprint of a delegate cert = hash of its canonical signing bytes (mirrors DelegateCert::fingerprint).

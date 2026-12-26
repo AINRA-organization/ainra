@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ed25519 } from "@noble/curves/ed25519";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa";
-import { Verifier, applyGatePolicy, verifyDirectoryAtLeast, verifyPresentation, signPresentation } from "../dist/index.js";
+import { Verifier, applyGatePolicy, renewalDue, verifyDirectoryAtLeast, verifyPresentation, signPresentation } from "../dist/index.js";
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`../../middleware/test/fixtures/${n}`, import.meta.url), "utf8"));
 const NOW = fx("meta.json").now, roots = fx("roots.json"), directory = fx("directory.json"), valid = fx("bundle-valid.json");
@@ -58,4 +58,11 @@ test("a signed request is fresh only against a clock and a greatest age that are
   assert.deepEqual(ask({ now: T + 366 * 86400 }), { ok: false, reason: "presentation_stale" });
   for (const [what, clock] of NO_CLOCK) assert.deepEqual(ask({ now: clock }), { ok: false, reason: "presentation_stale" }, `the clock, ${what}`);
   for (const age of ["5m", NaN, -1, Infinity, null, {}]) assert.deepEqual(ask({ now: T + 366 * 86400, maxAgeSecs: age }), { ok: false, reason: "presentation_stale" }, `a greatest age of ${String(age)}`);
+});
+
+test("a clock that is no number says that a passport is due for renewal, never that there is time", () => {
+  const T = 1_800_000_000, LEAD = 30 * 86400;
+  assert.equal(renewalDue(T, T - LEAD - 1), false);
+  assert.equal(renewalDue(T, T - LEAD), true);
+  for (const clock of [NaN, undefined, "soon", {}]) assert.equal(renewalDue(T, clock), true, String(clock));
 });
