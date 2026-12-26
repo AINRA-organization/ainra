@@ -160,6 +160,7 @@ test("every setting that was right is taken as before", () => {
     { requireSignature: undefined, store: undefined, now: null, seenNonce: null, onDeny: null }]) assert.equal(typeof ainraGate(v, o), "function");
   assert.equal(typeof ainraGate(v, { streams: { source: () => ({}), everyMs: 1000.5, onCut: quiet } }), "function");
   assert.equal(typeof ainraLinkGate(v, { verifiedToken: () => null, source, streams: { everyMs: 20 } }), "function");
+  assert.equal(typeof ainraGate(v, { streams: { source: () => ({}), everyMs: null, onCut: null } }), "function"); // null: the usual period
   assert.equal(typeof ainraGate(() => v), "function"); // a function that returns the current verifier, since 0.11
   assert.equal(typeof ainraPrime(v, { store, now, onDeny: quiet }), "function");
   assert.equal(typeof ainraLinkGate(v, { verifiedKey: () => null, source, capability: () => undefined, now, onDeny: quiet }), "function");

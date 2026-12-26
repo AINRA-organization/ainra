@@ -54,9 +54,9 @@ export function wholeNumber(where: string, name: string, v: unknown, min: number
   if (!(Number.isSafeInteger(v) && (v as number) >= min)) stop(where, name, `a whole number of ${what}, ${min} or more`, v);
   return v as number;
 }
-/** How often to look again: a number of milliseconds, more than 0. A fraction is fine. */
+/** How often to look again: a number of milliseconds, more than 0. A fraction is fine, and `null` is the usual period. */
 export function aPeriod(where: string, name: string, v: unknown): number | undefined {
-  if (v === undefined) return undefined;
+  if (none(v)) return undefined;
   if (!(typeof v === "number" && Number.isFinite(v) && v > 0)) stop(where, name, "a number of milliseconds, more than 0", v);
   return v as number;
 }

@@ -833,7 +833,7 @@ def _verify_delegate_checkpoint(cs, log_root_slh, cp_msg, now, presentation) -> 
         return False
     if c_exp <= c_nbf or c_exp - c_nbf > DELEGATE_CERT_MAX_SECS:
         return False
-    if now < c_nbf or now >= c_exp:
+    if not (c_nbf <= now < c_exp):  # written so that a clock that is no number answers "not inside"
         return False
     fingerprint = b64e(sha256(cert_msg))
     if fingerprint in (presentation.get("revoked_delegates") or []):

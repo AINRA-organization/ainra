@@ -153,6 +153,17 @@ class AtTheStart(unittest.TestCase):
                 verdict = v.verify(PASSPORT, clock)
                 self.assertEqual((verdict.valid, verdict.reason), (False, "schema_violation"))
 
+    def test_a_receipt_is_held_to_a_clock_that_is_a_number(self):
+        r = json.loads((ROOT / "vectors" / "v1-decision" / "d28-receipt.json").read_text())
+        v = Verifier.from_directory(r["directory"], r["roots"]["root_ed25519"], r["roots"]["root_slh"])
+        key = base64.urlsafe_b64decode(r["gate_key"] + "=")
+        self.assertEqual(v.verify_head_receipt(r["receipt"], key, r["now"])["verdict"], "valid")
+        self.assertEqual(v.verify_head_receipt(r["receipt"], key, r["now"] + 0.5)["verdict"], "valid")
+        self.assertEqual(v.verify_head_receipt(r["receipt"], key, r["now"] + 10 * 366 * 86400)["reason"], "checkpoint_invalid")
+        for clock in (float("nan"), float("inf"), float("-inf"), -1, True, None, "soon", str(r["now"])):
+            with self.subTest(clock=clock):
+                self.assertEqual(v.verify_head_receipt(r["receipt"], key, clock), {"verdict": "invalid", "reason": "schema_violation"})
+
     def test_each_wrong_setting_is_named(self):
         v, key, source = _verifier(), (lambda scope, headers: None), (lambda: ({}, {}))
         for what, make, says in [

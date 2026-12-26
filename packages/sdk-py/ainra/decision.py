@@ -20,6 +20,7 @@ from ._canon import CanonError, canon_bytes
 from ._crypto import ed25519_verify, sha256
 from . import reasons as R
 from ._merkle import leaf_hash, root_from_inclusion
+from ._settings import is_clock
 from .link import _passport_name, jwk_thumbprint_ed25519
 from .reasons import ALL as _FROZEN
 
@@ -259,7 +260,7 @@ def verify_head_receipt(anchors: dict, revoked_delegates: list, receipt: dict, g
     from ._wire import checkpoint_body, proven_decodes, receipt_ok
     from .verify import _decode_proof, _verify_delegate_checkpoint, of_registrar
     try:
-        if not receipt_ok(receipt) or not proven_decodes(receipt):
+        if not is_clock(now) or not receipt_ok(receipt) or not proven_decodes(receipt):
             raise _HeadReject(R.SCHEMA_VIOLATION)
         h = _verify_head(receipt.get("statement"), gate_key)
         info = anchors.get(receipt.get("registrar")) if isinstance(receipt.get("registrar"), str) else None
