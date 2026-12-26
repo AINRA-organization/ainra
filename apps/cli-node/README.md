@@ -22,14 +22,14 @@ writes random bytes as the A1 proof. When the chain fails, it marks those fields
 **A switched-off agent could still get VALID from `instance verify` by writing its own files** (INC-2026-026 in
 `SECURITY.md`). The command took any `.json` file under `passports/` for the passport of a copy, the copies' own files
 among them, and checked no signature on it. From 0.4.1 the passport goes through every check of `verify` first, and the
-answer says what was checked. `revoke <name>` and `migrate` picked their passports in the same way and now take only
-those that a registrar of the folder signed; a name reaches every passport by it, and a revoked passport gets no
-successor.
+answer says what was checked. `revoke <name>` and `migrate` picked their passports in the same way. `revoke` goes by
+the log now and asks no file; a name reaches every passport by it. `migrate` takes only passports that a registrar of
+the folder signed, and gives no successor to one that is revoked or has ended.
 
 The times in a credential and in a proof were compared as the file gave them. Text that is no number answers "no" to
 every comparison, so an `exp` of `"never"` never came. From 0.4.1 a time is a whole number of seconds. A file that is
-no JSON, or lacks something, is `schema_violation`, and nothing in it is printed as it stands. `instance issue --ttl`
-takes a whole number of seconds and refuses anything else.
+no JSON, lacks something, or is no regular file of at most 1 MiB is `schema_violation`, and nothing in it is printed as
+it stands. `instance issue --ttl` takes a whole number of seconds and refuses anything else.
 
 `verify` accepted a passport that one accredited registrar had signed in another's name (now `name_malformed`), and one
 that points at another passport's entry in the log (now `not_logged`).
@@ -37,8 +37,15 @@ that points at another passport's entry in the log (now `not_logged`).
 ## What the folder is trusted for
 `verify` and `instance verify` trust the root in `root/root.json` and nobody else. The registrars' certificates, the
 log and the list of revoked passports count because that root signed them. A service that checks copies needs these in
-its folder, and the passport as `passports/<serial>.json`. The two files of a copy are its presenter's, and are
-believed only where a signature says so. `instance verify` takes the flags of `verify` about old suites as well.
+its folder, and the passport as `passports/<serial>.json`. The two files of a copy, `<iid>.instance.json` and
+`<iid>.pop.json`, are its presenter's, and are believed only where a signature says so. `instance verify` takes the
+flags of `verify` about old suites as well.
+
+So the service decides what gets into that folder. The root, the log and the list of revoked passports come from the
+network's operator and never from a presenter. Check a serial or a copy's name before you make a file name of it:
+letters, digits, `.`, `_` and `-`, with a letter or a digit in front. A serial of `../root/root` would put the
+presenter's file in the place of your root. Write the files yourself, each as a new regular file with a limit on its
+size. Never let a presenter write `root/`, `log/`, `registrar/`, `witness/`, a `.key` file or another agent's file.
 
 ## What 0.3.3 and earlier printed
 Up to 0.3.3, `verify` printed claims it had not checked: "KYB verified" whenever the KYB flag was set; a green check
@@ -54,12 +61,12 @@ and a terminal escape could recolour or clear it. From 0.3.5 every character out
 `\uXXXX` escape. Verdicts and exit codes are the same in 0.3.5; `make cli-check` holds it.
 
 ## Suite migration (Drill 01)
-A legacy Ed25519-only credential is **recognized and named**, never silently reinterpreted: by default it fails
-closed as `alg_downgrade`; it verifies **only** during a migration overlap you opt into with `--accept-legacy`. A
-credential whose ML-DSA half is present but broken or non-canonical is `sig_invalid` — rejected under **every**
-policy, the flag included. `ainra migrate` REISSUEs every legacy (Ed25519-only) credential in its home (`./.ainra`,
-or `AINRA_HOME`) to hybrid, carrying `prev_leaf` continuity to the legacy leaf (nothing is deleted; `--dry-run`
-prints the plan first).
+A legacy Ed25519-only credential is **recognized and named**, never silently reinterpreted: by default it fails closed
+as `alg_downgrade`; it verifies **only** during a migration overlap you opt into with `--accept-legacy`. A credential
+whose ML-DSA half is present but broken or non-canonical is `sig_invalid` — rejected under **every** policy, the flag
+included. `ainra migrate` REISSUEs every legacy (Ed25519-only) credential in its home (`./.ainra`, or `AINRA_HOME`)
+that is neither revoked nor ended to hybrid, carrying `prev_leaf` continuity to the legacy leaf (nothing is deleted;
+`--dry-run` prints the plan first).
 
 ## The suite policy (0.4.0, Drill 02)
 From 0.4.0 the root can sign one **suite policy** (MTS §14; D-127) instead of each verifier choosing its own window:

@@ -59,3 +59,17 @@ proof. Revoke the passport and every live copy is refused with `revoked`. It can
 before: it prints the proof's nonce, and remembering it for the 35 seconds that a proof can last is up to the service.
 Up to 0.4.0 it did not check the passport's signatures, and a switched-off agent could get a VALID (INC-2026-026), so
 use 0.4.1 or later.
+
+**What a presenter may write in that folder, and what never.** The command trusts the folder, so your service has to
+watch what gets into it:
+
+- The root (`root/`), the log and the list of revoked passports (`log/`) come from the operator of the network you
+  trust. Never take them from somebody who presents a copy.
+- A serial or a copy's name that a presenter sends you is only text. Before you make a file name of it, check that it
+  is letters, digits, `.`, `_` and `-`, with a letter or a digit in front. With a serial of `../root/root` your service
+  would put the presenter's file in the place of its own root. Somebody who can write the root and the files in `log/`
+  decides what is VALID.
+- Write the files yourself. Read what the presenter sends up to a limit (1 MiB is plenty), and put it into a new
+  regular file. Don't unpack an archive of theirs there, and don't write through a link that is already there.
+- Never let a presenter write anything in `root/`, `log/`, `registrar/` or `witness/`, a file that ends in `.key`, or
+  another agent's file.

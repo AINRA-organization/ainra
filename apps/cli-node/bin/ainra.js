@@ -90,12 +90,34 @@ const verify = (bytes, sig, pub) => verifyReason(bytes, sig, pub) === null;
 
 // `mode` matters: without it writeFileSync lands at the umask default (0644 here), which is how M28 measured a
 // world-readable agent key on a shared host. Secrets pass 0o600 explicitly.
-const save = (p, o, mode) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof o === 'string' ? o : JSON.stringify(o, null, 2), mode ? { mode } : undefined); if (mode) { try { fs.chmodSync(p, mode); } catch {} } };
+// Written beside its place and then put there, so a link that somebody left under that name is replaced, never written through.
+const save = (p, o, mode) => {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  const beside = `${p}.${hex(crypto.randomBytes(6))}.tmp`;
+  try { fs.writeFileSync(beside, typeof o === 'string' ? o : JSON.stringify(o, null, 2), { flag: 'wx', ...(mode ? { mode } : {}) }); fs.renameSync(beside, p); }
+  catch (e) { try { fs.unlinkSync(beside); } catch {} throw e; }
+};
 // A file that is no JSON is said to be that, and nothing of it is printed: Node's own error quotes the text as it stands,
 // so up to 0.4.0 a line break in it could put a line "✓ VALID" on the screen. `answer()` at the end catches this.
 class BadFile extends Error {}
 const parse = (text, what) => { try { return JSON.parse(text); } catch { throw new BadFile(`${shown(what)} is not JSON`); } };
 const load = p => parse(fs.readFileSync(p, 'utf8'), path.basename(p));
+// A file that somebody else may have put there: a passport, a copy's credential or its proof. It is a regular file of a
+// size such a file can have. A named pipe is not waited for, and in our folder a link is not followed.
+const MAX_FILE = 1 << 20;
+function loadTheirs(p, typed = false) { // `typed`: a path the caller wrote, where a link is the caller's own
+  const what = shown(path.basename(p)), { O_RDONLY, O_NONBLOCK = 0, O_NOFOLLOW = 0 } = fs.constants;
+  if (!typed && fs.lstatSync(p).isSymbolicLink()) throw new BadFile(`${what} is a link and no regular file`);
+  const fd = fs.openSync(p, O_RDONLY | O_NONBLOCK | (typed ? 0 : O_NOFOLLOW));
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) throw new BadFile(`${what} is no regular file`);
+    const buf = Buffer.alloc(Math.min(st.size, MAX_FILE) + 1);
+    let n = 0; for (let got; n < buf.length && (got = fs.readSync(fd, buf, n, buf.length - n, null)) > 0;) n += got;
+    if (st.size > MAX_FILE || n > st.size) throw new BadFile(`${what} is larger than the 1 MiB such a file may have`);
+    return parse(buf.toString('utf8', 0, n), path.basename(p));
+  } finally { fs.closeSync(fd); }
+}
 const exists = p => fs.existsSync(p);
 const die = m => { console.error('✗ ' + m); process.exit(1); };
 // Text out of a passport file, as it may be printed. A passport can come from anyone (`ainra verify some.json`), and
@@ -165,8 +187,8 @@ function logVerify(quiet = false) {
   let prev = '0'.repeat(64);
   for (const leaf of lines) {
     const { hash, ...body } = leaf;
-    if (body.prev !== prev) die(`log broken at seq ${leaf.seq}: prev mismatch`);
-    if (hex(sha256(Buffer.from(cjson(body)))) !== hash) die(`log broken at seq ${leaf.seq}: hash mismatch`);
+    if (body.prev !== prev) die(`log broken at seq ${shown(leaf.seq)}: prev mismatch`);
+    if (hex(sha256(Buffer.from(cjson(body)))) !== hash) die(`log broken at seq ${shown(leaf.seq)}: hash mismatch`);
     prev = hash;
   }
   const cp = load(P('log', 'checkpoint.json'));
@@ -239,7 +261,8 @@ function cmdIssue(name, opts) {
   const regCert = load(path.join(regDir, 'cert.json'));
   const agentKey = genKey();
   const serial = opts.serial || ('AP-' + hex(crypto.randomBytes(3)).toUpperCase().replace(/^(.{4})/, '$1-'));
-  if (!isFileName(serial) || isCopysFile(serial + '.json')) die(`serial "${shown(serial)}" cannot name a file: letters, digits, ".", "_" and "-", and it does not end in .instance or .pop`);
+  // A successor takes its serial from the passport before it, which may be an odd one from before this rule, but never a path.
+  if (opts.reissue ? /[\/\\\0]/.test(serial) : !isFileName(serial) || isCopysFile(serial + '.json')) die(`serial "${shown(serial)}" cannot name a file: letters, digits, ".", "_" and "-", no dot in front, and not .instance or .pop at the end`);
   const passport = {
     type: 'agent-passport', v: 1, fmt: opts.legacy ? 1 : 2, serial, name, // fmt 1 = legacy Ed25519-only (drill), fmt 2 = hybrid
     lineage: n.lineage, version: n.version,
@@ -269,12 +292,22 @@ function cmdIssue(name, opts) {
    `revoke` and `migrate` looked for passports in the same way. Now a passport is what lies in <its own serial>.json. */
 const isCopysFile = f => /\.(instance|pop)\.json$/i.test(f);
 function passportsHere() {
+  return passportFiles().flatMap(([f, d]) => f === d.serial + '.json' && !isCopysFile(f) ? [d] : []);
+}
+// Every file there that has the form of a passport, by whatever name. One that cannot be read is none, and stops nobody.
+function passportFiles() {
   const dir = P('passports');
-  if (!exists(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f.endsWith('.json') && isFileName(f) && !isCopysFile(f)).sort().flatMap(f => {
-    let d; try { d = load(path.join(dir, f)); } catch { return []; } // no JSON, so no passport, and no reason to stop for the others
-    return passportProblem(d) === null && f === d.serial + '.json' ? [d] : [];
+  return !exists(dir) ? [] : fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort().flatMap(f => {
+    try { const d = loadTheirs(path.join(dir, f)); return passportProblem(d) === null ? [[f, d]] : []; } catch { return []; }
   });
+}
+// Why an honest passport is passed over: one that a registrar of this folder signed, in a file by another name.
+function passedOver(ref) {
+  const root = rootHere(), at = passportFiles().find(([f, d]) => (d.name === ref || d.serial === ref) && (f !== d.serial + '.json' || isCopysFile(f)) && isOurs(d, root));
+  if (!at) return '';
+  const [f, d] = at;
+  return f === d.serial + '.json' ? `. Its serial "${shown(d.serial)}" ends like the name of a running copy's file, so ${shown(f)} is not read as a passport: issue it again under another serial`
+    : `. The file ${shown(f)} holds one, and a passport counts only in the file named after its serial: ${shown(d.serial)}.json`;
 }
 // Signed by a registrar that this folder's root accredited, in that registrar's own name? The signatures are asked as they
 // are, whatever suite is still accepted. The dates, the log and the revocation list are for `checkPassport`.
@@ -301,7 +334,7 @@ function passportsBy(ref) {
 }
 function findPassport(ref) {
   const { found } = passportsBy(ref);
-  return found.length ? found[0] : die(`no passport found for "${shown(ref)}"`);
+  return found.length ? found[0] : die(`no passport found for "${shown(ref)}"${passedOver(ref)}`);
 }
 // The log's entry that this passport was issued by: its place and hash, the name and the serial. Without the serial an entry
 // of another passport of the same name would do.
@@ -320,6 +353,7 @@ const POLICY_STATES = ['current', 'successor', 'retiring', 'retired'];
 // A window is never shorter than N12's 180 days, nor than a passport's life (366 days, ADR-017): a shorter one would
 // strand passports issued just before it was announced (docs/CRYPTO-AGILITY.md §3).
 const POLICY_MIN_WINDOW_DAYS = 366;
+const dayText = s => shown(String(s).slice(0, 10)); // a date's text may hold more than a date: "2030 (…)" is one to JavaScript
 const dayOf = s => { const t = Date.parse(s); return Number.isNaN(t) ? null : t; };
 const policyHash = pol => hex(sha256(Buffer.from(cjson(pol))));
 function lastPolicyLeaf() {
@@ -337,7 +371,7 @@ function policyShapeProblem(pol) {
   if (!names.length) return 'no suites';
   for (const n of names) {
     const s = pol.suites[n];
-    if (!/^[a-z0-9-]+$/.test(n)) return `suite name "${n}" is not lowercase letters, digits and hyphens`;
+    if (!/^[a-z0-9-]+$/.test(n)) return `suite name "${shown(n)}" is not lowercase letters, digits and hyphens`;
     if (!s || !POLICY_STATES.includes(s.state)) return `suite ${n}: state must be one of ${POLICY_STATES.join(', ')}`;
     if (s.state === 'retiring' && dayOf(s.accept_until) === null) return `suite ${n}: a retiring suite needs an accept_until date`;
   }
@@ -352,7 +386,7 @@ function loadPolicy(root, allowRehearsal = false) {
   const file = P('root', 'policy.json');
   const leaf = lastPolicyLeaf();
   if (!exists(file)) {
-    if (leaf) die(`suite policy refused: the log records policy #${leaf.policy_seq} but no policy file is present (a deleted policy is a rollback)`);
+    if (leaf) die(`suite policy refused: the log records policy #${shown(leaf.policy_seq)} but no policy file is present (a deleted policy is a rollback)`);
     return null;
   }
   const pol = load(file);
@@ -362,12 +396,12 @@ function loadPolicy(root, allowRehearsal = false) {
   const why = verifyReason(Buffer.from(cjson(body)), root_sig, root.pub);
   if (why !== null) die(`suite policy refused: the root signature does not verify (${why})`);
   if (!leaf || leaf.policy_seq !== pol.seq || leaf.policy_hash !== policyHash(pol))
-    die(`suite policy refused: policy #${pol.seq} is not the latest one in the log${leaf ? ` (the log names #${leaf.policy_seq})` : ''} — an older policy cannot reopen a window`);
+    die(`suite policy refused: policy #${pol.seq} is not the latest one in the log${leaf ? ` (the log names #${shown(leaf.policy_seq)})` : ''} — an older policy cannot reopen a window`);
   if (pol.rehearsal || leaf.rehearsal) {
     if (!(pol.rehearsal && leaf.rehearsal)) die(`suite policy refused: policy #${pol.seq} and its log entry disagree on whether it is a rehearsal`);
-    if (!allowRehearsal) die(`suite policy refused: policy #${pol.seq} is a rehearsal, dated ${pol.issued.slice(0, 10)} with --as-of; a verifier obeys it only with --rehearsal`);
+    if (!allowRehearsal) die(`suite policy refused: policy #${pol.seq} is a rehearsal, dated ${dayText(pol.issued)} with --as-of; a verifier obeys it only with --rehearsal`);
   } else if (Math.abs(dayOf(pol.issued) - dayOf(leaf.ts)) > 864e5) {
-    die(`suite policy refused: policy #${pol.seq} is dated ${pol.issued.slice(0, 10)} but was written to the log on ${String(leaf.ts).slice(0, 10)}; only a rehearsal may carry another date`);
+    die(`suite policy refused: policy #${pol.seq} is dated ${dayText(pol.issued)} but was written to the log on ${dayText(leaf.ts)}; only a rehearsal may carry another date`);
   }
   return pol;
 }
@@ -384,8 +418,8 @@ function cmdPolicy(sub, opts) {
   if (sub === 'show') {
     const pol = loadPolicy(root, true);
     if (!pol) { console.log('no suite policy signed yet: verifiers fall back to their own --accept-legacy-until window'); return; }
-    console.log(`✓ suite policy #${pol.seq} · issued ${pol.issued.slice(0, 10)} · root signature ✓ · latest in the log ✓${pol.rehearsal ? ' · REHEARSAL (dated with --as-of; verify obeys it only with --rehearsal)' : ''}`);
-    for (const [n, s] of Object.entries(pol.suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + s.accept_until.slice(0, 10) : ''} → ${suiteAccepted(pol, n) ? 'accepted today' : 'refused'}`);
+    console.log(`✓ suite policy #${pol.seq} · issued ${dayText(pol.issued)} · root signature ✓ · latest in the log ✓${pol.rehearsal ? ' · REHEARSAL (dated with --as-of; verify obeys it only with --rehearsal)' : ''}`);
+    for (const [n, s] of Object.entries(pol.suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + dayText(s.accept_until) : ''} → ${suiteAccepted(pol, n) ? 'accepted today' : 'refused'}`);
     return;
   }
   if (sub !== 'sign') die('usage: ainra policy sign --suites name=state[@date],... [--break-glass] [--as-of <date>] | ainra policy show');
@@ -412,7 +446,7 @@ function cmdPolicy(sub, opts) {
   if (prev && !!prev.rehearsal !== rehearsal)
     die(`refused: policy #${prev.seq} is ${prev.rehearsal ? 'a rehearsal' : 'real'}, and rehearsals and real policies never mix in one log (start a rehearsal in its own home)`);
   const issued = new Date(asOf).toISOString();
-  if (prev && asOf < dayOf(prev.issued)) die(`--as-of ${issued.slice(0, 10)} is before policy #${prev.seq} (${prev.issued.slice(0, 10)}): a policy cannot be dated before the one it replaces`);
+  if (prev && asOf < dayOf(prev.issued)) die(`--as-of ${issued.slice(0, 10)} is before policy #${prev.seq} (${dayText(prev.issued)}): a policy cannot be dated before the one it replaces`);
   const body = { type: 'suite-policy', v: 1, seq: prev ? prev.seq + 1 : 1, issued, root_id: root.id, suites, ...(rehearsal ? { rehearsal: true } : {}) };
   const shape = policyShapeProblem(body);
   if (shape) die('refused: ' + shape);
@@ -422,13 +456,13 @@ function cmdPolicy(sub, opts) {
     if (s.state === 'retiring') {
       const until = dayOf(s.accept_until);
       if (was && was.state === 'retiring' && until < dayOf(was.accept_until) && !breakGlass)
-        die(`refused: ${n}'s window ends ${was.accept_until.slice(0, 10)} under policy #${prev.seq}; it can be lengthened, never shortened (except with --break-glass)`);
+        die(`refused: ${n}'s window ends ${dayText(was.accept_until)} under policy #${prev.seq}; it can be lengthened, never shortened (except with --break-glass)`);
       if (!(was && was.state === 'retiring') && until < minUntil && !breakGlass)
         die(`refused: ${n}'s window must last at least ${POLICY_MIN_WINDOW_DAYS} days, so until ${new Date(minUntil).toISOString().slice(0, 10)} or later (a passport's life, ADR-017; N12)`);
     }
     if (s.state === 'retired' && !(was && was.state === 'retired') && !breakGlass) {
       if (!was || was.state !== 'retiring') die(`refused: ${n} must be retiring, with its window announced, before it is retired (or use --break-glass)`);
-      if (dayOf(was.accept_until) > asOf) die(`refused: ${n}'s window is open until ${was.accept_until.slice(0, 10)}; it can be retired after that (or now, with --break-glass)`);
+      if (dayOf(was.accept_until) > asOf) die(`refused: ${n}'s window is open until ${dayText(was.accept_until)}; it can be retired after that (or now, with --break-glass)`);
     }
   }
   if (prev) for (const [n, s] of Object.entries(prev.suites)) {
@@ -439,7 +473,7 @@ function cmdPolicy(sub, opts) {
   const leaf = logAppend('POLICY', 'suite-policy', { policy_seq: pol.seq, policy_hash: policyHash(pol), ...(breakGlass ? { break_glass: true } : {}), ...(rehearsal ? { rehearsal: true } : {}) });
   save(P('root', 'policy.json'), pol);
   console.log(`✓ suite policy #${pol.seq} signed by the root · log #${String(leaf.seq).padStart(6, '0')}${breakGlass ? ' · BREAK-GLASS (written to the log as such)' : ''}${rehearsal ? ' · REHEARSAL (written to the log as such; verify obeys it only with --rehearsal)' : ''}`);
-  for (const [n, s] of Object.entries(suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + s.accept_until.slice(0, 10) : ''}`);
+  for (const [n, s] of Object.entries(suites)) console.log(`  ${n.padEnd(18)} ${s.state}${s.accept_until ? ' until ' + dayText(s.accept_until) : ''}`);
 }
 
 /* ---------- does this passport hold? ----------
@@ -481,7 +515,7 @@ const isRevoked = (doc, sl) => isObj(sl) && Array.isArray(sl.revoked) && (sl.rev
 function cmdVerify(ref, opts) {
   const t0 = process.hrtime.bigint();
   // This command alone takes a path, the one its caller typed.
-  const file = ref.endsWith('.json') && exists(ref), doc = file ? load(ref) : findPassport(ref);
+  const file = ref.endsWith('.json') && exists(ref), doc = file ? loadTheirs(ref, true) : findPassport(ref);
   const odd = passportProblem(doc);
   if (odd) throw new BadFile(`${file ? shown(path.basename(ref)) : 'it'} is no passport: ${odd} is missing or is not what it must be`);
   const { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, lv, inLog, ok, reason } = checkPassport(doc, opts);
@@ -501,7 +535,7 @@ function cmdVerify(ref, opts) {
   const signed = s => chainOk ? `${s}, not checked by this tool` : r('not authenticated: the chain failed');
   console.log(`→ suite      ${hybridOk ? g('Ed25519 + ML-DSA-65 ✓') : legacyCred ? r('legacy Ed25519-only') : r('Ed25519 + ML-DSA-65 ✗')} ${legacyCred && !acceptLegacy ? r('· alg_downgrade (fail closed)') : ''}`);
   console.log(`→ chain      root ${certOk ? g('✓') : r('✗')} · registrar ${passOk && nameOk ? g('✓') : r('✗')}${nameOk ? '' : r(' · the name is not one this registrar signs for')}`);
-  if (pol) console.log(`→ policy     suite policy #${pol.seq} (root-signed, latest in the log) · ${SUITE_HYBRID} ${acceptHybrid ? g('accepted') : r('refused')} · ${SUITE_LEGACY} ${acceptLegacy ? 'accepted' + (pol.suites[SUITE_LEGACY] && pol.suites[SUITE_LEGACY].accept_until ? ' until ' + pol.suites[SUITE_LEGACY].accept_until.slice(0, 10) : '') : r('refused')}`);
+  if (pol) console.log(`→ policy     suite policy #${pol.seq} (root-signed, latest in the log) · ${SUITE_HYBRID} ${acceptHybrid ? g('accepted') : r('refused')} · ${SUITE_LEGACY} ${acceptLegacy ? 'accepted' + (pol.suites[SUITE_LEGACY] && pol.suites[SUITE_LEGACY].accept_until ? ' until ' + dayText(pol.suites[SUITE_LEGACY].accept_until) : '') : r('refused')}`);
   console.log(`→ operator   ${shown(doc.operator.name)} (${shown(doc.operator.jurisdiction)}) — ${signed(doc.operator.kyb ? 'KYB claimed by the registrar' : 'self-declared')}`);
   console.log(`→ authority  ${shown(doc.authority.class)}${doc.authority.class === 'A1' ? ' human-delegated' : ''} — ${signed(doc.authority.proof ? 'proof present' : 'no proof')}`);
   // Only the end of the window is checked here (check 3 above); a start date in the future is not refused.
@@ -520,17 +554,18 @@ function signedList(root) {
   const sl = statusList();
   return statusValid(sl, root.pub) ? sl : die('the list of revoked passports here (log/revocations.json) is missing, or this root did not sign it: nothing was changed');
 }
-// By a name it is every passport here that goes by it, by a serial that one. Until 0.4.1 a name stood for the first file found.
+// The log says which passports there are, and no file is asked: one whose file is gone, spoiled or never was here is switched
+// off all the same. By a name it is every passport that was issued under it, by a serial that one.
 function cmdRevoke(ref, opts) {
-  const { found, ours } = passportsBy(ref);
-  if (!found.length) die(`no passport found for "${shown(ref)}"`);
-  if (!ours.length) die(`"${shown(ref)}" is in a file here, and no registrar of this folder signed it: there is nothing to revoke`);
-  const before = signedList(rootHere()).revoked, docs = ours.filter(d => !before.includes(d.serial));
-  if (!docs.length) die('already revoked');
-  saveStatusList([...before, ...docs.map(d => d.serial)]);
-  for (const doc of docs) {
-    const leaf = logAppend('REVOKE', doc.name, { serial: doc.serial, reason: opts.reason || 'operator-request' });
-    console.log(`✓ revoked · ${doc.name}${docs.length > 1 ? ` (${doc.serial})` : ''} · reason: ${opts.reason || 'operator-request'} · log #${String(leaf.seq).padStart(6,'0')}`);
+  const issued = readLog().filter(l => (l.type === 'ISSUE' || l.type === 'REISSUE') && isText(l.serial) && (l.subject === ref || l.serial === ref));
+  const all = [...new Map(issued.map(l => [l.serial, l.subject]))];
+  if (!all.length) die(`no passport found for "${shown(ref)}": this folder's log has issued none by that name or serial`);
+  const before = signedList(rootHere()).revoked, now = all.filter(([serial]) => !before.includes(serial));
+  if (!now.length) die('already revoked');
+  saveStatusList([...before, ...now.map(([serial]) => serial)]);
+  for (const [serial, name] of now) {
+    const leaf = logAppend('REVOKE', name, { serial, reason: opts.reason || 'operator-request' });
+    console.log(`✓ revoked · ${shown(name)}${now.length > 1 ? ` (${shown(serial)})` : ''} · reason: ${opts.reason || 'operator-request'} · log #${String(leaf.seq).padStart(6,'0')}`);
   }
   console.log(`  every verifier reading this status list now rejects it — that is the whole switch.`);
 }
@@ -541,15 +576,15 @@ function cmdMigrate(dir, opts) {
   // A registrar signs the successor, so only a passport it signed itself has one, that is in the log and not revoked. Up to
   // 0.4.0 any file here without an ML-DSA half counted, a running copy's own among them, and the registrar signed what stood in it.
   const root = rootHere(), sl = signedList(root), lines = readLog(), files = passportsHere().filter(d => isOurs(d, root) && logEntry(d, lines));
-  // A credential is legacy if ITS OWN registrar signature has no ML-DSA half — regardless of the registrar's current
-  // cert. This is the honest test: the registrar has gone hybrid, but a credential it signed under the old suite
-  // still verifies Ed25519-only (alg_downgrade). That is precisely what a suite migration must carry across.
-  const isLegacy = d => { const s = d.registrar_sig; return !s || typeof s === 'string' || !s.mldsa65; };
-  const old = files.filter(isLegacy), legacy = old.filter(d => !isRevoked(d, sl));
+  // Whether a credential is of the old suite says `fmt`, which its registrar signed: 2 is hybrid, 1 or none is not. Up to
+  // 0.4.0 a missing ML-DSA half said so, and that half is not covered by the other: whoever held a hybrid passport that had
+  // ended took it off, and got a new passport for 366 days. One that has ended or is revoked gets no successor.
+  const old = files.filter(d => d.fmt !== 2), alive = old.filter(d => !isRevoked(d, sl)), legacy = alive.filter(d => new Date(d.validity.expires) > new Date());
   const dry = opts['dry-run'] === 'true' || opts.plan === 'true';
   console.log(`\x1b[1m— Suite Migration Drill: Ed25519 → Ed25519+ML-DSA-65 —\x1b[0m`);
   console.log(`  ${files.length} credential(s) present · ${legacy.length} legacy (Ed25519-only) to REISSUE · ${files.length - old.length} already hybrid`);
-  if (old.length > legacy.length) console.log(`  ${old.length - legacy.length} legacy credential(s) are revoked and get no successor`);
+  if (old.length > alive.length) console.log(`  ${old.length - alive.length} legacy credential(s) are revoked and get no successor`);
+  if (alive.length > legacy.length) console.log(`  ${alive.length - legacy.length} legacy credential(s) have ended and get no successor: issue a new passport instead`);
   if (!legacy.length) { console.log('  ✓ nothing to migrate.'); return; }
   if (dry) { console.log('  (dry-run) plan:'); legacy.forEach(d => console.log(`    REISSUE ${d.name} — new hybrid key, fresh window, prev_leaf → log #${d.log.seq} (legacy leaf kept)`)); console.log('  run without --dry-run to execute. Nothing is deleted; history only grows.'); return; }
   const overlapEnd = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); // policy-epoch guidance, not a cred window
@@ -628,7 +663,7 @@ function popSigningBytes(pop, ic) {
 const leafOf = doc => hex(sha256(Buffer.from(cjson({ ...doc, log: undefined })))); // what a credential is bound to: the passport, whole
 function cmdInstanceIssue(ref, opts) {
   const { found, ours: [doc] } = passportsBy(ref || die('usage: ainra instance issue <serial|name> --aud <audience> [--caps a,b] [--ttl 900]'));
-  if (!doc) die(found.length ? `no registrar of this folder signed the passport "${shown(ref)}"` : `no passport found for "${shown(ref)}"`);
+  if (!doc) die(found.length ? `no registrar of this folder signed the passport "${shown(ref)}"` : `no passport found for "${shown(ref)}"${passedOver(ref)}`);
   const aud = opts.aud || die('--aud is required: a credential with no audience can be presented anywhere');
   const asked = opts.ttl === undefined ? '900' : opts.ttl;
   if (!/^[1-9][0-9]*$/.test(asked)) die(`--ttl must be a whole number of seconds, 1 or more (at most ${CRED_MAX_SECS} are given), not "${shown(asked)}"`);
@@ -670,12 +705,12 @@ const copyName = (iid, usage) => iid ? (isFileName(iid) ? iid : die(`"${shown(ii
 
 function cmdInstancePresent(iid, opts) {
   const f = P('passports', copyName(iid, 'usage: ainra instance present <iid> --aud <audience>') + '.instance.json');
-  if (!exists(f)) die(`no instance credential ${iid}`);
+  if (!exists(f)) die(`no credential of a copy ${iid}: there is no file passports/${iid}.instance.json`);
   const keyFile = P('passports', iid + '.instance.key');
   if (!exists(keyFile)) die(`no instance key for ${iid} — this command runs INSIDE the container`);
   const aud = opts.aud || die('--aud is required: a proof-of-possession is bound to one audience');
   // D-049: the proof names the credential, so the container must read the credential it is proving possession of.
-  const ic = load(f), odd = credentialProblem(ic);
+  const ic = loadTheirs(f), odd = credentialProblem(ic);
   if (odd) die(`${iid}.instance.json is no credential of a running copy: ${odd} is missing or is not what it must be`);
   if (ic.aud !== aud) die(`this credential is addressed to ${shown(ic.aud)}, not ${aud} — a PoP for a different audience would be refused`);
   const pop = { aud, nonce: 'n-' + hex(crypto.randomBytes(8)), ts: Math.floor(Date.now() / 1000) };
@@ -691,22 +726,22 @@ function cmdInstancePresent(iid, opts) {
 
 function cmdInstanceVerify(iid, opts) {
   const f = P('passports', copyName(iid, 'usage: ainra instance verify <iid> --aud <audience>') + '.instance.json');
-  if (!exists(f)) die(`no instance credential ${iid}`);
+  if (!exists(f)) die(`no credential of a copy ${iid}: there is no file passports/${iid}.instance.json`);
   const aud = opts.aud || die('--aud is required: a verifier that has not said who it is is nobody\'s audience');
   const refuse = (...why) => { console.log(`✗ INVALID · ${iid}`); why.forEach(x => console.log(`  ${x}`)); process.exit(1); };
-  const ic = load(f);
+  const ic = loadTheirs(f);
   const popFile = opts.pop || P('passports', iid + '.pop.json');
-  const pop = exists(popFile) ? load(popFile) : undefined;
+  const pop = exists(popFile) ? loadTheirs(popFile, !!opts.pop) : undefined;
   const inCred = credentialProblem(ic), inPop = pop === undefined ? null : popProblem(pop);
   if (inCred) refuse(`schema_violation (the credential: ${inCred} is missing or is not what it must be)`);
   if (inPop) refuse(`schema_violation (the proof-of-possession: ${inPop} is missing or is not what it must be)`);
-  if (ic.iid !== iid) refuse(`schema_violation (the credential is for the copy ${shown(ic.iid)}, and its file says ${iid})`);
+  if (ic.iid !== iid) refuse(`schema_violation (the credential is for the copy ${shown(ic.iid)}, and its file says ${iid}${isFileName(ic.iid) ? `: its files are ${ic.iid}.instance.json and ${ic.iid}.pop.json` : ''})`);
   // THE PASSPORT FIRST, and all that `ainra verify` asks of it, before anything about the container. This mirrors core's
   // step order (nine steps, then step 10): an instance credential under a revoked passport must die, and it must die saying
   // `revoked` — the lineage failed, not the copy. The passport that vouches is the one the credential is bound to, among
   // those by the name it gives; without one, the answer is about the passport of that name that a registrar here signed.
   const { found } = passportsBy(ic.sub), bound = found.find(d => { try { return leafOf(d) === ic.passport_leaf; } catch { return false; } }), doc = bound || found[0];
-  if (!doc) refuse(`instance_sig_invalid (no passport ${ic.sub} is in this folder, so nothing vouches for this copy)`);
+  if (!doc) refuse(`instance_sig_invalid (no passport ${ic.sub} is in this folder, so nothing vouches for this copy${passedOver(ic.sub)})`);
   const c = checkPassport(doc, opts);
   if (!c.ok) refuse({
     revoked: `revoked (the PASSPORT under this copy is revoked — every live instance dies with it)`,
@@ -733,7 +768,7 @@ function cmdInstanceVerify(iid, opts) {
   // constants were the tell. A receiving service that does not demand a PoP is not doing what ADR-019 describes,
   // and this command is advertised as "what a receiving service does". Found by the M30 adversarial review.
   if (pop === undefined) {
-    fails.push(`instance_pop_invalid (no proof-of-possession — the container must run: ainra instance present ${iid} --aud ${aud})`);
+    fails.push(`instance_pop_invalid (no proof-of-possession in passports/${iid}.pop.json — the container must run: ainra instance present ${iid} --aud ${aud})`);
   } else {
     if (pop.aud !== aud) fails.push(`instance_pop_invalid (PoP addressed to ${shown(pop.aud)}, not ${aud})`);
     else if (t - pop.ts > POP_MAX_SKEW_SECS) fails.push(`instance_pop_invalid (PoP is ${t - pop.ts}s old, max age ${POP_MAX_SKEW_SECS}s)`);
