@@ -18,7 +18,6 @@ the name), and it says nothing about the agent a token names.
 
 from __future__ import annotations
 
-import math
 import json
 import zlib
 
@@ -30,6 +29,7 @@ from ._crypto import (ED25519_SIG_LEN, MLDSA65_SIG_LEN, RSA_EXPONENT, RSA_MAX_BI
                       es256_verify, es256k_verify, mldsa65_verify, p256_point, rsa_spki_modulus, rsa_verify,
                       secp256k1_point, sha256)
 from ._merkle import leaf_hash, root_from_inclusion
+from ._settings import is_clock
 from ._wire import checkpoint_body, link_decodes, link_ok
 from .verify import (FRESHNESS, MAX_CAPABILITIES, MAX_STATUS_BITS, _decode_proof, _verify_delegate_checkpoint,
                      of_registrar, pinned_head_holds, pinned_status_holds)
@@ -294,7 +294,7 @@ def _bit(bits: bytes, n: int, idx: int) -> bool:
 
 def _verify(anchors: dict, revoked_delegates: list, link: dict, presented_key: bytes, now: int,
             freshness: str, capability: str | None, issuer: str | None = None) -> dict:
-    if not (isinstance(now, (int, float)) and not isinstance(now, bool) and math.isfinite(now) and now >= 0):
+    if not is_clock(now):
         raise _Reject(R.SCHEMA_VIOLATION)  # a clock that is no number can say nothing of any window
     if not link_ok(link):
         raise _Reject(R.SCHEMA_VIOLATION)

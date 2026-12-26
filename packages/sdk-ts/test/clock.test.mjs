@@ -43,6 +43,7 @@ test("a link, a policy and a floor are held to numbers too", () => {
   const good = { verdict: "valid" };
   assert.equal(applyGatePolicy(good, "ainra:registrar-07:acme:x@1.0.0", 1000, 2000, { maxDirectoryAgeS: 10 }).reason, "denied_by_policy");
   for (const [what, clock] of NO_CLOCK) assert.deepEqual(applyGatePolicy(good, "ainra:registrar-07:acme:x@1.0.0", 1000, clock, { maxDirectoryAgeS: 10 }), REFUSED, `policy, ${what}`);
+  for (const issued of [NaN, undefined, "soon"]) assert.equal(applyGatePolicy(good, "ainra:registrar-07:acme:x@1.0.0", issued, 2000, { maxDirectoryAgeS: 10 }).reason, "denied_by_policy", `a directory of ${String(issued)}`);
   const ed = Buffer.from(roots.root_ed25519, "base64url"), slh = Buffer.from(roots.root_slh, "base64url");
   assert.equal(verifyDirectoryAtLeast(directory, ed, slh, 0).ok, true);
   for (const floor of [NaN, "3", null, undefined, -1, 1.5]) assert.throws(() => verifyDirectoryAtLeast(directory, ed, slh, floor), /verifyDirectoryAtLeast: minEpoch must be a whole number, 0 or more/, String(floor));
@@ -64,5 +65,5 @@ test("a clock that is no number says that a passport is due for renewal, never t
   const T = 1_800_000_000, LEAD = 30 * 86400;
   assert.equal(renewalDue(T, T - LEAD - 1), false);
   assert.equal(renewalDue(T, T - LEAD), true);
-  for (const clock of [NaN, undefined, "soon", {}]) assert.equal(renewalDue(T, clock), true, String(clock));
+  for (const [what, clock] of [...NO_CLOCK, ["the time as text, long before", "12"], ["empty text", ""], ["a bigint", 1n]]) assert.equal(renewalDue(T, clock), true, what);
 });

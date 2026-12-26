@@ -171,7 +171,7 @@ def apply_gate_policy(verdict: Verdict, claims, directory_issued_at: int, now: i
     if not S.is_clock(now):
         return invalid(R.SCHEMA_VIOLATION)
     max_age = policy.get("max_directory_age_s")
-    if max_age is not None and now > directory_issued_at + int(max_age):
+    if max_age is not None and not (now <= directory_issued_at + int(max_age)):
         return invalid(R.DENIED_BY_POLICY)
     try:
         sub = json.loads(b64d(claims)).get("sub", "") if isinstance(claims, str) else ""

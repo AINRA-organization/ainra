@@ -576,7 +576,7 @@ export const RENEWAL_LEAD_SECS = 30 * 24 * 60 * 60;
 /** True once a credential has entered its ADR-017 renewal window (now ≥ exp − 30 d). A scheduling hint for
  *  holders — the verifier's window check is unaffected (no grace period anywhere; expiry is expiry). */
 export function renewalDue(exp: number, now: number): boolean {
-  return !(now < exp - RENEWAL_LEAD_SECS); // a clock that is no number says "due", never "there is time"
+  return !isClock(now) || !(now < exp - RENEWAL_LEAD_SECS); // a clock that is no number says "due", never "there is time"
 }
 
 /** SHA-256 fingerprint of a delegate cert = hash of its canonical signing bytes (mirrors DelegateCert::fingerprint).
@@ -1457,7 +1457,7 @@ export function denyMatches(e: string, sub: string): boolean {
 export function applyGatePolicy(v: Verdict, sub: string, directoryIssuedAt: number, now: number, policy: GatePolicy): Verdict {
   if (v.verdict !== "valid") return v;
   if (!isClock(now)) return invalid("schema_violation");
-  if (policy.maxDirectoryAgeS !== undefined && now > directoryIssuedAt + policy.maxDirectoryAgeS) return invalid("denied_by_policy");
+  if (policy.maxDirectoryAgeS !== undefined && !(now <= directoryIssuedAt + policy.maxDirectoryAgeS)) return invalid("denied_by_policy");
   if ((policy.deny ?? []).some((e) => denyMatches(e, sub))) return invalid("denied_by_policy");
   return v;
 }
