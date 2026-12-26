@@ -21,6 +21,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   credential of fifteen seconds.
 - The packages on npm and PyPI and the Rust command `ainra` refuse such a file and always did in a release, so they get no
   new version. **What you should do:** download reference CLI 0.4.1 from ainra.org. Nothing has to be issued again.
+- The same command prints what stands in a file as plain characters now. A line break in the audience could write a line
+  "✓ VALID" of its own under a refusal; the exit code was right.
 - `make cli-check` asks thirteen questions about a running copy. Eleven of them fail on the zip of 0.4.0.
 
 ### Fixed: one bit of the status list answered the verifier kit's whole challenge

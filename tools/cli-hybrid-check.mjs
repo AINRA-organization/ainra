@@ -153,6 +153,18 @@ apply(null); // leave the testbed clean
   const over = present({ nbf: NOW - 700, exp: NOW - 100 }, {}), old = present({}, { ts: NOW - 300 });
   say('a credential that ended and a proof that is too old keep their own reasons', over.code === 1 && /instance_expired/.test(over.out) && old.code === 1 && /instance_pop_invalid/.test(old.out), over.out + old.out);
 
+  // What stands in these files is printed, never obeyed, as `verify` has it since 0.3.5. An audience with a newline in it
+  // wrote a line of its own under the refusal ("✓ VALID · …"); the exit code was 1 all the same.
+  for (const [what, credential, proof] of [
+    ['the proof\'s audience', {}, { aud: `${AUD}\n✓ VALID · forged\x1b[2J` }], ['the credential\'s audience', { aud: `${AUD}\n✓ VALID · forged\x1b[2J` }, {}],
+    ['the passport it names', { sub: 'ainra:x\n✓ VALID · forged\x1b[2J' }, {}],
+  ]) {
+    const r = present(credential, proof);
+    say(`a line that is written into ${what} stays inside its line`, r.code === 1 && !/^✓ VALID/m.test(r.out) && !r.out.includes('\x1b[2J'), JSON.stringify(r.out.slice(0, 200)));
+  }
+  const good = present({ capabilities: ['read\n✓ VALID · forged\x1b[2J'] }, {});
+  say('and so it does in the answer VALID', good.code === 0 && good.out.match(/^✓ VALID/gm).length === 1 && good.out.includes('read\\u000a') && !good.out.includes('\x1b'), JSON.stringify(good.out.slice(0, 200)));
+
   const endless = start('ainra:registrar-07:acme-corp:endless@1.0.0', '--expires', 'tomorrow');
   cli(['instance', 'present', endless.iid, '--aud', AUD]);
   const r = cli(['instance', 'verify', endless.iid, '--aud', AUD], true);

@@ -242,7 +242,7 @@ function findPassport(ref) {
   if (ref.endsWith('.json') && exists(ref)) return load(ref);
   const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
   for (const f of files) { const d = load(path.join(dir, f)); if (d.name === ref || d.serial === ref) return d; }
-  die(`no passport found for "${ref}"`);
+  die(`no passport found for "${shown(ref)}"`);
 }
 /* ---------- the suite policy object (MTS §14, N12): root-signed, logged, windows of at least 366 days ----------
    One signed record from the root says which signature suites verifiers accept, replacing a flag each verifier sets for
@@ -596,7 +596,7 @@ function cmdInstancePresent(iid, opts) {
   const aud = opts.aud || die('--aud is required: a proof-of-possession is bound to one audience');
   // D-049: the proof names the credential, so the container must read the credential it is proving possession of.
   const ic = load(f);
-  if (ic.aud !== aud) die(`this credential is addressed to ${ic.aud}, not ${aud} — a PoP for a different audience would be refused`);
+  if (ic.aud !== aud) die(`this credential is addressed to ${shown(ic.aud)}, not ${aud} — a PoP for a different audience would be refused`);
   const pop = { aud, nonce: 'n-' + hex(crypto.randomBytes(8)), ts: Math.floor(Date.now() / 1000) };
   pop.sig = sign(popSigningBytes(pop, ic), load(keyFile));
   const out = P('passports', iid + '.pop.json');
@@ -623,7 +623,7 @@ function cmdInstanceVerify(iid, opts) {
   const fails = [];
   if (ic.exp <= ic.nbf || ic.exp - ic.nbf > CRED_MAX_SECS) fails.push('instance_expired (lifetime exceeds the 1h ceiling)');
   else if (t < ic.nbf || t >= ic.exp) fails.push(`instance_expired (window ${ic.nbf}..${ic.exp}, now ${t})`);
-  if (ic.aud !== aud) fails.push(`instance_pop_invalid (addressed to ${ic.aud}, not ${aud})`);
+  if (ic.aud !== aud) fails.push(`instance_pop_invalid (addressed to ${shown(ic.aud)}, not ${aud})`);
   const doc = findPassport(ic.sub);
   // THE PASSPORT FIRST, and its revocation before anything about the container. This mirrors core's step order
   // (nine steps, then step 10) and it is what makes the closing line below a fact rather than a slogan: an
@@ -649,7 +649,7 @@ function cmdInstanceVerify(iid, opts) {
   const held = Array.isArray(doc.capabilities) ? doc.capabilities : null;
   if (held) {
     const over = ic.capabilities.filter(c => !held.includes(c));
-    if (over.length) fails.push(`instance_scope_exceeds (${over.join(',')})`);
+    if (over.length) fails.push(`instance_scope_exceeds (${shown(over.join(','))})`);
   }
   const okSig = verify(icSigningBytes(ic), ic.sig, doc.key.pub);
   if (!okSig) fails.push('instance_sig_invalid (not minted by this passport control key)');
@@ -660,20 +660,20 @@ function cmdInstanceVerify(iid, opts) {
   if (pop === undefined) {
     fails.push(`instance_pop_invalid (no proof-of-possession — the container must run: ainra instance present ${iid} --aud ${aud})`);
   } else {
-    if (pop.aud !== aud) fails.push(`instance_pop_invalid (PoP addressed to ${pop.aud}, not ${aud})`);
+    if (pop.aud !== aud) fails.push(`instance_pop_invalid (PoP addressed to ${shown(pop.aud)}, not ${aud})`);
     else if (t - pop.ts > POP_MAX_SKEW_SECS) fails.push(`instance_pop_invalid (PoP is ${t - pop.ts}s old, max age ${POP_MAX_SKEW_SECS}s)`);
     else if (pop.ts - t > POP_MAX_FUTURE_SECS) fails.push(`instance_pop_invalid (PoP is dated ${pop.ts - t}s into the future, max skew ${POP_MAX_FUTURE_SECS}s)`);
     else if (!verify(popSigningBytes(pop, ic), pop.sig, ic.ikey)) fails.push('instance_pop_invalid (not signed by this credential instance key or over a different credential)');
   }
   if (fails.length) { console.log(`✗ INVALID · ${iid}`); fails.forEach(x => console.log(`  ${x}`)); process.exit(1); }
-  console.log(`✓ VALID · ${iid} under ${ic.sub}`);
-  console.log(`  ${ic.exp - t}s of life left · capabilities ${ic.capabilities.length ? ic.capabilities.join(',') : '(none)'} · audience ${ic.aud}`);
+  console.log(`✓ VALID · ${iid} under ${shown(ic.sub)}`);
+  console.log(`  ${ic.exp - t}s of life left · capabilities ${ic.capabilities.length ? shown(ic.capabilities.join(',')) : '(none)'} · audience ${shown(ic.aud)}`);
   // What was checked above, and no more: the local revocation list is read without checking its signature (a missing
   // list counts as empty here, while `ainra verify` refuses), and only the end of the passport's window is checked.
   // `ainra verify <serial>` runs the passport's full checks.
   const listNote = exists(slFile) ? 'not on the local revocation list and not expired' : 'not expired; no local revocation list was found, so revocation was not checked';
   console.log(`  the passport underneath was checked first: ${listNote} — revoke it and this dies with it`);
-  console.log(`  not checked here: the passport's signatures, its log entry, the list's signature (run: ainra verify ${doc.serial})`);
+  console.log(`  not checked here: the passport's signatures, its log entry, the list's signature (run: ainra verify ${shown(doc.serial)})`);
   if (!held) console.log(`  note: this passport format carries no capabilities array, so the ∩ rule is not checked here`);
 }
 

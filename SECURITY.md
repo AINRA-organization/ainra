@@ -555,6 +555,11 @@ number of seconds; `--ttl 15m` used to give fifteen seconds. `make cli-check` as
 them fail on the zip of 0.4.0. By our runbook the class is HIGH: a published verifier accepted something it should
 refuse.
 
+0.4.1 closes a second thing in the same command. It printed the audience, the passport's name and the rights as they
+stood in the file, so a file with a line break in one of them could write a line "✓ VALID" of its own under a refusal.
+The exit code said "refused" each time. `ainra verify` has shown such text as plain characters since 0.3.5
+(INC-2026-010), and `instance verify` does the same now.
+
 **What it does not fix.** `instance verify` still reads the local revocation list without checking its signature, and it
 does not check the passport's signatures or its place in the log. It says so in its answer, and `ainra verify <serial>`
 checks them. The conformance vectors do not ask this command anything, because its files have a form of their own.
