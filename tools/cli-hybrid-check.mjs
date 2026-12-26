@@ -14,19 +14,26 @@
 //
 //   run:  node tools/cli-hybrid-check.mjs      (or `make cli-check`)
 import { execFileSync } from 'node:child_process';
+import { createHash, createPrivateKey, sign as signEd } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const CLI = join(ROOT, 'apps/cli-node/bin/ainra.js');
+// AINRA_CLI names another copy of the program, for the witness below: an earlier version must fail where this one holds.
+const CLI = process.env.AINRA_CLI ?? join(ROOT, 'apps/cli-node/bin/ainra.js');
 // let the CLI source resolve @noble (the audited ML-DSA) from the SDK's install without a symlink (CJS NODE_PATH).
 const env = { ...process.env, AINRA_HOME: mkdtempSync(join(tmpdir(), 'ainra-cli-hybrid-')), NODE_PATH: join(ROOT, 'packages/sdk-ts/node_modules') };
 
 function cli(args, allowFail = false) {
   try { return { code: 0, out: execFileSync('node', [CLI, ...args], { env, encoding: 'utf8' }) }; }
   catch (e) { if (!allowFail) throw e; return { code: e.status ?? 1, out: (e.stdout || '') + (e.stderr || '') }; }
+}
+// The exit code alone, for a refusal whose own line would read as a failure of this check on the screen.
+function refused(args) {
+  try { execFileSync('node', [CLI, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); return 0; } catch (e) { return e.status ?? 1; }
 }
 function verify(name, acceptLegacy) {
   const a = ['verify', name, '--json']; if (acceptLegacy) a.push('--accept-legacy');
@@ -96,6 +103,62 @@ apply(null); // leave the testbed clean
   say('a stranger\'s passport file is refused', r.code === 1 && /✗ INVALID/.test(lines.filter(Boolean).pop() || ''), `exit ${r.code}`);
   say('its text cannot start a line of its own', !lines.some((l) => l.startsWith('✓ VALID')) && r.out.includes('\\u000a'), JSON.stringify(lines.filter((l) => l.startsWith('✓')).slice(0, 2)));
   say('its text cannot drive the terminal', !r.out.includes(CLEAR) && r.out.includes('\\u001b[2J'), 'a raw escape reached the output');
+}
+
+// ── a running copy: a time that is no number is refused (0.4.1) ─────────────────────────────────────────────────
+// Up to 0.4.0 `instance verify` compared the credential's and the proof's times as they came out of the file. Text that
+// is no number answers "no" to every comparison, so a credential signed with such an end never ended, and a proof
+// signed with such a `ts` was never too old. The core and the SDKs answer `schema_violation`, and so does this now.
+// The passport's own end is a date here, and one that is no date was passed over in the same way. WITNESS: with
+// AINRA_CLI pointing at the 0.4.0 source every copy below that is refused here for its shape or its passport reads VALID.
+{
+  const say = (label, pass, note) => { checks++; if (!pass) fails++; console.log(`  ${pass ? '✓' : '✗'} ${label}${pass ? '' : '  — ' + note}`); };
+  const { ml_dsa65 } = createRequire(join(ROOT, 'packages/sdk-ts/package.json'))('@noble/post-quantum/ml-dsa');
+  const canon = (o) => o === null || typeof o !== 'object' ? JSON.stringify(o) : Array.isArray(o) ? `[${o.map(canon).join(',')}]`
+    : `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canon(o[k])}`).join(',')}}`;
+  const sign = (body, priv) => { const bytes = Buffer.from(canon(body));
+    return { ed25519: signEd(null, bytes, createPrivateKey(priv.ed25519)).toString('base64'),
+      mldsa65: Buffer.from(ml_dsa65.sign(new Uint8Array(Buffer.from(priv.mldsa65, 'base64')), bytes)).toString('base64') }; };
+  const AUD = 'https://api.example', SUB = 'ainra:registrar-07:acme-corp:copies@1.0.0';
+  const file = (name) => join(passDir, name), read = (name) => JSON.parse(readFileSync(file(name), 'utf8'));
+  const start = (name, ...more) => {
+    const serial = cli(['issue', name, ...more]).out.match(/serial (\S+)/)[1];
+    const iid = cli(['instance', 'issue', serial, '--aud', AUD]).out.match(/issued · (\S+)/)[1];
+    return { serial, iid };
+  };
+  const { serial, iid } = start(SUB);
+  const passKey = read(`${serial}.agent.key`), copyKey = read(`${iid}.instance.key`), ic = read(`${iid}.instance.json`);
+  // Both files are signed again after each change, by the keys that really sign them: only the shape is wrong.
+  const present = (credential, proof) => {
+    const { sig: _old, ...body } = { ...ic, ...credential };
+    writeFileSync(file(`${iid}.instance.json`), JSON.stringify({ ...body, sig: sign(body, passKey) }));
+    const pop = { aud: AUD, nonce: 'n-1', ts: Math.floor(Date.now() / 1000), ...proof };
+    const cred = createHash('sha256').update(canon(body)).digest('base64url');
+    writeFileSync(file(`${iid}.pop.json`), JSON.stringify({ ...pop, sig: sign({ aud: pop.aud, cred, nonce: pop.nonce, ts: pop.ts }, copyKey) }));
+    return cli(['instance', 'verify', iid, '--aud', AUD], true);
+  };
+  const clean = present({}, {});
+  say('a running copy with honest times is VALID', clean.code === 0 && /✓ VALID/.test(clean.out), clean.out);
+  const NOW = Math.floor(Date.now() / 1000);
+  for (const [what, credential, proof] of [
+    ['`exp` is text and no number', { exp: 'never' }, {}], ['`nbf` is text and no number', { nbf: '-' }, {}],
+    ['`exp` is a number written as text', { exp: String(NOW + 600) }, {}], ['`exp` is missing', { exp: undefined }, {}],
+    ['`exp` is a fraction', { exp: NOW + 600.5 }, {}],
+    ['the proof\'s `ts` is text and no number', {}, { ts: 'now' }], ['the proof\'s `ts` is a number written as text', {}, { ts: String(NOW) }],
+    ['the proof\'s `ts` is an object', {}, { ts: {} }], ['the capabilities are text and no list', { capabilities: 'read' }, {}],
+  ]) {
+    const r = present(credential, proof);
+    say(`a running copy is refused when ${what}`, r.code === 1 && !/VALID ·/.test(r.out.replace(/INVALID ·/g, '')) && /schema_violation/.test(r.out), `exit ${r.code}: ${r.out.slice(0, 200)}`);
+  }
+  const over = present({ nbf: NOW - 700, exp: NOW - 100 }, {}), old = present({}, { ts: NOW - 300 });
+  say('a credential that ended and a proof that is too old keep their own reasons', over.code === 1 && /instance_expired/.test(over.out) && old.code === 1 && /instance_pop_invalid/.test(old.out), over.out + old.out);
+
+  const endless = start('ainra:registrar-07:acme-corp:endless@1.0.0', '--expires', 'tomorrow');
+  cli(['instance', 'present', endless.iid, '--aud', AUD]);
+  const r = cli(['instance', 'verify', endless.iid, '--aud', AUD], true);
+  say('a copy under a passport whose end is no date is refused', r.code === 1 && /✗ INVALID/.test(r.out) && /expired/.test(r.out), `exit ${r.code}: ${r.out.slice(0, 200)}`);
+  const noTtl = ['abc', '15m', '0', '-5', '1.5'].map((ttl) => refused(['instance', 'issue', serial, '--aud', AUD, '--ttl', ttl]));
+  say('`instance issue --ttl` that is no whole number of seconds is refused', noTtl.every((c) => c === 1), noTtl.join());
 }
 
 console.log(`\n${fails ? '✗' : '✓'} ${checks - fails}/${checks} checks pass — ${VECTORS.length} downgrade vectors × 2 policies` +

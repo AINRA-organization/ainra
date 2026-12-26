@@ -551,7 +551,9 @@ function popSigningBytes(pop, ic) {
 function cmdInstanceIssue(ref, opts) {
   const doc = findPassport(ref || die('usage: ainra instance issue <serial|name> --aud <audience> [--caps a,b] [--ttl 900]'));
   const aud = opts.aud || die('--aud is required: a credential with no audience can be presented anywhere');
-  const ttl = Math.min(parseInt(opts.ttl || '900', 10), CRED_MAX_SECS);
+  const asked = opts.ttl === undefined ? '900' : opts.ttl;
+  if (!/^[1-9][0-9]*$/.test(asked)) die(`--ttl must be a whole number of seconds, 1 or more (at most ${CRED_MAX_SECS} are given), not "${shown(asked)}"`);
+  const ttl = Math.min(Number(asked), CRED_MAX_SECS);
   const caps = (opts.caps ? opts.caps.split(',') : []).map(c => c.trim()).filter(Boolean);
   const keyFile = P('passports', doc.serial + '.agent.key');
   if (!exists(keyFile)) die(`no control key for ${doc.serial} — this command must run where the passport key lives, never in the container`);
@@ -573,6 +575,18 @@ function cmdInstanceIssue(ref, opts) {
   console.log(`  container gets: ${iid}.instance.json + ${iid}.instance.key (0600). The passport key stays here.`);
   return ic;
 }
+
+// What a credential and a proof must look like before a line below compares anything in them. A time is a whole number
+// of seconds. Text that is no number answers "no" to every comparison, so up to 0.4.0 a credential signed with such an
+// `exp` never ended and a proof with such a `ts` was never too old. The core and the SDKs refuse both as
+// `schema_violation` when they read the bundle, before the passport, and so does this command.
+const isSecs = v => Number.isSafeInteger(v) && v >= 0;
+const isPair = v => !!v && typeof v.ed25519 === 'string' && typeof v.mldsa65 === 'string';
+const missing = (o, want) => !o || typeof o !== 'object' ? 'its file' : Object.keys(want).find(k => !want[k](o[k])) || null;
+const isText = v => typeof v === 'string';
+const credentialProblem = ic => missing(ic, { sub: isText, iid: isText, aud: isText, passport_leaf: isText, nbf: isSecs, exp: isSecs,
+  capabilities: v => Array.isArray(v) && v.every(isText), ikey: isPair, sig: isPair });
+const popProblem = pop => missing(pop, { aud: isText, nonce: isText, ts: isSecs, sig: isPair });
 
 function cmdInstancePresent(iid, opts) {
   const f = P('passports', (iid || die('usage: ainra instance present <iid> --aud <audience>')) + '.instance.json');
@@ -599,6 +613,12 @@ function cmdInstanceVerify(iid, opts) {
   if (!exists(f)) die(`no instance credential ${iid}`);
   const ic = load(f);
   const aud = opts.aud || die('--aud is required: a verifier that has not said who it is is nobody\'s audience');
+  const popFile = opts.pop || P('passports', iid + '.pop.json');
+  const pop = exists(popFile) ? load(popFile) : undefined;
+  const badShape = (what, member) => { console.log(`✗ INVALID · ${iid}`); console.log(`  schema_violation (${what}: ${member} is missing or is not what it must be)`); process.exit(1); };
+  const inCred = credentialProblem(ic), inPop = pop === undefined ? null : popProblem(pop);
+  if (inCred) badShape('the credential', inCred);
+  if (inPop) badShape('the proof-of-possession', inPop);
   const t = Math.floor(Date.now() / 1000);
   const fails = [];
   if (ic.exp <= ic.nbf || ic.exp - ic.nbf > CRED_MAX_SECS) fails.push('instance_expired (lifetime exceeds the 1h ceiling)');
@@ -616,7 +636,7 @@ function cmdInstanceVerify(iid, opts) {
     console.log(`  revoked (the PASSPORT under this copy is revoked — every live instance dies with it)`);
     process.exit(1);
   }
-  if (new Date(doc.validity.expires) <= new Date()) {
+  if (!(new Date(doc.validity.expires) > new Date())) { // asked this way round, an end that is no date has passed, as in `ainra verify`
     console.log(`✗ INVALID · ${iid}`);
     console.log(`  expired (the passport's own window closed; the copy's credential cannot outlive it)`);
     process.exit(1);
@@ -637,14 +657,12 @@ function cmdInstanceVerify(iid, opts) {
   // milestone while `popSigningBytes` and POP_MAX_SKEW_SECS sat unreferenced two hundred lines above — the dead
   // constants were the tell. A receiving service that does not demand a PoP is not doing what ADR-019 describes,
   // and this command is advertised as "what a receiving service does". Found by the M30 adversarial review.
-  const popFile = opts.pop || P('passports', iid + '.pop.json');
-  if (!exists(popFile)) {
+  if (pop === undefined) {
     fails.push(`instance_pop_invalid (no proof-of-possession — the container must run: ainra instance present ${iid} --aud ${aud})`);
   } else {
-    const pop = load(popFile);
     if (pop.aud !== aud) fails.push(`instance_pop_invalid (PoP addressed to ${pop.aud}, not ${aud})`);
-    else if (t - (pop.ts || 0) > POP_MAX_SKEW_SECS) fails.push(`instance_pop_invalid (PoP is ${t - (pop.ts||0)}s old, max age ${POP_MAX_SKEW_SECS}s)`);
-    else if ((pop.ts || 0) - t > POP_MAX_FUTURE_SECS) fails.push(`instance_pop_invalid (PoP is dated ${(pop.ts||0) - t}s into the future, max skew ${POP_MAX_FUTURE_SECS}s)`);
+    else if (t - pop.ts > POP_MAX_SKEW_SECS) fails.push(`instance_pop_invalid (PoP is ${t - pop.ts}s old, max age ${POP_MAX_SKEW_SECS}s)`);
+    else if (pop.ts - t > POP_MAX_FUTURE_SECS) fails.push(`instance_pop_invalid (PoP is dated ${pop.ts - t}s into the future, max skew ${POP_MAX_FUTURE_SECS}s)`);
     else if (!verify(popSigningBytes(pop, ic), pop.sig, ic.ikey)) fails.push('instance_pop_invalid (not signed by this credential instance key or over a different credential)');
   }
   if (fails.length) { console.log(`✗ INVALID · ${iid}`); fails.forEach(x => console.log(`  ${x}`)); process.exit(1); }

@@ -442,7 +442,7 @@
         },
         {
           "label": "Reference CLI 0.4.0",
-          "href": "ainra-cli-v0.4.0.zip"
+          "href": "https://github.com/AINRA-organization/ainra/tree/945423e/apps/cli-node"
         }
       ],
       "covers": {}

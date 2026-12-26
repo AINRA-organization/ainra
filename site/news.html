@@ -333,7 +333,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <p>Passports now carry two signatures, a classical one and a <span class="nw">post-quantum</span> one. Until now each checker chose for itself how long to accept credentials that carry only the older, single signature. Reference CLI 0.4.0 lets a root sign one policy instead. It names each kind of signature as in use, on its way out with an end date, or retired.</p>
       <p>A kind of signature on its way out keeps at least 366 days' notice, the full life of a passport, and a retired one never comes back. The CLI writes every policy to its own log, so an older or deleted policy can't quietly reopen a window. An emergency retirement is possible, and the log says so.</p>
       <p>Today this runs with the CLI's test root, a single key. The real root will sign with several keys held by different people; until that ceremony exists, no real policy is signed. We ran the retirement end to end on our own machines, with real signatures: 34 checks, all passing, now part of every build. Only the <span class="nw">command-line</span> tool reads the policy so far; our libraries come next.</p>
-      <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/drills/SUITE-MIGRATION-02.md">The drill</a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-127</span></a><a href="ainra-cli-v0.4.0.zip">Reference CLI 0.4.0</a></p>
+      <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/drills/SUITE-MIGRATION-02.md">The drill</a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-127</span></a><a href="https://github.com/AINRA-organization/ainra/tree/945423e/apps/cli-node">Reference CLI 0.4.0</a></p>
     </article>
     <article class="nw-item nw-item--major" id="n-a-crafted-passport-could-crash-the-rust-engine" data-kind="security" data-major>
       <p class="nw-when"><time datetime="2026-12-10">10 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
@@ -543,7 +543,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <h4>Protocol</h4>
         <ul>
           <li><a href="standard.html">The standard</a></li>
-          <li><a href="ainra-cli-v0.4.0.zip">Reference CLI v0.4.0</a></li>
+          <li><a href="ainra-cli-v0.4.1.zip">Reference CLI v0.4.1</a></li>
           <li><a href="https://github.com/AINRA-organization/ainra" rel="noopener">Source code</a></li>
           <li><a href="index.html#passport">The passport</a></li>
           <li><a href="verify.html#authority">Authority model</a></li>

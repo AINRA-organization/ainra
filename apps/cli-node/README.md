@@ -1,4 +1,4 @@
-# ainra — reference implementation v0.4.0
+# ainra — reference implementation v0.4.1
 Agent passports: issue, verify, revoke, with a hash-chained, checkpoint-signed transparency log.
 **Hybrid Ed25519 + ML-DSA-65** throughout — both signatures mandatory, both-or-invalid — at parity with the Rust
 core and the browser SDK. The download is **one self-contained file**: the audited `@noble/post-quantum` ML-DSA is
@@ -17,6 +17,14 @@ line and verification fails. `verify` checks the signatures, that the passport h
 log. It does not check that the validity window has opened (the Rust core and the SDKs refuse that as
 `not_yet_valid`). It prints the KYB flag and whether an authority proof is present, and checks neither: `issue`
 writes random bytes as the A1 proof. When the chain fails, it marks those fields and the tier as not authenticated.
+
+## What 0.4.0 and earlier let through
+`instance verify` compared the times in the credential and in the proof of possession as the file gave them. Text that
+is no number answers "no" to every comparison. A credential that its passport's key had signed with such an `exp` never
+ended, and a proof with such a `ts` was never too old. Both read VALID. From 0.4.1 they are `schema_violation`, as in
+the Rust core and the SDKs. A copy under a passport whose own end is no date was let in too, and reads `expired` now,
+as `ainra verify` always had it. `instance issue` takes a `--ttl` that is a whole number of seconds and refuses any
+other (INC-2026-026 in `SECURITY.md`).
 
 ## What 0.3.3 and earlier printed
 Up to 0.3.3, `verify` printed claims it had not checked: "KYB verified" whenever the KYB flag was set; a green check
