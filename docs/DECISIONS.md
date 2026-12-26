@@ -5341,48 +5341,73 @@ given the time.
 
 *Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-025); released in 0.11.2. 0.10.5 brings it to the 0.10 line.
 
-## D-150 — The reference CLI looks at the form of a running copy's files before it compares anything in them
+## D-150 — The reference CLI takes no file for more than it is, and a copy's passport holds only as `verify` says
 
-*Problem:* `ainra instance verify` in the Node reference CLI (`apps/cli-node`, the download on the site) compared the
-times in a running copy's credential and in its proof of possession as the files gave them. In JavaScript a text that is
-no number answers "no" to every comparison with one. A credential signed with `"exp": "never"` had therefore not ended,
-and `exp - nbf` was not more than the hour that ADR-019 allows. A proof signed with `"ts": "now"` was neither too old nor
-from the future. The passport's own end was asked about as "is it earlier than now", which an end that is no date also
-answers with "no". `ainra verify` asks "is it later than now" and had it right.
+*Problem:* `ainra instance verify` in the Node reference CLI (`apps/cli-node`, the download on the site) is what a
+service runs to check one running copy of an agent. The copy's credential and its proof lie in the folder `passports/`,
+and whoever presents the copy writes them. The command looked for the passport that vouches for the copy in every
+`.json` file of that folder, took the first whose `name` fitted, and read a path when the name was one. It checked that
+this passport was not on the local list, by the serial the file gave, and had not ended, and it said in its answer that
+the signatures were not checked. So a switched-off agent wrote its old passport under another serial into one copy's
+file and got VALID for the next copy. Keys made on the spot got VALID under a name that never had a passport.
 
-It is the mistake of D-149 in another program. The Rust core never had it, because the type of these members is a whole
-number. The TypeScript SDK had it for four days in August 2026, before any release carried the check of a running copy.
+`revoke` and `migrate` looked for passports in the same way. A revocation by name could go to a serial out of such a
+file while the passport stayed valid, and `migrate` had the registrar sign what such a file said.
+
+The same command compared the times in the two files as they stood. In JavaScript a text that is no number answers "no"
+to every comparison with one, so a credential signed with `"exp": "never"` had not ended, and a proof signed with
+`"ts": "now"` was not too old. That is the mistake of D-149 in another program.
 
 *Decision:*
 
-- `nbf`, `exp` and `ts` are whole numbers of seconds, 0 or more, that a JSON number holds exactly. The names and the
-  audiences are text, the capabilities a list of text, a key and a signature have both halves.
-- The command looks at this in both files first, before the passport is read and before any comparison. What is
-  otherwise is `schema_violation`, the reason the core and the SDKs give when they read such a bundle.
-- A question about an end is asked as "is it later than now", so that whatever is no date has ended.
-- `instance issue --ttl` takes a whole number of seconds, 1 or more, and stops at anything else.
+- **One function says whether a passport holds**, for `verify` and for the passport under a copy (`checkPassport`). It
+  trusts the root in the folder and nobody else. A registrar counts by the certificate that root signed. The registrar
+  named in the passport, in its name and in the certificate is one and the same, or the answer is `name_malformed`. The
+  entry in the log is the one with this passport's serial, or it is `not_logged`. The list of revoked passports counts
+  when the root signed it and it is such a list.
+- **A passport is what lies in `<its own serial>.json`** in that folder. A file that ends in `.instance.json` or
+  `.pop.json` never is one. A name or a serial out of a file is no path: a serial, a copy's name and a witness's name
+  are letters, digits, `.`, `_` and `-`. Only `verify` reads a path, the one its caller typed.
+- **The passport that vouches is the one the credential is bound to**, among those by the name it gives. It is asked
+  about first, once the two files have the right form. So a copy under a revoked passport is `revoked`, whatever else
+  is wrong with it.
+- **What changes something takes only passports that a registrar of the folder signed:** `revoke`, `migrate` and
+  `instance issue`. A name means every passport by it for `revoke`. A revoked passport gets no successor from
+  `migrate`.
+- **Form comes before use.** `nbf`, `exp` and `ts` are whole numbers of seconds. A file that is no JSON, or lacks
+  something, is `schema_violation`, the reason the core and the SDKs give. The answer names the file and the member and
+  prints nothing of what stands in it. A question about an end is asked as "is it later than now", so that whatever is
+  no date has ended. `instance issue --ttl` takes a whole number of seconds.
+- **The answer VALID says what was checked and what was not.**
 
 *Rejected:*
 
-- **Turning each comparison round and leaving the form alone.** It mends these three lines, and the next line that
-  compares something from a file has to remember it.
+- **Leaving out the copies' files and nothing else.** A presenter that can bring a passport file as well would still be
+  believed.
+- **A folder of their own for the copies' files.** It moves the files of everybody who uses the tool, and a passport
+  nobody checked would still be believed.
+- **Saying in the answer what was not checked, as before.** VALID was read, and the lines under it were not.
 - **Reading `"1798000000"` as a number.** The core and the SDKs refuse it, and one file must not get two answers.
 
 *Limits:*
 
-- The command still checks less than `ainra verify`: not the passport's signatures, not its log entry, not the signature
-  of the local revocation list. It says so in its answer.
-- No conformance vector asks this command, because the files of this tool have a form of their own. `make cli-check`
-  holds it, and nothing else does.
+- The tool keeps no memory. A proof can be shown twice while it is fresh, for 30 seconds, and a list that the root
+  signed is believed also when it is an old one.
+- It does not check whether the passport has begun, and it says so.
+- A service needs the root, the log and the passport in the folder now, as for `verify`. Where they are missing the
+  answer is a refusal.
+- No conformance vector asks these commands about a running copy, because the files of this tool have a form of their
+  own. `make cli-check` holds them, and nothing else does.
 
 *Class:* by the runbook it is HIGH, an incident of its own (INC-2026-026): a published verifier accepted something it
-should refuse. Its clock started on 26 December 2026, in the evening, when it was found, so the entry is due on
-29 December. No package has the fault, so no package gets a new version. The entry, the post-mortem and the new download
-come out together.
+should refuse. Its clock started on 26 December 2026, in the evening, when the fault about times was found, so the
+entry is due on 29 December. The larger fault was found in the night after it, before anything had gone out, and
+belongs to the same command and the same entry. No package has either, so no package gets a new version. The entry, the
+post-mortem and the new download come out together.
 
-*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): thirteen questions about a running copy, eleven of which fail
-on the zip of 0.4.0 that the site served, and on the source in the tags v0.4.0 and v0.8.1.
+*Held to:* `tools/cli-hybrid-check.mjs` (`make cli-check`): 42 questions about running copies, their files and the
+commands beside them. 39 of them fail on the zip of 0.4.0 that the site served.
 
-*Not changed:* a file whose times are numbers, a passport, the frozen reasons, the wire format, P1–P6, and every package.
+*Not changed:* the form of any file, a passport, the frozen reasons, the wire format, P1–P6, and every package.
 
 *Status:* a security fix (INC-2026-026), in reference CLI 0.4.1.

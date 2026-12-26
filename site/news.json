@@ -9,15 +9,15 @@
   },
   "entries": [
     {
-      "id": "a-running-copy-that-never-ended",
+      "id": "a-switched-off-agent-got-a-yes",
       "date": "2026-12-27",
       "kind": "security",
       "major": true,
-      "title": "Reference CLI 0.4.1: our small tool let in a running copy whose credential never ended",
+      "title": "Reference CLI 0.4.1: our small tool could say yes to an agent that was switched off",
       "body": [
-        "An agent can run as several copies, and each copy has a credential of its own that is good for an hour at most. The reference CLI, the small tool you can download here, has a command that checks one: ainra instance verify. Up to 0.4.0 it compared the times in the file as it found them. If the end was a word such as \"never\" where a number belongs, the credential never ended. The proof that a copy holds its key had the same gap, so a proof with a word for its time was never too old.",
-        "To use it, somebody has to sign such a file. That takes the passport's own key for the credential, or the copy's key for the proof. A copy of an agent that was switched off was still refused. Our packages and the ainra command on the release pages aren't affected: we gave all three such a file, and each refused it. We still treat this as serious, because our rule is that a published checker must not let in something it should refuse.",
-        "If you use the reference CLI, please download 0.4.1. The link is at the foot of every page. You don't have to issue anything again. The tool is made for testing against other software and not for production, so if a service of yours decides by its answer, use one of the packages there."
+        "The reference CLI, the small tool you can download here, has a command for a service that wants to check one running copy of an agent: ainra instance verify. A switched-off agent could still get a yes from it by writing its own files. The command looked for the agent's passport among the files in its folder, took a file that the presenter had written for one, and checked no signature on it. With keys made on the spot it even said yes to a name that never had a passport.",
+        "It also compared the times in those files as it found them. If the end of a credential was a word such as \"never\" where a number belongs, the credential never ended. Two other commands of the tool, revoke and migrate, could pick up a passport from such a file too. Our packages and the ainra command on the release pages aren't affected. They get the passport together with the request and check all of it.",
+        "If you use the reference CLI, please download 0.4.1. The link is at the foot of every page. The passport under a copy now goes through every check that ainra verify makes, and the answer says what was checked. If you let copies in by the answer of 0.4.0, that answer doesn't tell you who they were. If you revoked by name in a folder with files from others, ask the new version about that passport by its serial. You don't have to issue any passport again. The tool is made for testing against other software, so for a service of yours please use one of the packages."
       ],
       "proof": [
         {

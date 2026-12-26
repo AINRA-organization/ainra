@@ -509,64 +509,89 @@ number, as `Math.floor(Date.now() / 1000)` is. If you give a gate a clock, it mu
 a promise. After the upgrade a call without a time is refused, so a service that had the mistake refuses every passport
 until the time is passed.
 
-## Post-mortem: the reference CLI took a running copy whose times are no numbers (INC-2026-026, D-150, fixed in reference CLI 0.4.1)
+## Post-mortem: the reference CLI said VALID for a switched-off agent (INC-2026-026, D-150, fixed in reference CLI 0.4.1)
 
-**What was wrong.** An agent can run as several copies. Each copy has a credential of its own that is good for an hour
-at most, signed with the passport's key, and it shows with a fresh signature that it holds the key named there. The
-command `ainra instance verify` checks both. It is part of the Node reference CLI, the small tool you can download on
-ainra.org. It compared the times in the two files as it found them: `nbf` and `exp` in the credential, and `ts` in the
-proof. Text that is no number answers "no" to every comparison. So a credential with `"exp": "never"` had not ended and
-did not live longer than an hour, and a proof with `"ts": "now"` was not too old. The question whether the passport
-itself had ended was asked in the same way, and an end that is no date had not come.
+**What was wrong.** The Node reference CLI, the small tool you can download on ainra.org, has a command for a service
+that wants to check one running copy of an agent: `ainra instance verify`. The copy shows two files, its credential and
+a proof that it holds the key named there, and whoever presents the copy writes both. The tool keeps them in one folder
+with the passports. It then took every `.json` file in that folder for a passport, picked the first with the right
+name, and checked no signature on it. If the name was a path, it read the file at that path. So **a switched-off agent
+could still get a yes from this command by writing its own files.**
+
+The command also compared the times in the two files as it found them. Text that is no number answers "no" to every
+comparison. A credential with `"exp": "never"` had not ended, and a proof with `"ts": "now"` was not too old.
 
 **What it allowed.** We put such files to the zip that ainra.org served on 27 December 2026, shortly after midnight
-(0.4.0). Each was signed with the keys that really sign it:
+(0.4.0), and to the new one:
 
 | What was shown | 0.4.0 | 0.4.1 |
 |---|---|---|
-| a credential from a year ago with an honest end | refused: `instance_expired` | refused: `instance_expired` |
-| the same credential with `exp` written as `"never"` | **VALID** | refused: `schema_violation` |
-| a proof from a year ago | refused: `instance_pop_invalid` | refused: `instance_pop_invalid` |
+| a copy of an agent that was switched off | refused: `revoked` | refused: `revoked` |
+| the same agent, with its old passport under another serial in a second copy's file | **VALID** | refused: `revoked` |
+| keys made on the spot, under a name that never had a passport | **VALID** | refused: `instance_sig_invalid` |
+| a path to a file of the presenter's own where the passport's name belongs | **VALID** | refused: `schema_violation` |
+| a credential from a year ago with `exp` written as `"never"` | **VALID** | refused: `schema_violation` |
 | a proof with `ts` written as `"now"` | **VALID** | refused: `schema_violation` |
 | a good copy under a passport whose end is the word `tomorrow` | **VALID** | refused: `expired` |
 
-A copy under a passport on the local revocation list was refused all the same. The command has been in the tool since
-19 August 2026. The source of two earlier versions, 0.3.3 as it stands in the tag v0.4.0 and 0.3.5 in v0.8.1, gives the
-same answers.
+Three other commands of the tool read more out of a file than it was:
 
-**Who is affected.** Whoever decides something by what `ainra instance verify` of this tool says. To use the fault,
-somebody has to sign such a file. The credential takes the passport's own key. Whoever has that key can sign a new
-credential every hour anyway, and gains one that still counts when the key is out of reach. The proof takes the copy's
-key, and what is gained is a proof that anybody who sees it can show again until the credential ends. The tool writes no
-such file itself, apart from one that it then refused: `instance issue --ttl abc` wrote a credential without an end. The
-tool says of itself that it is for testing against other software and not for production, and we know nobody who met
-this. The packages on npm and PyPI and the command `ainra` on the release pages are not affected. We changed the same
-members in a bundle of a running copy and gave it to all three as published in 0.11.1, and each says `schema_violation`.
+- `ainra revoke <name>` could take its passport from such a file. It then revoked a serial that nobody has, said that
+  the passport was revoked, and the real one stayed valid.
+- `ainra migrate`, which gives old passports a second signature, made a new passport from what such a file said, and
+  the registrar signed it. It also gave a successor to a passport that had been revoked. `ainra verify` calls both
+  VALID.
+- `ainra verify` accepted a passport that one accredited registrar had signed in another registrar's name, and one that
+  points at another passport's entry in the log. Both take the key of an accredited registrar.
 
-**How it was found.** By us, on the evening of 26 December 2026, when we asked our other programs the question behind
-INC-2026-025: what do you do with a time that is no number? We could have known it for four months. A review on 23
-August 2026 found this mistake in our TypeScript SDK, before any release could check a running copy, and it was mended
-there the same day. Nobody asked the same of the reference CLI, which had got its command four days earlier.
+And the text of a file could reach the screen as it stood. A line break in it could write a line `✓ VALID` under a
+refusal, or into the error for a file that is no JSON. The exit code said "refused" each time.
 
-**The fix.** In 0.4.1 a time is a whole number of seconds, and the command looks at the form of both files before it
-compares anything in them (D-150). The answer is `schema_violation`, the one the packages give. A passport whose end is
-no date counts as ended, as `ainra verify` always had it. `instance issue --ttl` stops at anything that is no whole
-number of seconds; `--ttl 15m` used to give fifteen seconds. `make cli-check` asks thirteen new questions, and eleven of
-them fail on the zip of 0.4.0. By our runbook the class is HIGH: a published verifier accepted something it should
-refuse.
+**Who is affected.** A service that lets a copy in because `ainra instance verify` of this tool said VALID. The second,
+third and fourth row take no key but the presenter's own. The two rows about times take the passport's own key or the
+copy's. `revoke` and `migrate` are affected where they ran in a folder that also held files somebody else wrote. The
+command has been in the tool since 19 August 2026. The tool says of itself that it is for testing against other
+software and not for production, and we know nobody who met this.
 
-0.4.1 closes a second thing in the same command. It printed the audience, the passport's name and the rights as they
-stood in the file, so a file with a line break in one of them could write a line "✓ VALID" of its own under a refusal.
-The exit code said "refused" each time. `ainra verify` has shown such text as plain characters since 0.3.5
-(INC-2026-010), and `instance verify` does the same now.
+The packages on npm and PyPI and the command `ainra` on the release pages are not affected. They get the passport
+together with the copy's files and check all of it. We gave all three, as published in 0.11.1, a copy whose passport
+had another name in it and copies with such times: the first is `sig_invalid` and the others are `schema_violation`.
 
-**What it does not fix.** `instance verify` still reads the local revocation list without checking its signature, and it
-does not check the passport's signatures or its place in the log. It says so in its answer, and `ainra verify <serial>`
-checks them. The conformance vectors do not ask this command anything, because its files have a form of their own.
+**How it was found.** By us. On the evening of 26 December 2026 we asked our other programs the question behind
+INC-2026-025: what do you do with a time that is no number? Around midnight the reader whose task was to break our
+repair asked where the passport under a copy comes from, and that was the larger fault. We could have known both. The
+answer of `instance verify` said since November that it did not check the passport's signatures. We had written that
+down as a limit and had not asked what it lets in. The mistake about times was found and mended in our TypeScript SDK
+on 23 August 2026, before a release could check a running copy, and nobody asked the same of this tool.
+
+**The fix.** In 0.4.1 (D-150):
+
+- The passport under a copy goes through the same checks as in `ainra verify`, in the same lines of code: the
+  registrar's certificate under the root in the folder, the registrar's signature, the end of the passport, its entry
+  in the log, the log itself, and the list of revoked passports with the root's signature on it. Only then do the
+  credential and the proof count. The answer VALID says what was checked and what was not.
+- A passport is what lies in a file named after its own serial. A copy's credential and its proof are never taken for
+  one, and no name out of a file is used as a path. `verify <file>` reads the path its caller typed and no other.
+- `revoke` and `migrate` take only passports that a registrar of the folder signed. `revoke` by a name reaches every
+  passport of that name, and `migrate` gives none to a revoked one. A registrar signs in its own name alone, and an
+  entry in the log counts for the passport whose serial it holds.
+- A time is a whole number of seconds. A file that is no JSON, or in which something is missing or is not what it must
+  be, is `schema_violation`, and nothing of a file reaches the screen unescaped.
+
+`make cli-check` asks 42 new questions, and 39 of them fail on the zip of 0.4.0. By our runbook the class is HIGH: a
+published verifier accepted something it should refuse.
+
+**What it does not fix.** The tool keeps no memory. It does not know whether a proof was shown before, and it believes
+a list of revoked passports that the root signed, also an old one. It does not check whether a passport has begun. The
+conformance vectors do not ask it anything about running copies, because its files have a form of their own.
 
 **What you should do.** If you use the reference CLI, download 0.4.1 from ainra.org. The link is at the foot of every
-page, and 0.4.0 is no longer there. Nothing has to be issued again: a file whose times are numbers reads as before. If a
-service of yours decides by the answer, use one of the packages, or `ainra verify-request` from the release pages.
+page, and 0.4.0 is no longer there. `instance verify` now needs what `verify` needs in the folder: the root, the log
+and the passport. If you let copies in by the answer of 0.4.0, that answer does not tell you who they were. If you
+revoked by name or ran `migrate` in a folder with files from others, ask 0.4.1 about each passport by its serial, with
+`ainra verify`. No passport has to be issued again. A credential and a proof read as before when their times are whole
+numbers and nothing is missing in them. For a service of yours, use one of the packages or `ainra verify-request` from
+the release pages.
 
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 

@@ -10,20 +10,33 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
-### Security: the reference CLI took a running copy whose times are no numbers (reference CLI 0.4.1)
+### Security: the reference CLI said VALID for a switched-off agent (reference CLI 0.4.1)
 
-- `ainra instance verify` in the Node reference CLI (`apps/cli-node`, the download on the site) answered VALID to a
-  running copy's credential whose signed `exp` or `nbf` is text and no number, and to a proof of possession with such a
-  `ts` (INC-2026-026, HIGH, D-150). The credential never ended, and the proof was never too old. It takes the passport's
-  own key to sign such a credential and the copy's key to sign such a proof. The answer is `schema_violation` now.
-- A copy under a passport whose own end is no date was let in as well. It reads `expired` now, as in `ainra verify`.
+- **A switched-off agent could still get a yes from `ainra instance verify` by writing its own files** (INC-2026-026,
+  HIGH, D-150). The command is in the Node reference CLI (`apps/cli-node`, the download on the site). It took any
+  `.json` file in the folder for the agent's passport, a copy's own among them, and checked no signature on it. Keys
+  made on the spot got VALID under a name that never had a passport. The passport under a copy now goes through every
+  check of `ainra verify` before the copy is looked at, and the answer says what was checked.
+- The same command let in a credential whose signed `exp` or `nbf` is text and no number, and a proof of possession
+  with such a `ts`: the credential never ended, and the proof was never too old. That is `schema_violation` now. A copy
+  under a passport whose own end is no date reads `expired`.
+- `ainra revoke <name>` could take its passport from a copy's file, revoke a serial that nobody has and leave the
+  passport valid. It takes only passports that a registrar of the folder signed, and a name reaches every passport by
+  it.
+- `ainra migrate` had the registrar sign a new passport from what such a file said, and gave a revoked passport a valid
+  successor. It does neither now.
+- `ainra verify` refuses a passport that one accredited registrar signed in another's name (`name_malformed`), and one
+  that points at another passport's entry in the log (`not_logged`).
+- What stands in a file is printed with escapes, and nothing at all of a file that is no JSON. A line break could write
+  a line `✓ VALID` of its own under a refusal; the exit code was right.
 - `ainra instance issue --ttl` stops at anything that is no whole number of seconds. `--ttl 15m` used to give a
   credential of fifteen seconds.
-- The packages on npm and PyPI and the Rust command `ainra` refuse such a file and always did in a release, so they get no
-  new version. **What you should do:** download reference CLI 0.4.1 from ainra.org. Nothing has to be issued again.
-- The same command prints what stands in a file as plain characters now. A line break in the audience could write a line
-  "✓ VALID" of its own under a refusal; the exit code was right.
-- `make cli-check` asks thirteen questions about a running copy. Eleven of them fail on the zip of 0.4.0.
+- The packages on npm and PyPI and the Rust command `ainra` get the passport with the request and check all of it, so
+  they get no new version. **What you should do:** download reference CLI 0.4.1 from ainra.org. `instance verify` needs
+  the root, the log and the passport in the folder now, as `verify` does. No passport has to be issued again. If you
+  revoked by name or ran `migrate` in a folder with files that others wrote, ask 0.4.1 about each passport by its
+  serial.
+- `make cli-check` asks 42 new questions. 39 of them fail on the zip of 0.4.0.
 
 ### Fixed: one bit of the status list answered the verifier kit's whole challenge
 
