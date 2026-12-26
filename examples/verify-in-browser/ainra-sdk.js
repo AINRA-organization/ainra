@@ -7096,6 +7096,11 @@ function denyEntryNamesSomething(e) {
 function policySettings(where, policy) {
   if (policy === void 0 || policy === null) return {};
   if (typeof policy !== "object" || Array.isArray(policy)) throw new Error(`${where}: policy must be an object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
+  for (const k in policy) {
+    if (k === "deny" || k === "maxDirectoryAgeS") continue;
+    const own = ["freshness", "currency", "audience"].includes(k) ? ` "${k}" is an argument of the verifier itself.` : "";
+    throw new Error(`${where}: "${k}" is no policy option. A policy knows: deny, maxDirectoryAgeS.${own}`);
+  }
   const { deny, maxDirectoryAgeS } = policy;
   const out = {};
   if (deny !== void 0 && deny !== null) {

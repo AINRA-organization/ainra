@@ -1381,6 +1381,11 @@ function denyEntryNamesSomething(e: string): boolean {
 function policySettings(where: string, policy: unknown): GatePolicy {
   if (policy === undefined || policy === null) return {};
   if (typeof policy !== "object" || Array.isArray(policy)) throw new Error(`${where}: policy must be an object, { deny, maxDirectoryAgeS }. ${givenAs(policy)} was given.`);
+  for (const k in policy as object) {
+    if (k === "deny" || k === "maxDirectoryAgeS") continue;
+    const own = ["freshness", "currency", "audience"].includes(k) ? ` "${k}" is an argument of the verifier itself.` : "";
+    throw new Error(`${where}: "${k}" is no policy option. A policy knows: deny, maxDirectoryAgeS.${own}`);
+  }
   const { deny, maxDirectoryAgeS } = policy as { deny?: unknown; maxDirectoryAgeS?: unknown };
   const out: GatePolicy = {};
   if (deny !== undefined && deny !== null) {

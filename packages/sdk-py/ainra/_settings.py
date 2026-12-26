@@ -95,6 +95,10 @@ def policy_settings(where: str, policy) -> dict:
         return {}
     if not isinstance(policy, dict):
         _stop(where, "policy", "a dict, {'deny': [...], 'max_directory_age_s': n}", policy)
+    for name in policy:
+        if name not in ("deny", "max_directory_age_s"):
+            own = f' "{name}" is an argument of the verifier itself.' if name in ("freshness", "currency", "audience") else ""
+            raise ValueError(f'{where}: "{name}" is no policy option. A policy knows: deny, max_directory_age_s.{own}')
     out = dict(policy)
     deny = policy.get("deny")
     if deny is not None:

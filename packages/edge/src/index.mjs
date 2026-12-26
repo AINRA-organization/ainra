@@ -37,9 +37,24 @@ const NONCE_TTL_SECS = 300 + 30;
 const REF_RE = /^sha-256=:[A-Za-z0-9+/]{43}=:$/;
 const DIRECT_PASSPORT_TTL_SECS = 300;
 
+/** An options object is read against the names its function knows, once, when the gate is made. A name it does not know
+ *  stops the start with a sentence that names it: a misspelt option, or a `freshness` written into the policy, used to
+ *  leave the gate at its default, and nobody was told. A name that comes from a prototype counts too. */
+function knownOptions(where, given, names, elsewhere = []) {
+  if (given === undefined || given === null || typeof given !== "object") return;
+  for (const k in given) {
+    if (names.includes(k)) continue;
+    const own = elsewhere.includes(k) ? ` "${k}" is an option of the gate itself, beside the policy.` : "";
+    throw new Error(`${where}: "${k}" is no option it knows. It knows: ${names.join(", ")}.${own}`);
+  }
+}
+const GATE_OPTIONS = ["directory", "roots", "audience", "freshness", "now", "store", "nonces", "primePath", "maxPrimeBytes", "maxBodyBytes",
+  "decisions", "minEpoch", "currency", "policy", "streams"];
+
 /** The send-once store (D-065): bounded, idle-first eviction, nothing outlives its credential. Only bundles that
  *  verified when they arrived are ever put here, and every request re-verifies what it names. */
 export function createStore(given = {}) {
+  knownOptions("createStore", given, ["max"]);
   const max = wholeNumber("createStore", "max", settingsOf("createStore", given).max, 1, "bundles") ?? 1024;
   const m = new Map();
   return {
@@ -60,6 +75,7 @@ export function createStore(given = {}) {
 /** Single use for request nonces. `seen(nonce, now)` records and answers "was this used before?". Bounded; an
  *  entry older than the acceptance window is forgotten, because a signature that old is refused as stale anyway. */
 export function createNonceCache(given = {}) {
+  knownOptions("createNonceCache", given, ["max"]);
   const max = wholeNumber("createNonceCache", "max", settingsOf("createNonceCache", given).max, 1, "nonces") ?? 100_000;
   const m = new Map();
   return {
@@ -189,6 +205,9 @@ function edgeGateSettings(given) {
  * once, when the request arrives.
  */
 export async function createAinraEdgeGate(given = {}) {
+  knownOptions("createAinraEdgeGate", given, GATE_OPTIONS);
+  knownOptions("createAinraEdgeGate: policy", given?.policy, ["deny", "maxDirectoryAgeS"], GATE_OPTIONS);
+  knownOptions("createAinraEdgeGate: streams", given?.streams, ["source", "everyMs", "onCut"]);
   const { directory, roots, audience, freshness, now, store, nonces, primePath, maxPrimeBytes, maxBodyBytes, decisions, minEpoch, currency, policy, streams } = edgeGateSettings(given);
   if (streams && typeof streams.source !== "function") throw new Error("createAinraEdgeGate: streams.source must be a function");
   if (typeof audience !== "string" || !audience) throw new Error("createAinraEdgeGate: `audience` is required — the gate must know who it is (ADR-019)");
@@ -354,6 +373,7 @@ export function linkFromIndex(index, publication, thumbprint) {
  *  (and `issuer` for an issuer link, D-110) or `{verdict:"invalid", reason}`. `presentedKeyB64u` is the key the host
  *  ALREADY verified a signature with: the request's, or with `issuer` a token's. */
 export async function createAinraLinkCheck(given = {}) {
+  knownOptions("createAinraLinkCheck", given, ["directory", "roots", "freshness", "now", "minEpoch"]);
   const g = settingsOf("createAinraLinkCheck", given), { directory, roots } = g, minEpoch = g.minEpoch ?? 0;
   const freshness = freshnessClass("createAinraLinkCheck", g.freshness), now = aFunction("createAinraLinkCheck", "now", g.now) ?? (() => Math.floor(Date.now() / 1000));
   if (!["F1", "F2", "F3"].includes(freshness)) throw new Error(`createAinraLinkCheck: freshness must be F1, F2 or F3, not ${freshness}`);

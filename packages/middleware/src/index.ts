@@ -43,10 +43,23 @@ export interface PresentationStore {
   put(ref: string, stable: Record<string, unknown>, expiresAt: number): void;
 }
 
+/** An options object is read against the names its function knows, once, when the gate is made. A name it does not know
+ *  stops the start with a sentence that names it: a misspelt option used to leave the gate at its default, and nobody
+ *  was told. A name that comes from a prototype counts too. */
+function knownOptions(where: string, given: unknown, names: readonly string[]): void {
+  if (given === undefined || given === null || typeof given !== "object") return;
+  for (const k in given as object)
+    if (!names.includes(k)) throw new Error(`${where}: "${k}" is no option it knows. It knows: ${names.join(", ")}.`);
+}
+const GATE_OPTIONS = ["now", "header", "onDeny", "requireSignature", "seenNonce", "store", "popHeader", "decisions", "streams"];
+const PRIME_OPTIONS = ["store", "now", "onDeny"];
+const LINK_GATE_OPTIONS = ["verifiedKey", "verifiedToken", "source", "capability", "now", "decisions", "onDeny", "streams"];
+
 /** The default store: in memory, bounded, oldest-first eviction, and nothing outlives the credential it holds.
  *  Bounded because whoever can mint valid bundles can otherwise fill it; eviction costs them nothing but costs an
  *  honest client one re-send, which is the right way round. One process only — behind several, share a store. */
 export function createPresentationStore(opts: { max?: number } = {}): PresentationStore {
+  knownOptions("createPresentationStore", opts, ["max"]);
   const max = wholeNumber("createPresentationStore", "max", settingsOf("createPresentationStore", opts).max, 1, "bundles") ?? 1024;
   const m = new Map<string, { stable: Record<string, unknown>; exp: number }>();
   return {
@@ -432,6 +445,8 @@ function currentOf(v: CurrentVerifier): Verifier {
  * ```
  */
 export function ainraGate(verifier: CurrentVerifier, given: GateOptions = {}) {
+  knownOptions("ainraGate", given, GATE_OPTIONS);
+  knownOptions("ainraGate: streams", given?.streams, ["source", "everyMs", "onCut"]);
   aVerifier("ainraGate", verifier);
   const opts = gateSettings("ainraGate", given); // read once: every line below reads this copy
   const header = (opts.header ?? "x-ainra-passport").toLowerCase();
@@ -504,6 +519,7 @@ export function ainraGate(verifier: CurrentVerifier, given: GateOptions = {}) {
  * ```
  */
 export function ainraPrime(verifier: CurrentVerifier, given: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
+  knownOptions("ainraPrime", given, PRIME_OPTIONS);
   aVerifier("ainraPrime", verifier);
   const g = settingsOf("ainraPrime", given), store = withFunctions<PresentationStore>("ainraPrime", "store", g.store, ["get", "put"]);
   if (!store) throw new Error("ainraPrime: store must be an object with get() and put(), the one the gate is given too. nothing was given.");
@@ -576,6 +592,8 @@ export interface VerifiedToken { key: Uint8Array; issuer: string }
  * not revoked (`req.ainraLink.issuer` names it). It says nothing about the agent the token names.
  */
 export function ainraLinkGate(verifier: CurrentVerifier, given: LinkGateOptions) {
+  knownOptions("ainraLinkGate", given, LINK_GATE_OPTIONS);
+  knownOptions("ainraLinkGate: streams", given?.streams, ["everyMs", "onCut"]);
   aVerifier("ainraLinkGate", verifier);
   const g = settingsOf("ainraLinkGate", given), fn = <T,>(name: string) => aFunction<T>("ainraLinkGate", name, g[name]);
   const opts: LinkGateOptions = {
