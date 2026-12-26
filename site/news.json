@@ -23,6 +23,10 @@
       ],
       "proof": [
         {
+          "label": "The signed release",
+          "href": "https://github.com/AINRA-organization/ainra/releases/tag/v0.10.4"
+        },
+        {
           "label": "The post-mortem",
           "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
         },
@@ -62,6 +66,10 @@
         "Please upgrade every AINRA package you run to 0.11.1. Nothing in your setup changes. A passport that its registrar kept in a log of another name is refused after the upgrade and has to be issued again. None of the passports in our published record is one of them. If you run a registrar with software of your own, see that it signs its log as ainra-log/ and your registrar's id."
       ],
       "proof": [
+        {
+          "label": "The signed release",
+          "href": "https://github.com/AINRA-organization/ainra/releases/tag/v0.11.1"
+        },
         {
           "label": "The post-mortem",
           "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
