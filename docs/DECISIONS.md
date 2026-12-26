@@ -4942,9 +4942,9 @@ gates passed over a name they did not know, so `requireSignatur: true` left requ
 - Anything else stops the start with a sentence that names the setting, what was given and what is taken. No text is
   read as a yes.
 - A setting that is left out or `undefined` has its default. `null` means "none" for something a gate holds or calls (a
-  store, a log, a clock, a function) and for a store's `max`, and is a wrong value for a yes or a no, a class, a policy
-  and every other limit. In Python `None` is the default, except for a yes or a no and for `prime_path`. A setting that
-  was written as the documentation has it is taken as before.
+  store, a log, a clock, a function) and for the `max` of a store or a nonce cache, and is a wrong value for a yes or a
+  no, a class, a policy and every other limit. In Python `None` is the default, except for a yes or a no and for
+  `prime_path`. A setting that was written as the documentation has it is taken as before.
 - `checkRequest` has no start of its own. It reads its settings at each call and throws on a wrong one.
 - `ainra verify-request` reads its flags before any file. A wrong one, or one it does not know, stops it with exit 2.
 - A name that is not known stops the start as well, and the sentence lists the names that are. 0.10.5 does not have
@@ -4966,8 +4966,9 @@ gates passed over a name they did not know, so `requireSignatur: true` left requ
   right. The change log has the table of what was taken before and what the sentence says now. Making the gate once in a
   test, with the new version and the real settings, shows it before a service is upgraded.
 - **A name that is not known still passes in some places.** `createDecisionLog`, `createDirectoryHolder`,
-  `verifyPresentation`, the MCP tool `ainra_verify` and the pilot's flags pass over one. The packages of 0.10.5 check no
-  names; a Python gate or `Verifier` refuses one there because Python does.
+  `verifyPresentation`, `verifyWimseRequest`, the MCP tool `ainra_verify`, the pilot's flags and the other commands of
+  `ainra` pass over one. The packages of 0.10.5 check no names; a Python gate or `Verifier` refuses one there because
+  Python does.
 
 *Decided by the operator on 26 December 2026:* the question was put to the operator with two answers to choose from,
 the recommended one marked as such. They chose the recommended one:
@@ -5037,8 +5038,8 @@ takes the time by position, so it cannot be left out there. It did the same for 
   at each request, and refuses the request if the clock gives no number then. The machine's clock is read as before.
 - The Python package holds the time it is given to the same rule, and so does `provePersonhood` in `kits/personhood`,
   which took a binding of any age when its clock was left out.
-- `ainra verify` and `ainra list` check a trial registrar, and everything in one is dated 21 April 2026. Without `--now`
-  they check for that day and now say so. A `--now` that is no whole number stops the command.
+- `ainra verify` and `ainra list` check a trial registrar, made with `ainra init`, for 21 April 2026 when no `--now` is
+  given, and now say so. A `--now` that is no whole number stops the command.
 
 *Rejected:*
 

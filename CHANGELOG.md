@@ -35,9 +35,9 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - In 0.11.2 a name the gate does not know stops the start too, and the sentence lists the names it knows. The packages
   of 0.10.5 do not have this.
 - **What it does not do.** It checks what kind of thing a setting is, and cannot know what you meant: `requireSignature:
-  false` is taken as written. A name that is not known still passes in `createDecisionLog`, `createDirectoryHolder`,
-  `verifyPresentation`, the MCP tool `ainra_verify` and the pilot's flags. The packages of 0.10.5 check no names, apart
-  from what Python itself refuses.
+  false` is taken as written. A name that is not known still passes in the places we know: `createDecisionLog`,
+  `createDirectoryHolder`, `verifyPresentation`, `verifyWimseRequest`, the MCP tool `ainra_verify`, the pilot's flags
+  and the other commands of `ainra`. The packages of 0.10.5 check no names, apart from what Python itself refuses.
 
 **What changes for you.** Nothing, if your settings were written as the documentation has them. If one was wrong, the
 gate or the verifier is not made, and the error says which setting, what it was given and what it takes:
@@ -56,7 +56,7 @@ gate or the verifier is not made, and the error says which setting, what it was 
 | a store with `max: 0` | keep one bundle, or none at the edge | `max must be a whole number of bundles, 1 or more.` |
 | the edge's `createStore({ max: -1 })` | never come back from its first `put` | the same sentence |
 | the edge's `maxBodyBytes: null` | refuse every body | `maxBodyBytes must be a whole number of bytes, 0 or more.` |
-| freshness `"f1"`, `"F9"` or `null`, in the SDK and in Python (the edge gate stopped already) | refuse every passport as stale | `freshness must be "F1", "F2" or "F3".` |
+| freshness `"f1"` or `"F9"` in the SDK and in Python, `null` in the SDK (the edge gate stopped already) | refuse every passport as stale | `freshness must be "F1", "F2" or "F3".` |
 | the policy where the audience stands, `fromDirectoryB64(d, ed, slh, "F2", false, { deny })` | run with no policy | `audience must be text` |
 | `seenNonce` without `requireSignature: true` | never be asked | `seenNonce is given and requireSignature is not true` |
 | a gate given no verifier (`Verifier.fromDirectory` answered `null`), or a promise of one | fail at the first request | `the verifier must be a Verifier` |
@@ -70,9 +70,9 @@ gate or the verifier is not made, and the error says which setting, what it was 
 | a name the gate does not know, such as `requireSignatur` | be passed over | `"requireSignatur" is no option it knows. It knows: ...` |
 
 What still works as it did: a setting that is left out or `undefined`; `null` for something a gate holds or calls, such
-as a store, a log or a function, and for a store's `max`; Python's `None`, except for a yes or a no and for
-`prime_path`; the edge's `maxBodyBytes: 0`, which takes no body at all; and a bare label such as `acme` as a deny entry,
-because by the grammar it is a registrar id.
+as a store, a log or a function, and for the `max` of a store or a nonce cache; Python's `None`, except for a yes or a
+no and for `prime_path`; the edge's `maxBodyBytes: 0`, which takes no body at all; and a bare label such as `acme` as a
+deny entry, because by the grammar it is a registrar id.
 
 `checkRequest` has no start of its own. It reads its settings at each call and throws on a wrong one. No passport makes
 it throw.
@@ -102,8 +102,8 @@ changes for you. The version you run now makes nearly every wrong gate without a
   the gate refuses that request.
 - Two things beside the packages had the same mistake. `provePersonhood` in `kits/personhood` took a binding of any age
   when its clock was left out, and answers `binding_stale` now. `ainra verify` and `ainra list` check a trial registrar,
-  in which everything is dated 21 April 2026; without `--now` they checked for that day and did not say so. They say it
-  now, and a `--now` that is no whole number stops the command with exit 2.
+  made with `ainra init`, for 21 April 2026 when no `--now` is given, and did not say so. They say it now, and a `--now`
+  that is no whole number stops the command with exit 2.
 - `renewalDue` said "there is time" to a clock that is no number, and says "due" now.
 - **What it does not do.** A wrong time that is a number is taken as it is: a clock that runs an hour behind can let a
   passport in for an hour after it ended.

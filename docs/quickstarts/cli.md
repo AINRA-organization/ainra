@@ -15,7 +15,7 @@ $ainra revoke my-registrar ainra:registrar-07:acme:assistant@1.0.0
 $ainra verify my-registrar ainra:registrar-07:acme:assistant@1.0.0
 ```
 
-Real output:
+Real output (each `verify` also says on the error stream that it checked for 21 April 2026):
 
 ```
 initialized registrar 'registrar-07' at my-registrar (seed 0x5b4a2f0ac0732fb)
@@ -25,9 +25,9 @@ revoked ainra:registrar-07:acme:assistant@1.0.0 — signed delta seq 0 → 1
 INVALID (revoked)
 ```
 
-**It lives on one day.** Everything a registrar made with `ainra init` signs is dated 21 April 2026, and `verify`, `list`,
-`renew` and `revoke` work for that day and say so. `--now <seconds>` gives another time: a check for today refuses, since
-the status list is old by then.
+**Which day it checks for.** Without `--now`, `verify`, `list`, `renew` and `revoke` work for 21 April 2026, the day
+this trial registrar was made for, and `verify` and `list` say so. `--now <seconds>` gives another time. A check for
+today refuses, since the certificate of the log's key has run out.
 
 **For trying things out only.** `ainra init` makes the registrar's keys from its id, so anybody can compute them (D-142). A
 registrar for real passports is made by `registrar-box`: see the [registrar kit](../../kits/registrar/README.md).
