@@ -10,6 +10,15 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Added — AINRA Neural has its pages on the site (site, tools)
+
+- `/ainra-n` shows AINRA Neural, research by the people who make AINRA and separate from the passports: a program that
+  recognises an AI by how its neurons fire. The program is not public. The pages say what was measured, what is drawn
+  and where it stops. The menu, the phone menu and the footer link to them.
+- The pages and their recordings are not kept in this repository. `site/media/MEDIA.sha256` pins their bytes, and
+  `tools/export-site.sh` stops when a file is missing or changed. `make site-check` accepts a link to a pinned page; it
+  does not read the links inside those pages.
+
 ## [0.11.1] — 2026-12-26
 
 The release commit; its board is `docs/releases/v0.11.1-board.md`. A security release, published to npm and PyPI from

@@ -11,6 +11,9 @@ const SITE = join(dirname(fileURLToPath(import.meta.url)), "..", "site");
 const pages = readdirSync(SITE).filter((f) => f.endsWith(".html"));
 const html = Object.fromEntries(pages.map((p) => [p, readFileSync(join(SITE, p), "utf8")]));
 const ids = Object.fromEntries(pages.map((p) => [p, new Set([...html[p].matchAll(/id="([^"]+)"/g)].map((m) => m[1]))]));
+// Films and the pages of AINRA Neural (site/ainra-n/) are not in git: tools/export-site.sh copies them in and stops when one of
+// them is not, byte for byte, what site/media/MEDIA.sha256 pins. So a pinned path is a page or a file that will be there.
+const pinned = new Set(readFileSync(join(SITE, "media/MEDIA.sha256"), "utf8").split("\n").map((l) => l.slice(66)).filter(Boolean));
 let fail = 0;
 const bad = (m) => { console.log("  ✗ " + m); fail++; };
 
@@ -47,7 +50,7 @@ for (const p of pages) {
     const [, file, anchor] = m;
     if (/^(https?:|mailto:|data:|tel:)/.test(file)) continue;
     const rel = file.replace(/^\.\//, "").replace(/^\//, "");   // root-absolute links (the 404 page, served at any depth) resolve from the site root
-    if (!existsSync(join(SITE, rel))) { bad(`${p}: broken link → ${file}`); continue; }
+    if (!existsSync(join(SITE, rel)) && !pinned.has(rel) && !pinned.has(`${rel}/index.html`)) { bad(`${p}: broken link → ${file}`); continue; }
     if (anchor && rel.endsWith(".html") && !ids[rel]?.has(anchor)) bad(`${p}: missing anchor ${rel}#${anchor}`);
   }
   // 3. same-page anchors

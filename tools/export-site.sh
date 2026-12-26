@@ -18,8 +18,8 @@ find "$WORK/site-repo" -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md ! 
 cp -r site/. "$WORK/site-repo"/
 rm -rf "$WORK/site-repo/_includes" "$WORK/site-repo/DEPLOY.md" 2>/dev/null || true
 
-echo "== films and clips: copied in from outside the repository, then checked against site/media/MEDIA.sha256 =="
-# The video files are not kept in git (size); MEDIA.sha256 in the repository pins their exact bytes. Missing or
+echo "== films, clips and the AINRA Neural pages: copied in from outside the repository, then checked against site/media/MEDIA.sha256 =="
+# The video files, and the pages of AINRA Neural with their recordings (ainra-n/), are not kept in git (size); MEDIA.sha256 in the repository pins their exact bytes. Missing or
 # changed files stop the export before anything is pushed.
 MEDIA="${AINRA_MEDIA:-$PWD/../ainra-private/site-media}"
 while read -r sum path; do
