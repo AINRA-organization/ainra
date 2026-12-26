@@ -23,6 +23,7 @@
 // delegates come from the gate and its directory, never from the presenter (D-068).
 
 import { initAinra, engineReady, core } from "./_engine.mjs";
+import { settingsOf, yesNo, wholeNumber, aFunction, withFunctions, freshnessClass, policySettings, givenAs } from "./settings.mjs";
 import { watchBundle, shareSource, holdResponse } from "./watch.mjs";
 
 export { initAinra };
@@ -38,7 +39,8 @@ const DIRECT_PASSPORT_TTL_SECS = 300;
 
 /** The send-once store (D-065): bounded, idle-first eviction, nothing outlives its credential. Only bundles that
  *  verified when they arrived are ever put here, and every request re-verifies what it names. */
-export function createStore({ max = 1024 } = {}) {
+export function createStore(given = {}) {
+  const max = wholeNumber("createStore", "max", settingsOf("createStore", given).max, 1, "bundles") ?? 1024;
   const m = new Map();
   return {
     get(ref, now) {
@@ -57,7 +59,8 @@ export function createStore({ max = 1024 } = {}) {
 
 /** Single use for request nonces. `seen(nonce, now)` records and answers "was this used before?". Bounded; an
  *  entry older than the acceptance window is forgotten, because a signature that old is refused as stale anyway. */
-export function createNonceCache({ max = 100_000 } = {}) {
+export function createNonceCache(given = {}) {
+  const max = wholeNumber("createNonceCache", "max", settingsOf("createNonceCache", given).max, 1, "nonces") ?? 100_000;
   const m = new Map();
   return {
     seen(nonce, now) {
@@ -131,6 +134,33 @@ function accreditAtLeast(directoryJson, rootsJson, minEpoch) {
   return JSON.parse(core.accredit_at_least(directoryJson, rootsJson, BigInt(minEpoch)));
 }
 
+/** The gate's settings as they are used: read once, each of its kind (./settings.mjs), with its default where it is left out. */
+function edgeGateSettings(given) {
+  const where = "createAinraEdgeGate", g = settingsOf(where, given);
+  if (g.audience !== undefined && g.audience !== null && (typeof g.audience !== "string" || g.audience.trim() === ""))
+    throw new Error(`${where}: audience must be text and not empty, the address this service is known by. ${givenAs(g.audience)} was given.`);
+  if (g.primePath !== undefined && g.primePath !== null && !(typeof g.primePath === "string" && g.primePath.startsWith("/")))
+    throw new Error(`${where}: primePath must be a path that begins with "/". ${givenAs(g.primePath)} was given.`);
+  return {
+    directory: g.directory, roots: g.roots, audience: g.audience, freshness: freshnessClass(where, g.freshness),
+    now: aFunction(where, "now", g.now) ?? (() => Math.floor(Date.now() / 1000)),
+    store: withFunctions(where, "store", g.store, ["get", "put"]) ?? createStore(),
+    nonces: withFunctions(where, "nonces", g.nonces, ["seen"]) ?? createNonceCache(),
+    primePath: g.primePath ?? PRIME_PATH,
+    maxPrimeBytes: wholeNumber(where, "maxPrimeBytes", g.maxPrimeBytes, 1, "bytes") ?? 256 * 1024,
+    maxBodyBytes: wholeNumber(where, "maxBodyBytes", g.maxBodyBytes, 1, "bytes") ?? 1024 * 1024,
+    decisions: withFunctions(where, "decisions", g.decisions, ["record"]) ?? null,
+    minEpoch: g.minEpoch ?? 0, // a whole number or a bigint: accreditAtLeast holds it to that
+    currency: yesNo(where, "currency", g.currency, false),
+    policy: policySettings(where, g.policy),
+    streams: g.streams === undefined || g.streams === null ? null : (() => {
+      const s = settingsOf(`${where}: streams`, g.streams), source = aFunction(where, "streams.source", s.source);
+      if (!source) throw new Error(`${where}: streams.source must be a function that fetches the newest status publication. nothing was given.`);
+      return { ...s, source, everyMs: wholeNumber(where, "streams.everyMs", s.everyMs, 1, "milliseconds"), onCut: aFunction(where, "streams.onCut", s.onCut) };
+    })(),
+  };
+}
+
 /**
  * Create the gate. Resolves to a function from a `Request` to `{ allow: true, event, nonce }` — forward the
  * request — or `{ allow: false, reason, response }` — return `response`. A request to PRIME_PATH is answered by the
@@ -158,10 +188,8 @@ function accreditAtLeast(directoryJson, rootsJson, minEpoch) {
  * `status_delegate_cert`), asked every `everyMs` (10 s) while an answer is open. Without `streams` the gate decides
  * once, when the request arrives.
  */
-export async function createAinraEdgeGate({ directory, roots, audience, freshness = "F2",
-  now = () => Math.floor(Date.now() / 1000), store = createStore(), nonces = createNonceCache(),
-  primePath = PRIME_PATH, maxPrimeBytes = 256 * 1024, maxBodyBytes = 1024 * 1024, decisions = null, minEpoch = 0, currency = false,
-  policy = {}, streams = null } = {}) {
+export async function createAinraEdgeGate(given = {}) {
+  const { directory, roots, audience, freshness, now, store, nonces, primePath, maxPrimeBytes, maxBodyBytes, decisions, minEpoch, currency, policy, streams } = edgeGateSettings(given);
   if (streams && typeof streams.source !== "function") throw new Error("createAinraEdgeGate: streams.source must be a function");
   if (typeof audience !== "string" || !audience) throw new Error("createAinraEdgeGate: `audience` is required — the gate must know who it is (ADR-019)");
   if (!["F1", "F2", "F3"].includes(freshness)) throw new Error(`createAinraEdgeGate: freshness must be F1, F2 or F3, not ${freshness}`);
@@ -325,7 +353,9 @@ export function linkFromIndex(index, publication, thumbprint) {
  *  `check(link, presentedKeyB64u, capability?, issuer?)` → `{verdict:"valid", registrar, operator, passport, scope}`
  *  (and `issuer` for an issuer link, D-110) or `{verdict:"invalid", reason}`. `presentedKeyB64u` is the key the host
  *  ALREADY verified a signature with: the request's, or with `issuer` a token's. */
-export async function createAinraLinkCheck({ directory, roots, freshness = "F2", now = () => Math.floor(Date.now() / 1000), minEpoch = 0 } = {}) {
+export async function createAinraLinkCheck(given = {}) {
+  const g = settingsOf("createAinraLinkCheck", given), { directory, roots } = g, minEpoch = g.minEpoch ?? 0;
+  const freshness = freshnessClass("createAinraLinkCheck", g.freshness), now = aFunction("createAinraLinkCheck", "now", g.now) ?? (() => Math.floor(Date.now() / 1000));
   if (!["F1", "F2", "F3"].includes(freshness)) throw new Error(`createAinraLinkCheck: freshness must be F1, F2 or F3, not ${freshness}`);
   if (!engineReady()) throw new Error("@ainra/edge: call initAinra(wasm) before creating a link check");
   await engineReady();

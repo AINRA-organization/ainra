@@ -16,6 +16,7 @@ import {
   type PresentationBundle, type RequestBody, type HeldPassport, type Verdict, type VerdictEvent, type PresentationReason, type DecisionLog,
 } from "@ainra/sdk";
 import { createHash } from "node:crypto";
+import { settingsOf, yesNo, wholeNumber, aFunction, someText, withFunctions, aVerifier } from "./settings.js";
 import { watchPassport, createWatch, shareSource, holdResponse, canHold, turn, type StreamOptions, type Watch } from "./stream.js";
 
 export {
@@ -46,7 +47,7 @@ export interface PresentationStore {
  *  Bounded because whoever can mint valid bundles can otherwise fill it; eviction costs them nothing but costs an
  *  honest client one re-send, which is the right way round. One process only — behind several, share a store. */
 export function createPresentationStore(opts: { max?: number } = {}): PresentationStore {
-  const max = Math.max(1, opts.max ?? 1024);
+  const max = wholeNumber("createPresentationStore", "max", settingsOf("createPresentationStore", opts).max, 1, "bundles") ?? 1024;
   const m = new Map<string, { stable: Record<string, unknown>; exp: number }>();
   return {
     get(ref, now) {
@@ -158,6 +159,40 @@ function checkBinding(
   return r.ok ? null : r.reason;
 }
 
+/** A gate's settings as they are used: read once, each of its kind (./settings.ts). `checkRequest` reads them at each
+ *  call, for it has no start of its own. */
+function gateSettings(where: string, given: unknown): GateOptions & { binding?: RequestBinding; pop?: string; requireSignature: boolean } {
+  const g = settingsOf(where, given);
+  const requireSignature = yesNo(where, "requireSignature", g.requireSignature, false);
+  const seenNonce = aFunction<(nonce: string) => boolean>(where, "seenNonce", g.seenNonce);
+  if (seenNonce && !requireSignature)
+    throw new Error(`${where}: seenNonce is given and requireSignature is not true. A nonce is read only from a signed request, so nothing would ever ask seenNonce. Set requireSignature to true, or take seenNonce out.`);
+  return {
+    ...(g as GateOptions & { binding?: RequestBinding; pop?: string }),
+    now: aFunction<() => number>(where, "now", g.now),
+    header: someText(where, "header", g.header),
+    popHeader: someText(where, "popHeader", g.popHeader),
+    onDeny: aFunction<(reason: string) => void>(where, "onDeny", g.onDeny),
+    requireSignature,
+    seenNonce,
+    store: withFunctions<PresentationStore>(where, "store", g.store, ["get", "put"]),
+    decisions: withFunctions<DecisionLog>(where, "decisions", g.decisions, ["record"]),
+    streams: streamSettings(where, g.streams, true),
+  };
+}
+/** `streams`, for a gate that cuts open answers. The passport gate asks `source` itself; the link gate has its own. */
+function streamSettings(where: string, given: unknown, ownSource: boolean): StreamOptions | undefined {
+  if (given === undefined || given === null) return undefined;
+  const s = settingsOf(`${where}: streams`, given);
+  const source = aFunction<StreamOptions["source"]>(where, "streams.source", s.source);
+  if (ownSource && !source) throw new Error(`${where}: streams.source must be a function that fetches the newest status publication. nothing was given.`);
+  return {
+    ...(s as object), source, everyMs: wholeNumber(where, "streams.everyMs", s.everyMs, 1, "milliseconds"),
+    onCut: aFunction<(reason: string) => void>(where, "streams.onCut", s.onCut),
+  } as StreamOptions;
+}
+
+
 /** Verify one presentation bundle. FAIL CLOSED: anything that isn't a bundle that verifies VALID → `allow:false`.
  * Never throws. `bundle` may be a decoded object or a base64url-of-JSON string (what a header carries). */
 export function checkRequest(
@@ -165,7 +200,7 @@ export function checkRequest(
   bundle: unknown,
   opts: GateOptions & { binding?: RequestBinding; pop?: string } = {},
 ): GateResult {
-  return judgeRequest(verifier, bundle, opts);
+  return judgeRequest(verifier, bundle, gateSettings("checkRequest", opts));
 }
 
 /** `checkRequest`, handing back the presentation it read as well (`seen`), which a stream is watched by. */
@@ -396,7 +431,9 @@ function currentOf(v: CurrentVerifier): Verifier {
  * app.use("/agent", ainraGate(verifier));   // every /agent request must carry a valid passport
  * ```
  */
-export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
+export function ainraGate(verifier: CurrentVerifier, given: GateOptions = {}) {
+  aVerifier("ainraGate", verifier);
+  const opts = gateSettings("ainraGate", given); // read once: every line below reads this copy
   const header = (opts.header ?? "x-ainra-passport").toLowerCase();
   const popHeader = (opts.popHeader ?? POP_HEADER).toLowerCase();
   const source = opts.streams && shareSource(opts.streams.source);
@@ -405,7 +442,7 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
     const popRaw = oneField(req.headers[popHeader]);
     // A signed request whose body the gate cannot see is refused, not checked as if it had none: a signature captured
     // on a bodyless request would otherwise pass with any body attached (2026-11-07 review).
-    const blind = opts.requireSignature === true && !surely(() => !bodyUnseen(req));
+    const blind = opts.requireSignature && !surely(() => !bodyUnseen(req));
     let bundle: PresentationBundle | undefined, held: HeldPassport | undefined;
     const by = currentOf(verifier); // asked once: the open answer below is held by the verifier that judged it
     const unreadable = (): GateResult =>
@@ -466,7 +503,13 @@ export function ainraGate(verifier: CurrentVerifier, opts: GateOptions = {}) {
  * app.use("/agent", ainraGate(verifier, { store, requireSignature: true, seenNonce }));
  * ```
  */
-export function ainraPrime(verifier: CurrentVerifier, opts: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
+export function ainraPrime(verifier: CurrentVerifier, given: { store: PresentationStore; now?: () => number; onDeny?: (reason: string) => void }) {
+  aVerifier("ainraPrime", verifier);
+  const g = settingsOf("ainraPrime", given), store = withFunctions<PresentationStore>("ainraPrime", "store", g.store, ["get", "put"]);
+  if (!store) throw new Error("ainraPrime: store must be an object with get() and put(), the one the gate is given too. nothing was given.");
+  const opts = {
+    store, now: aFunction<() => number>("ainraPrime", "now", g.now), onDeny: aFunction<(reason: string) => void>("ainraPrime", "onDeny", g.onDeny),
+  };
   return (req: ReqLike, res: ResLike): void => {
     const now = (opts.now ?? (() => Math.floor(Date.now() / 1000)))();
     // The bytes as they were sent, where there are any: a body parser in front may take for JSON what no gate does.
@@ -532,7 +575,17 @@ export interface VerifiedToken { key: Uint8Array; issuer: string }
  * With `verifiedToken` (D-110) the key is an issuer's, and a pass means the ISSUER has an accountable operator and is
  * not revoked (`req.ainraLink.issuer` names it). It says nothing about the agent the token names.
  */
-export function ainraLinkGate(verifier: CurrentVerifier, opts: LinkGateOptions) {
+export function ainraLinkGate(verifier: CurrentVerifier, given: LinkGateOptions) {
+  aVerifier("ainraLinkGate", verifier);
+  const g = settingsOf("ainraLinkGate", given), fn = <T,>(name: string) => aFunction<T>("ainraLinkGate", name, g[name]);
+  const opts: LinkGateOptions = {
+    ...(g as unknown as LinkGateOptions),
+    verifiedKey: fn("verifiedKey"), verifiedToken: fn("verifiedToken"), source: fn<LinkGateOptions["source"]>("source") as LinkGateOptions["source"],
+    capability: fn("capability"), now: fn("now"), onDeny: fn("onDeny"),
+    decisions: withFunctions<DecisionLog>("ainraLinkGate", "decisions", g.decisions, ["record"]),
+    streams: streamSettings("ainraLinkGate", g.streams, false),
+  };
+  if (!opts.source) throw new Error("ainraLinkGate: source must be a function that returns the registrar's link index and its status publication. nothing was given.");
   if (!opts.verifiedKey === !opts.verifiedToken) throw new Error("ainraLinkGate: give verifiedKey or verifiedToken, one of them");
   const clock = opts.now ?? (() => Math.floor(Date.now() / 1000));
   const again = opts.streams && shareSource(() => opts.source());

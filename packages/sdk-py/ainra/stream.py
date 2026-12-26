@@ -51,8 +51,11 @@ class Streams:
     on_cut: Callable[[str], Any] | None = None
 
     def __post_init__(self) -> None:
-        if not (isinstance(self.every, (int, float)) and 0 < self.every < float("inf")):
+        if isinstance(self.every, bool) or not (isinstance(self.every, (int, float)) and 0 < self.every < float("inf")):
             raise ValueError("ainra: every must be a positive number of seconds")
+        for name in ("source", "on_cut"):
+            if getattr(self, name) is not None and not callable(getattr(self, name)):
+                raise ValueError(f"Streams: {name} must be a function. {type(getattr(self, name)).__name__} was given.")
 
 
 class Watch:

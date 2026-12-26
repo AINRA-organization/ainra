@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 
+from . import _settings as S
 from . import reasons as R
 from ._b64 import decode as b64d
 from ._b64 import decode_fixed as b64f
@@ -195,12 +196,14 @@ class Verifier:
         self._revoked = list(revoked_delegates or [])
         #: This verifier's OWN audience (ADR-019). Empty string is the fail-closed default: a service that has
         #: not said who it is cannot be the intended recipient of anything, so it accepts no instance credential.
-        self._audience = str(audience or "")
+        audience, freshness, currency, unauthenticated_status, policy = S.verifier_settings(
+            "Verifier", audience, freshness, currency, unauthenticated_status, policy)
+        self._audience = audience
         #: This verifier's OWN status-freshness policy (F1 30s / F2 5min / F3 24h). Default F2, matching the TS
         #: SDK. A presenter must never choose this: the class bounds how long a genuine but SUPERSEDED status
         #: snapshot stays acceptable, so letting the bundle pick it lets a holder of a pre-revocation snapshot
         #: stretch the revocation window from 30 seconds to 24 hours.
-        self._freshness = str(freshness or "F2")
+        self._freshness = freshness
         #: True when these anchors came from an authenticated directory (`from_directory`).
         self._anchors_authenticated = False
         #: D-020 status authentication is MANDATORY unless the caller turned it off by name (D-075). A registrar
@@ -215,12 +218,12 @@ class Verifier:
         self._status_mandatory = not unauthenticated_status
         #: D-021 currency mode (opt-in, stateful): require a fresh head bound to the presented list, and refuse a
         #: lower ``seq`` than this verifier has seen per status URI. Off by default, as in the TS SDK.
-        self._currency = bool(currency)
+        self._currency = currency
         self._seq_seen: dict = {}
         #: D-100 — this gate's own policy: ``{"deny": [...], "max_directory_age_s": n}``, both optional. It can only
         #: turn ``valid`` into ``denied_by_policy``. ``max_directory_age_s`` is off unless set, so an offline gate keeps
         #: working on the directory it holds.
-        self._policy = dict(policy or {})
+        self._policy = policy
         self._directory_issued_at = 0
 
     @classmethod
@@ -240,6 +243,8 @@ class Verifier:
         and the entries are sorted + unique — with no authentic directory, no
         registrar is trusted.
         """
+        # first: a wrong setting is wrong under any directory
+        S.verifier_settings("Verifier.from_directory", audience, freshness, currency, None, policy)
         res = verify_directory(
             {"directory": directory, "root_ed25519": root_ed25519, "root_slh": root_slh}
         )
