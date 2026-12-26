@@ -129,7 +129,8 @@ if (!Array.isArray(body.challenge_verdicts)) {
   } else if (judged.answered !== judged.count) {
     fail(`the result answers ${judged.answered} cases and we minted ${judged.count}`);
   } else if (!judged.ok) {
-    fail(`${judged.wrong.length} of ${judged.count} cases answered WRONG. The list is for you, not for the sender: a second try is a new challenge.`);
+    fail(`${judged.wrong.length} of ${judged.count} cases answered WRONG. The list below is for you. Do not send it back.`);
+    console.error("      This challenge is used up. A second try needs a new one: another result checked against this answer key is a second guess.");
     for (const i of judged.wrong) console.error(`      ${label(i)}: they say ${JSON.stringify(body.challenge_verdicts[i])}, the answer key says ${expected[i]}`);
     const checks = new Set(judged.wrong.map((i) => secret.checks?.[i]));
     if (checks.size === 1 && checks.has("log-name"))

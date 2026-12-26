@@ -50,7 +50,7 @@ node kits/verifier/check-attestation.mjs --attestation <their-file> \
 For every case their answer has to let in what your answer key lets in and refuse what it refuses, over exactly the
 files you minted. A result without answers, with one wrong answer, for another challenge, of the first kind, or edited
 after it was signed is **refused with the reason and writes no evidence**. A pass writes `evidence/verifier/alice.json`.
-It holds their signed result, your verdict and a *hash* of the answer key, and **never the key**.
+It holds their signed result, your verdict and a *hash* of the answer key. The key itself is **never** in it.
 
 **When a result is refused,** the collector lists the wrong cases and the check each of them asks. That list is for
 you. Don't send it back, because it tells a guesser where to look. Tell the person that it failed and find out why

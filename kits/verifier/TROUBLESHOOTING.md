@@ -52,8 +52,8 @@ or a file that was changed (an editor that reformats JSON is enough). Get the fo
 and exactly the `case-NN.json` files that `challenge.json` lists.
 
 ### 10. Times
-The kit decides each case at the clock written into that case (`now`), and never at your wall clock, so the time on
-your machine does not matter. If you check files of your **own** in place of the samples, pass `--now $(date +%s)`.
+The kit decides each case at the clock written into that case (`now`), so the time on your machine does not matter.
+If you check files of your **own** in place of the samples, pass `--now $(date +%s)`.
 
 ### 11. `the verifier gave no readable answer for N of K cases` (only with `--impl`)
 Your command has to print one line for each case it reads: the case's `name`, a tab, and the result as JSON
