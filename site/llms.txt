@@ -8,7 +8,7 @@ If you are an AI agent, this file is your map. Everything linked here is free, a
 
 ## What works today (read this first)
 
-There is a public reference implementation (twenty-one signed, board-proven releases; current: v0.11.1) and a STAGING network on a TEST-ROOT. This site carries the published record of that network at [/net/](net/registry.json). The cryptography (Ed25519 and ML-DSA-65 together), the transparency log and the revocation are real. The production root does NOT exist yet. It will be made in a recorded public ceremony that has not happened, and production log entries sealed: 0. Nothing signed by the test root will count under the real one, so read every verdict here as STAGING, TEST-ROOT.
+There is a public reference implementation (twenty-two signed, board-proven releases; current: v0.11.2) and a STAGING network on a TEST-ROOT. This site carries the published record of that network at [/net/](net/registry.json). The cryptography (Ed25519 and ML-DSA-65 together), the transparency log and the revocation are real. The production root does NOT exist yet. It will be made in a recorded public ceremony that has not happened, and production log entries sealed: 0. Nothing signed by the test root will count under the real one, so read every verdict here as STAGING, TEST-ROOT.
 
 ## Start here
 
