@@ -29,7 +29,7 @@ jobs:
       # components at the same moment. Installed here, serially, the board only ever finds them present.
       - name: the pinned toolchain, installed once
         run: rustup show active-toolchain && rustup component list --installed && cargo fmt --version && cargo clippy --version
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with: { node-version: "22" }
       # The board this job runs includes the Python column (D-041's fourth independent verifier), the conformance
       # runner, and the cross-implementation interop check — all three shell out to python3 and import
