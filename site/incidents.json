@@ -391,7 +391,10 @@
       "opened": "2026-12-26",
       "disclosed": "2026-12-27",
       "fixed": "2026-12-27",
-      "released": null,
+      "released": {
+        "version": "0.10.5",
+        "date": "2026-12-27"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a gate's setting written as text switched a check off"
@@ -405,7 +408,10 @@
       "opened": "2026-12-26",
       "disclosed": "2026-12-27",
       "fixed": "2026-12-27",
-      "released": null,
+      "released": {
+        "version": "0.10.5",
+        "date": "2026-12-27"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a check without a time said yes to a passport that had ended"
