@@ -1,13 +1,13 @@
 {
-  "published_at": 1798055397,
-  "published_at_iso": "2026-12-23T19:49:57Z",
+  "published_at": 1798376216,
+  "published_at_iso": "2026-12-27T12:56:56Z",
   "network": "staging",
   "root": "test-root",
   "clock": "wall",
   "note": "When this copy of the read contract was taken from the network. The network keeps real time: generated_window.verified_at is when the network last published its record, at or before this.",
   "sha256": {
-    "index.json": "f94069dee2aedc58f613830744d2d0ef11cfecb56017881473848e77d99165ff",
-    "registry.json": "0f75be0d881a150595b358e06e9986dbf06efa10ab32c693818ba217869dab7c",
+    "index.json": "f6c5d2df3a8c529a88a3b3d6ba18739ab00c15122f63e053f9af8febb36423f8",
+    "registry.json": "d6b81a6138c900df31edfc7dc32994b364ee5304d69e7172c9b97e042a1a8205",
     "directory.json": "8ce26acd5e3e546e774d391cee9916b84e0e4aa79d2b84192e6b18970dc519ec",
     "roots.json": "b7de9f94d7785538fc08efb23a12c79fe754b00b22117fc3bd53007ca4c32c96"
   }
