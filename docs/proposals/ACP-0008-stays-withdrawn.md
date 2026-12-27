@@ -8,7 +8,7 @@ Kind:     soft
 Status:   Open
 Created:  2026-12-25
 Author:   the operator
-Decision: (none yet; open for comment for 14 days from the day it is published on main, and both dates are entered here on that day)
+Decision: (none yet; comments until 2027-01-10, 14 days from its publication on 27 December 2026)
 ```
 
 ## What is true today
