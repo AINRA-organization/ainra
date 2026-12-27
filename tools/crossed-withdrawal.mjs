@@ -137,7 +137,7 @@ if (argv[0] === "--verifier") {
 // ══ the run ═══════════════════════════════════════════════════════════════════════════════════════════════════════
 let bad = 0;
 const ok = (m) => console.log(`  ok    ${m}`);
-const fail = (m) => { console.error(`  ✗     ${m}`); bad = 1; };
+const failed = [], fail = (m) => { console.error(`  ✗     ${m}`); failed.push(m); bad = 1; };
 const step = (m) => console.log(`\n${m}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((res) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -304,6 +304,7 @@ step("10 · the record: every answer of rounds 1 and 2, signed and chained by th
 }
 if (keep) console.log(`\n  kept  ${dir}  (decisions.jsonl, verifier.pub, egress.log, mirror/, trust/)`);
 
+if (bad) console.log(`\n${failed.map((m) => `  ✗     ${m}`).join("\n")}`);   // once more: a board keeps only the end of a log
 console.log(bad ? "\nCROSSED-WITHDRAWAL FAILED"
   : `\nCROSSED-WITHDRAWAL OK: two issuers under one TEST root, one verifier with ${nsWorks ? "no network" : "no connection of its own"}; issuer A's withdrawal refused its agent and left issuer B's allowed`);
 process.exit(bad);

@@ -108,7 +108,9 @@ function battery(consumer) {
 }
 
 if (process.argv.includes("--negative")) {
-  const src = readFileSync(ROOT + "tools/declaration.mjs", "utf8");
+  // The copies stand in another folder, so what the declaration takes from its neighbours is named by its full address.
+  const src = readFileSync(ROOT + "tools/declaration.mjs", "utf8")
+    .replace(/(\bfrom\s+")(\.{1,2}\/[^"]+)(")/g, (_, a, rel, z) => a + new URL(rel, new URL("./tools/", new URL("../", import.meta.url))).href + z);
   // [what is broken, the exact text replaced, its replacement, the words the one failure must contain]
   const PLANTS = [
     ["reads the report's top level, not its body (the historical bug)", "const b = rep.body ?? rep;", "const b = rep;", "NOT ingested"],
