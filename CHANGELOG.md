@@ -699,6 +699,133 @@ Versions 0.10.2 → 0.11.0 in the five packages.
   section on naming collisions counts three drafts and the product.
 - Not a sweep: the counts stay the August floor.
 
+## [0.10.5] — 2026-12-27
+
+The release commit; its board is `docs/releases/v0.10.5-board.md`. A security release for the 0.10 line
+(incidents INC-2026-024 and INC-2026-025, HIGH), beside 0.11.2, published to npm (under the tag `line-0.10`, so
+`latest` stays on 0.11) and PyPI from the tag on the operator's instruction. It carries the two security fixes of
+0.11.2 and nothing else. Each needs a mistake in a service's own code before anybody can use it:
+- **a gate's setting written as text switched a check off** (D-148): with `requireSignature: "true"` or `1` the Node
+  gate asked for a signature and skipped the look at the body. Our documentation says `true`, and we know nobody who
+  writes it otherwise. A gate now reads every setting once at its start, and a wrong one stops the start. The
+  command `ainra verify-request` does the same with its flags.
+- **a check without a time said yes to a passport that had ended** (D-149): `verify` with the time left out, and a
+  gate whose clock answers with a promise. Every example of these packages passes the time. A time that is no number
+  is refused now.
+- **what they do not do:** a setting of the right kind is taken as written, and so is a time that is a number and
+  wrong. In the packages of this line a name that is not known still passes.
+- No reason is new, no test vector changes, and a gate whose settings were right answers as before. A service whose
+  settings were wrong does not start after the upgrade until they are put right.
+
+The post-mortems are in `SECURITY.md`. Versions 0.10.4 → 0.10.5 in the five packages.
+
+### Security: a gate's setting written as text switched a check off
+
+- In the Node gate (`@ainra/middleware`) `requireSignature: "true"`, which is what a text file or an environment
+  variable gives, or `1`, asked for a signature and skipped the look at the body. A request that an agent had signed
+  without a body was let in with a body somebody else sent behind it (INC-2026-024, HIGH, D-148). In 0.11.1 and 0.10.4
+  that also takes HTTP/2 and a body parser in front of the gate that keeps no original of the body; over HTTP/1.1 they
+  refuse it. 0.10.2 and 0.9.1 let it in over HTTP/1.1 too. With `true` 0.11.1 and 0.10.4 refuse it; up to 0.10.2 a body
+  could pass over HTTP/2 with `true` as well (INC-2026-020). Whoever uses it has to hold a request that the agent signed
+  without a body, while it is fresh. The documentation, our examples and the TypeScript types say `true`; plain
+  JavaScript takes anything. We know nobody who writes it so.
+- Other settings were taken without a word as well. A deny entry that can match nothing (`REGISTRAR-07`,
+  `ainra:registrar-07:acme`, one ending in `*`) denied nobody. A limit that is no number (the edge's `maxBodyBytes:
+  "1mb"`, a store with `max: NaN`) limited nothing, and the edge's `createStore({ max: -1 })` never came back from its
+  first `put`. In Python `unauthenticated_status="false"`, a setting for test files, switched the check of the status
+  list off for a registrar whose status key the verifier did not have. The command `ainra verify-request` passed over
+  `--max-directory-age 3600s`, `--now tomorrow`, a `--deny` entry of that kind and any flag it did not know.
+- Every setting of a gate, a verifier and a store is now read from your object one time, when it is made, and every
+  later line reads that copy. A yes or a no is exactly `true` or `false`. A limit is a whole number in its range. The
+  freshness class is `F1`, `F2` or `F3`. A deny entry is a registrar id, a lineage or an exact name, in lower case, as
+  the gate compares them. A policy is a plain object. Anything else stops the start with a sentence that names the
+  setting, what was given and what is taken. `ainra verify-request` does the same with its flags, with exit 2, before it
+  reads a file.
+- In 0.11.2 a name the gate does not know stops the start too, and the sentence lists the names it knows. The packages
+  of 0.10.5 do not have this.
+- **What it does not do.** It checks what kind of thing a setting is, and cannot know what you meant: `requireSignature:
+  false` is taken as written. A name that is not known still passes in the places we know: `createDecisionLog`,
+  `createDirectoryHolder`, `verifyPresentation`, `verifyWimseRequest`, the MCP tool `ainra_verify`, the pilot's flags
+  and the other commands of `ainra`. The packages of 0.10.5 check no names, apart from what Python itself refuses.
+
+**What changes for you.** Nothing, if your settings were written as the documentation has them. If one was wrong, the
+gate or the verifier is not made, and the error says which setting, what it was given and what it takes:
+
+| You wrote | It used to | Now it stops, and says |
+|---|---|---|
+| `requireSignature: "true"` or `1` (Node) | ask for a signature and skip the look at the body | `ainraGate: requireSignature must be true or false. "true" (text) was given.` |
+| `requireSignature: 0`, `""` or `null`; Python `require_signature=0` or `None` | run without signatures | the same sentence |
+| Python `require_signature="false"` | ask for signatures | `AinraGate: require_signature must be True or False.` |
+| Python `unauthenticated_status="false"` | switch the check of the status list off where the status key was missing | `Verifier: unauthenticated_status must be True or False.` |
+| `currency: "false"` | switch currency on | `currency must be true or false.` |
+| a deny entry such as `REGISTRAR-07`, `ainra:registrar-07:acme`, `acme:billing`, one ending in `*`, an empty one, a hole in the list | deny nobody | `policy.deny[0] is "REGISTRAR-07" (text), and that can match no passport`, with the three forms an entry has |
+| a policy that is a `Map`; in the SDK, one that is `null` | be no policy at all; refuse every passport | `policy must be a plain object` |
+| a limit as text or `NaN`: the edge's `maxBodyBytes: "1mb"` and `maxPrimeBytes`, `maxDirectoryAgeS: "3600"`, a store's `max: "2"`, Python `max_body="1mb"` | limit nothing, work by accident, or fail at the first request | for a store: `max must be a whole number of bundles, 1 or more.` |
+| a store with `max: 0` | keep one bundle, or none at the edge | `max must be a whole number of bundles, 1 or more.` |
+| the edge's `createStore({ max: -1 })` | never come back from its first `put` | the same sentence |
+| the edge's `maxBodyBytes: null` | refuse every body | `maxBodyBytes must be a whole number of bytes, 0 or more.` |
+| freshness `"f1"` or `"F9"` in the SDK and in Python, `null` in the SDK (the edge gate stopped already) | refuse every passport as stale | `freshness must be "F1", "F2" or "F3".` |
+| the policy where the audience stands, `fromDirectoryB64(d, ed, slh, "F2", false, { deny })` | run with no policy | `audience must be text` |
+| `seenNonce` without `requireSignature: true` | never be asked | `seenNonce is given and requireSignature is not true` |
+| a gate given no verifier (`Verifier.fromDirectory` answered `null`), or a promise of one | fail at the first request | `the verifier must be a Verifier` |
+| `ainraPrime` without a store | fail at the first request | `store must be an object with get() and put()` |
+| Python `ainra_gate(...)` with a wrong setting | take it without a word, or fail when the app was built if the name was unknown | stops where the gate is described |
+| `ainra verify-request --max-directory-age 3600s` | leave the directory's age without a limit | exit 2: `--max-directory-age must be a whole number of seconds.` |
+| `ainra verify-request --now tomorrow` | read the machine's clock | exit 2: `--now must be a whole number of seconds.` |
+| `ainra verify-request --deny REGISTRAR-07`, or a flag it does not know | deny nobody; not look at the flag | exit 2, and names it |
+
+What still works as it did: a setting that is left out or `undefined`; `null` for something a gate holds or calls, such
+as a store, a log or a function, and for the `max` of a store or a nonce cache; Python's `None`, except for a yes or a
+no and for `prime_path`; the edge's `maxBodyBytes: 0`, which takes no body at all; and a bare label such as `acme` as a
+deny entry, because by the grammar it is a registrar id.
+
+`checkRequest` has no start of its own. It reads its settings at each call and throws on a wrong one. No passport makes
+it throw.
+
+To find out before you upgrade a service, install 0.10.5 in a test, make your verifier and your gate there with your
+real settings, and call `verify` once with your real clock. If the gate is made and a good passport verifies, nothing
+changes for you. The version you run now makes nearly every wrong gate without a word, so a test of it shows nothing.
+
+### Security: a check without a time said yes to a passport that had ended
+
+- `verifier.verify(bundle, now)` in `@ainra/sdk` holds every window to the time it is given. When that time was no
+  number, each comparison answered "no", so nothing had ended and nothing was stale (INC-2026-025, HIGH, D-149). With
+  the time left out, `NaN`, text that is no number or a promise, a passport that ended ten years ago was valid. A status
+  list from before a revocation counted, so a revoked agent could go on with it. `ainraGate` did the same when it was
+  given a clock that answers with a promise (`now: async () => ...`). 0.11.1, 0.10.4, 0.10.2, 0.9.1 and 0.7.0 all do it,
+  and the source of the releases before them has the same comparisons, back to 0.2.0. Told the right time, each of them
+  refuses.
+- It touches a service whose own code calls `verify` and leaves the time out, or gives a gate such a clock. Plain
+  JavaScript allows the first and TypeScript does not. A service that follows our pages is not touched: every example of
+  these packages passes the time, and a gate that is given no clock reads the machine's.
+- A time is now a finite number of seconds, 0 or more. With anything else `verify`, `verifyLink`, `verifyHeadReceipt`
+  and `applyGatePolicy` answer `invalid` with the reason `schema_violation`, and `verifyPresentation` and
+  `verifyWimseRequest` answer `presentation_stale`, also for a greatest age that is no number. The verifier says once on
+  the error stream that the refusal is about its own clock. No reason is new, and `verify` still never throws. The
+  Python package refuses `nan` in the same way.
+- A gate asks its clock once when it is made, and is not made if that gives no number. If the clock gives none later,
+  the gate refuses that request.
+- Two things beside the packages had the same mistake. `provePersonhood` in `kits/personhood` took a binding of any age
+  when its clock was left out, and answers `binding_stale` now. `ainra verify` and `ainra list` check a trial registrar,
+  made with `ainra init`, for 21 April 2026 when no `--now` is given, and did not say so. They say it now, and a `--now`
+  that is no whole number stops the command with exit 2.
+- `renewalDue` said "there is time" to a clock that is no number, and says "due" now.
+- **What it does not do.** A wrong time that is a number is taken as it is: a clock that runs an hour behind can let a
+  passport in for an hour after it ended.
+
+**What changes for you.** Nothing, if you pass the time as a number:
+
+| You wrote | It used to | Now |
+|---|---|---|
+| `verify(bundle)` with no time, or with `NaN`, text that is no number or a promise | pass every question about time: an ended passport and an old status list counted | refuses: `schema_violation` |
+| `verify(bundle, "1798300000")`, the time as text, or a `Date` | work by accident; refuse every passport as `expired` | refuses: `schema_violation` |
+| a gate with `now: async () => ...` | let a passport in that had ended | no gate is made: `now() must give the time in seconds, a number` |
+| `verifyPresentation` with `maxAgeSecs: "5m"` or `NaN` | have no limit | refuses: `presentation_stale` |
+| Python `verify(bundle, float("nan"))` | say `valid` | refuses: `schema_violation` |
+
+If a call of yours left the time out, it refuses every passport after the upgrade until you pass
+`Math.floor(Date.now() / 1000)`.
+
 ## [0.10.4] — 2026-12-26
 
 The release commit; its board is `docs/releases/v0.10.4-board.md`. A security release for the 0.10 line (incident

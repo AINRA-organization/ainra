@@ -409,7 +409,7 @@ fix finds such a history. Only outside witnesses would, whose signatures a gate 
 your setup changes. If you wrote a verifier of your own, run the test vectors again. If you run a registrar with
 software of your own, see that it signs its checkpoints as `ainra-log/` and your registrar id.
 
-## Post-mortem: a gate's setting written as text switched a check off (INC-2026-024, D-148, fixed in 0.11.2)
+## Post-mortem: a gate's setting written as text switched a check off (INC-2026-024, D-148, fixed in 0.11.2 and 0.10.5)
 
 **What was wrong.** `ainraGate` in `@ainra/middleware` has a setting, `requireSignature`. With it the gate asks that
 each request is signed by the running copy of the agent, and it refuses a signed request whose body it was not shown,
@@ -459,12 +459,14 @@ the pilot's flags and the other commands of `ainra`. The packages of 0.10.5 chec
 itself refuses.
 
 **What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge`, `@ainra/sdk` and the Python package `ainra` to
-0.11.2. Before you upgrade a service, install 0.11.2 in a test and make your gate there with the settings you run. If it
-is made, nothing changes for you. If it is not, the sentence says which setting to put right, and the change log has the
-table. Until you have upgraded, write `requireSignature` as `true`, and turn a value from a file or from the environment
-into a yes or a no before you pass it on. Up to 0.10.2 that is not enough over HTTP/2 (INC-2026-020), so upgrade.
+0.11.2, or to 0.10.5 if you stay on the 0.10 line (advisory
+[GHSA-x545-m3c3-v9wq](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-x545-m3c3-v9wq)). Before you
+upgrade a service, install 0.11.2 in a test and make your gate there with the settings you run. If it is made, nothing
+changes for you. If it is not, the sentence says which setting to put right, and the change log has the table. Until you
+have upgraded, write `requireSignature` as `true`, and turn a value from a file or from the environment into a yes or a
+no before you pass it on. Up to 0.10.2 that is not enough over HTTP/2 (INC-2026-020), so upgrade.
 
-## Post-mortem: a check without a time said yes to a passport that had ended (INC-2026-025, D-149, fixed in 0.11.2)
+## Post-mortem: a check without a time said yes to a passport that had ended (INC-2026-025, D-149, fixed in 0.11.2 and 0.10.5)
 
 **What was wrong.** `verifier.verify(bundle, now)` in `@ainra/sdk` takes the time as its second argument. Every question
 about time is a comparison with it: has the passport ended, is the status list fresh enough, is a signed request too
@@ -504,10 +506,12 @@ passport in for an hour after it ended. And the reason does not say whose fault 
 also what a malformed passport gets, and only the line on the error stream tells the two apart.
 
 **What you should do.** Upgrade `@ainra/sdk`, `@ainra/middleware`, `@ainra/edge`, `@ainra/mcp` and the Python package
-`ainra` to 0.11.2. Look at every place where your own code calls `verify`: the second argument is the time in seconds, a
-number, as `Math.floor(Date.now() / 1000)` is. If you give a gate a clock, it must answer with that number and not with
-a promise. After the upgrade a call without a time is refused, so a service that had the mistake refuses every passport
-until the time is passed.
+`ainra` to 0.11.2, or to 0.10.5 if you stay on the 0.10 line (advisory
+[GHSA-84j4-vp24-gppg](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-84j4-vp24-gppg)). Look at
+every place where your own code calls `verify`: the second argument is the time in seconds, a number, as
+`Math.floor(Date.now() / 1000)` is. If you give a gate a clock, it must answer with that number and not with a promise.
+After the upgrade a call without a time is refused, so a service that had the mistake refuses every passport until the
+time is passed.
 
 ## Post-mortem: the reference CLI said VALID for a switched-off agent (INC-2026-026, D-150, fixed in reference CLI 0.4.1)
 

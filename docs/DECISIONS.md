@@ -5273,7 +5273,7 @@ made, and with `true` it is refused.
 *Not changed:* a passport, a directory, a status list, the frozen reasons, P1–P6, and every answer of a gate whose
 settings were right.
 
-*Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-024); released in 0.11.2. 0.10.5 brings it to the 0.10 line.
+*Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-024); released in 0.11.2 and 0.10.5.
 
 ## D-149 — A check is held to a time, and a time that is no number refuses
 
@@ -5339,7 +5339,7 @@ and to twelve things that are no time. On the code of 0.11.1 they fail.
 *Not changed:* a passport, a directory, a status list, the frozen reasons, P1–P6, and every answer of a check that was
 given the time.
 
-*Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-025); released in 0.11.2. 0.10.5 brings it to the 0.10 line.
+*Status:* ACCEPTED 2026-12-26, a security fix (INC-2026-025); released in 0.11.2 and 0.10.5.
 
 ## D-150 — The reference CLI takes no file for more than it is, and a copy's passport holds only as `verify` says
 
