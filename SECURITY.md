@@ -461,10 +461,10 @@ itself refuses.
 **What you should do.** Upgrade `@ainra/middleware`, `@ainra/edge`, `@ainra/sdk` and the Python package `ainra` to
 0.11.2, or to 0.10.5 if you stay on the 0.10 line (advisory
 [GHSA-x545-m3c3-v9wq](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-x545-m3c3-v9wq)). Before you
-upgrade a service, install that version in a test and make your gate there with the settings you run. If it is made, nothing
-changes for you. If it is not, the sentence says which setting to put right, and the change log has the table. Until you
-have upgraded, write `requireSignature` as `true`, and turn a value from a file or from the environment into a yes or a
-no before you pass it on. Up to 0.10.2 that is not enough over HTTP/2 (INC-2026-020), so upgrade.
+upgrade a service, install that version in a test and make your gate there with the settings you run. If it is made,
+nothing changes for you. If it is not, the sentence says which setting to put right, and the change log has the table.
+Until you have upgraded, write `requireSignature` as `true`, and turn a value from a file or from the environment into a
+yes or a no before you pass it on. Up to 0.10.2 that is not enough over HTTP/2 (INC-2026-020), so upgrade.
 
 ## Post-mortem: a check without a time said yes to a passport that had ended (INC-2026-025, D-149, fixed in 0.11.2 and 0.10.5)
 
