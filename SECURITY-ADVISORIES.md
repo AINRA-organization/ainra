@@ -39,8 +39,8 @@ have the feature. The registrar kit and the managed hand-over build `registrar-b
 /decision-head`, transfer doors and ownership doors (`/ownership-open`, `/ownership-contest`) take a body without a
 token in every mode. `witnessd` has the feature only in our home-node and staging builds; the witness kit builds it
 without the feature. No registrar outside the project runs one yet; ours listen only on `127.0.0.1`, and the home
-node's binaries dated from 23 November, before the fix, until it was rebuilt: it has run 0.11.0 since 23 December
-2026. The services image builds `ainra-services` alone, without the feature, and is not affected.
+node's binaries dated from 23 November, before the fix, until it was rebuilt: it ran 0.11.0 from 23 December 2026
+and has run 0.11.2 since 27 December 2026. The services image builds `ainra-services` alone, without the feature, and is not affected.
 
 RUSTSEC-2026-0649 needs a `RawValue` deserialized from a `serde_json::Map`. The advisory states that reading a
 `RawValue` from JSON text, or from a `Value` with `from_value`, is not affected. Our two `RawValue` fields (the
