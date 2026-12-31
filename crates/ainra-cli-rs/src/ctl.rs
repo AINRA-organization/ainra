@@ -602,10 +602,23 @@ fn status(args: &[String]) -> i32 {
     // 7 · memory: nothing goes backwards, and one epoch has one directory.
     let sp = state_path(args);
     let key = format!("{net}#{fp}");
-    let mut state: Value = std::fs::read(&sp)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_else(|| json!({}));
+    // No file is a first look. A file that cannot be read is a memory that is lost, and going on without it would call
+    // whatever stands there today the first thing ever seen (D-151).
+    let lost = |why: String| {
+        eprintln!(
+            "ainra ctl status: the memory in {} {why}. Without it a rollback cannot be seen. To begin anew, take the file away",
+            sp.display()
+        );
+        2
+    };
+    let mut state: Value = match std::fs::read(&sp) {
+        Ok(b) => match serde_json::from_slice(&b) {
+            Ok(v) => v,
+            Err(e) => return lost(format!("is not JSON ({e})")),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
+        Err(e) => return lost(format!("cannot be read ({e})")),
+    };
     let seen = state[&key].clone();
     if seen.is_null() {
         r.info(&format!(
@@ -668,7 +681,15 @@ fn status(args: &[String]) -> i32 {
         if let Some(parent) = sp.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        let _ = std::fs::write(&sp, serde_json::to_string_pretty(&state).unwrap() + "\n");
+        let text = serde_json::to_string_pretty(&state).unwrap() + "\n";
+        if let Err(e) = ainra_services::store::replace_file(&sp, text.as_bytes(), false) {
+            eprintln!(
+                "ainra ctl status: no alarm, and the memory in {} could NOT be written ({e}), so the next run cannot \
+                 compare with this one",
+                sp.display()
+            );
+            return 2;
+        }
         println!("CTL OK — no alarm. Memory moved forward.");
         0
     } else {
