@@ -237,10 +237,11 @@ The question AINRA Link answers: *this key, from any issuer, belongs to an accou
 revoked, checked by anyone, offline.* Each entry below was read on its own published material. None answers that
 question across providers today.
 
-- **IETF OAuth Token Status List** is in the RFC Editor queue (draft-21, 21 June 2026): a signed, compressed bitstring
-  the token itself must point to. The spec "does not mandate specific methods for key resolution and trust
-  management". Keys that carry no status claim, such as signature-agent keys and OAuth clients, are outside it.
-  <https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/>
+- **IETF Token Status List** (**changed 30 December 2026:** published as RFC 10100, Standards Track; it was draft-21 in
+  the RFC Editor queue when this section was written): a signed, compressed bitstring the token itself must point to.
+  The spec "does not mandate specific methods for key resolution and trust management" (§11.3). Keys that carry no
+  status claim, such as signature-agent keys and OAuth clients, are outside it.
+  <https://www.rfc-editor.org/info/rfc10100>
 - **W3C Bitstring Status List** became a Recommendation on 15 May 2025. It sets a minimum of 131,072 entries for herd
   privacy. <https://www.w3.org/TR/vc-bitstring-status-list/>
 - **OpenID Shared Signals, CAEP and RISC** were approved as Final in September 2025. They push events between parties
@@ -262,9 +263,10 @@ question across providers today.
 - **DigiCert AI Trust Manager** (15 September 2026) describes an "AI Passport" connected "to an accountable owner",
   with a kill switch at the source. It names no mechanism, and it is a commercial certificate authority.
   <https://www.digicert.com/news/every-ai-agent-needs-a-kill-switch-digicert-launches-ai-trust-manager>
-- **DNSid** (draft-ihsanullah-dnsid-01, 29 June 2026) is the closest design: a status endpoint that "MUST NOT report
-  ... verified-ACTIVE when current status is unavailable or stale", sitting "beneath" other identity systems. It needs
-  an online check and is run by one domain-registry company. <https://www.ietf.org/archive/id/draft-ihsanullah-dnsid-01.html>
+- **DNSid** (draft-ihsanullah-dnsid-02, 23 December 2026, valid to 26 June 2027; this entry first read -01 of 29 June)
+  is the closest design: a verifier "MUST NOT report a DNSid identity as verified-ACTIVE when current status is
+  unavailable or stale", and it sits "beneath" other identity systems. It needs an online check and is run by one
+  domain-registry company. <https://www.ietf.org/archive/id/draft-ihsanullah-dnsid-02.html>
 - **ANS** (agent name service) revokes through CRL/OCSP with a 300 s TTL; its reference implementation "uses mock
   cryptography" according to an independent review.
   <https://labs.cloudsecurityalliance.org/research/agentic-identity-ans-security-analysis-v1-0/>
@@ -886,6 +888,24 @@ last pass. Not a sweep: the counts above stay the August floor, and items not na
   <https://transparency.ans.godaddy.com/v1/log/checkpoint>
 - **Citation, unchanged.** The OAuth Token Status List is still draft-21 (dated 3 December 2026) and not yet an RFC.
   <https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/>
+
+## Re-checked 31 December 2026 (two citations)
+
+Not a weekly pass: only the two documents below were read again, each at its own source.
+
+- **Citation, changed: the Token Status List is a standard.** RFC 10100, "Token Status List (TSL)", came out on 30
+  December 2026 as a Proposed Standard. We compared it with draft-21, which this project has cited, and with draft-22 of
+  15 December. The field names, the media types, the status values, the examples and the test vectors are the same. One
+  rule reads softer: in the drafts a token whose index lies outside the list "MUST be rejected"; in the RFC the index
+  "MUST be within the bounds" and, if a check fails, the token "SHOULD be rejected" (§8.3). Our verifiers go on refusing
+  it. We gave the RFC's six lists (§4.1, §4.2 and Appendix C) to the Rust core as it stands for the next release, to the
+  TypeScript SDK and to the Python package, and each entry the RFC names came out with its value. That tests how a list
+  is read, and no more. Our verifiers read our own signed form of the list and not the RFC's Status List Token, and a
+  passport uses one bit per entry. <https://www.rfc-editor.org/info/rfc10100>
+- **DNSid, version -02** (`draft-ihsanullah-dnsid-02`, 23 December 2026, two authors, valid to 26 June 2027), in place
+  of -01. The design is the same. New is a limit it states: how a DNS record carries a post-quantum signature "is left
+  to a future revision". Unchanged: "DNSid does not enforce revocation", and whether a verifier compares the status with
+  the log or a witness is up to its own policy. <https://datatracker.ietf.org/doc/draft-ihsanullah-dnsid/>
 
 ## Corrections applied before publishing
 

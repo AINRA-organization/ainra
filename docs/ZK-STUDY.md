@@ -178,9 +178,9 @@ The check C is written as a **circuit**, a program in a restricted form that the
   deltas ([browser engineering blog](https://hacks.mozilla.org/2025/08/crlite-fast-private-and-comprehensive-certificate-revocation-checking-in-firefox/)).
   The underlying paper reports a 6.7 MB package and 26.8 kB per 6-hour delta
   ([ePrint 2025/610](https://eprint.iacr.org/2025/610)); a "every 22 days" figure seen elsewhere is UNCONFIRMED.
-- **IETF Token Status List** -21 is in the RFC Editor queue, Proposed Standard, no RFC number yet
-  ([datatracker](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/)). It concedes that the issuer can
-  infer verifier activity "from request metadata such as IP address".
+- **IETF Token Status List** is [RFC 10100](https://www.rfc-editor.org/info/rfc10100), a Proposed Standard, since
+  30 December 2026. It says that an issuer "may analyze data from the HTTP request to identify the Relying Party, e.g.,
+  through the sender's IP address" (§12.1).
 - **W3C Bitstring Status List** (Recommendation, 15 May 2025) sets a 131,072-entry minimum for herd privacy
   ([W3C REC](https://www.w3.org/TR/vc-bitstring-status-list/)). The EU's blockchain services infrastructure calls
   direct issuer fetches "not recommended"
@@ -388,8 +388,8 @@ with AINRA's rules. The rules, from the repo:
 - **R-OFF:** offline, root-dark verification (`cap.offline`).
 - **R-WIRE:** frozen, hash-pinned wire format (`docs/FREEZE.sha256`, `GOVERNANCE.md`); changes need a decision
   record and a new corpus.
-- **R-SIMPLE:** simple published rules; four independent implementations must agree on the corpus (`GOVERNANCE.md`,
-  `make diff`).
+- **R-SIMPLE:** simple published rules; four implementations, written separately by the same project, must agree on the
+  corpus (`GOVERNANCE.md`, `make diff`).
 - **R-ROOT:** no online root and no root console (D-034, P1–P6).
 
 **Z1. "Accredited at ≥ L2", without revealing registrar, operator or lineage.**
@@ -566,8 +566,9 @@ with AINRA's rules. The rules, from the repo:
    Lower priority than items 1–5.
 7. **Keep inclusion proofs inside the bundle,** as they are today (`WIRE-FORMAT-PRIMER.md` §1), and say so as a
    privacy property: verifiers never fetch log tiles, so they never reveal tile positions.
-8. **Update the Token Status List citation** ("draft-21", MTS ADR-007) when it gets an RFC number
-   ([datatracker](https://datatracker.ietf.org/doc/draft-ietf-oauth-status-list/)).
+8. **Update the Token Status List citation** ("draft-21", MTS ADR-007) when it gets an RFC number. **Done 31 December
+   2026** in the living documents: it is [RFC 10100](https://www.rfc-editor.org/info/rfc10100). The specification is
+   frozen and still names draft-21.
 
 ### Watch (named triggers, revisit when one fires)
 

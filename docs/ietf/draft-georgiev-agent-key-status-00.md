@@ -25,7 +25,7 @@ normative:
   RFC8037:
   RFC8812:
   RFC6962:
-  I-D.ietf-oauth-status-list:
+  RFC10100:
 
 informative:
   RFC9421:
@@ -75,7 +75,7 @@ has:
 
 - A **registrar** that has established the identity of an operator links an existing key to that operator, after the
   key itself has signed its consent.
-- The link carries an entry in a status list in the format of {{I-D.ietf-oauth-status-list}}, together with an entry for
+- The link carries an entry in a status list in the format of {{RFC10100}}, together with an entry for
   the operator's identifier it was made to, so suspending that identifier refuses every key linked to it.
 - Every link and every revocation is appended to an append-only log {{RFC6962}}, so the log alone states which keys were
   ever attributable and when that ended, as long as the registrar keeps one history.
@@ -244,7 +244,8 @@ log keys and log names. It checks a link in this order; the first failure is the
    object of that kind ({{pop}}).
 7. If the request exercises a capability and `scope` is not empty, the capability is in `scope`.
 8. The status list is fresh enough for the relying party's own policy; the link's entry is not set; the entry named in
-   `passport_status` is not set. An index at or beyond the end of the list is treated as set.
+   `passport_status` is not set. An index at or beyond the end of the list is treated as set, so the link is refused;
+   {{Section 8.3 of RFC10100}} says that a token with such an index SHOULD be rejected.
 9. The checkpoint is of the log of the registrar the record names in `registrar`: the log name in it equals, byte for
    byte, the one the trusted set gives for that registrar. The checkpoint signature verifies under that registrar's log
    key, `log.leaf` is the leaf hash of the record without `log`, and the inclusion proof leads to the checkpoint's root.
@@ -253,12 +254,13 @@ A key with no link at all is "not linked": an outcome for the relying party's po
 
 # Status
 
-The status list uses the format of {{I-D.ietf-oauth-status-list}}: one bit per entry, least significant bit first,
-compressed with DEFLATE in the ZLIB format. A registrar MAY publish additional signed forms of the same bits; a relying
-party MUST check whichever form it trusts as authoritative. The reference implementation publishes a hybrid-signed
-form as authoritative and the same bits as a `statuslist+jwt` for libraries that implement the Token Status List
-draft. Reusing that format lets other credential formats for agents that name it as their revocation mechanism read
-the same bits.
+The status list uses the compressed byte array of {{Section 4.1 of RFC10100}} with one bit per entry: least significant
+bit first, compressed with DEFLATE in the ZLIB format. A set bit is the status type INVALID
+({{Section 7.1 of RFC10100}}). A registrar MAY publish additional signed forms of the same bits; a relying party MUST
+check whichever form it trusts as authoritative. The reference implementation publishes a hybrid-signed form as
+authoritative and the same bits as a Status List Token in JWT format ({{Section 5.1 of RFC10100}}) for libraries that
+implement that specification. Reusing that format lets other credential formats for agents that name it as their
+revocation mechanism read the same bits.
 
 ## Actions in flight
 
@@ -280,15 +282,15 @@ between operators, registrars and relying parties.
 
 (This section is to be removed before publication, per {{RFC7942}}.)
 
-A reference implementation with three independently written verifiers (Rust, TypeScript, Python) and a shared corpus of
-97 conformance vectors for link verification, covering all five key algorithms and both subject kinds, is available
-under open-source licences. It includes a registrar, gates for HTTP servers and edge runtimes, a tool that links the
-key in an existing certificate, and interoperability tests in which an independent HTTP Message Signatures verifier, an
-independent token issuer with no code from this implementation, and independent Token Status List and JOSE libraries
-take part. In it an identifier stands for one agent of an operator, so suspending it leaves the operator's other agents
-as they are. The withdrawal of an identifier by itself, outside the operations of this document, also refuses its links,
-and the reference implementation does not write it to the log yet. It runs on a test network under a test root; no
-production deployment exists, and no key issued by an outside system has yet been linked.
+A reference implementation with three verifiers, written separately by the same project (Rust, TypeScript, Python), and
+a shared corpus of 97 conformance vectors for link verification, covering all five key algorithms and both subject
+kinds, is available under open-source licences. It includes a registrar, gates for HTTP servers and edge runtimes, a
+tool that links the key in an existing certificate, and interoperability tests in which an independent HTTP Message
+Signatures verifier, an independent token issuer with no code from this implementation, and independent Token Status
+List and JOSE libraries take part. In it an identifier stands for one agent of an operator, so suspending it leaves the
+operator's other agents as they are. The withdrawal of an identifier by itself, outside the operations of this document,
+also refuses its links, and the reference implementation does not write it to the log yet. It runs on a test network
+under a test root; no production deployment exists, and no key issued by an outside system has yet been linked.
 
 # Security Considerations
 
@@ -352,6 +354,6 @@ This document has no IANA actions.
 # Acknowledgments
 {:numbered="false"}
 
-This work builds on the Token Status List draft of the IETF OAuth working group, on Certificate Transparency, on the
+This work builds on the Token Status List of the IETF OAuth working group, on Certificate Transparency, on the
 Web Bot Auth working group, and on the other groups exploring agent identity and agent payments, whose drafts made the
 cross-provider revocation gap visible.
