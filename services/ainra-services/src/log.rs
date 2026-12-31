@@ -20,6 +20,9 @@ pub struct Logd {
     origin: String,
     path: PathBuf,
     tree: IncrementalTree,
+    /// D-151: where the last whole line ends, when bytes stand behind it that no append finished. They are no entry:
+    /// nobody was told of them. The next append cuts them off before it writes.
+    unfinished: Option<u64>,
     /// The online delegate that signs checkpoints (ADR-002). In production: 2-of-3 FROST among ops nodes.
     delegate: crypto::TestDelegate,
     /// The root-signed certificate authorizing `delegate` for `checkpoint-daily`.
@@ -33,6 +36,31 @@ pub struct Logd {
 pub struct SignedCheckpoint {
     pub checkpoint: Checkpoint,
     pub sig: CheckpointSig,
+}
+
+/// Read the log file line by line: each entry with its leaf index. Returns where the last whole line ends. What stands
+/// behind it has no line end, so the append that wrote it never finished, and it is not an entry (D-151).
+fn each_entry(
+    path: &Path,
+    mut each: impl FnMut(u64, &[u8]) -> std::io::Result<()>,
+) -> std::io::Result<u64> {
+    let mut reader = BufReader::new(File::open(path)?);
+    let (mut line, mut whole, mut leaf) = (Vec::new(), 0u64, 0u64);
+    loop {
+        line.clear();
+        let n = reader.read_until(b'\n', &mut line)?;
+        if n == 0 || line.last() != Some(&b'\n') {
+            return Ok(whole);
+        }
+        whole += n as u64;
+        let corrupt = || std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt log line");
+        let text = std::str::from_utf8(&line).map_err(|_| corrupt())?.trim();
+        if text.is_empty() {
+            continue;
+        }
+        each(leaf, &b64::decode(text).map_err(|_| corrupt())?)?;
+        leaf += 1;
+    }
 }
 
 impl Logd {
@@ -49,16 +77,14 @@ impl Logd {
         std::fs::create_dir_all(dir)?;
         let path = dir.join("entries.log");
         let mut tree = IncrementalTree::new();
+        let mut unfinished = None;
         if path.exists() {
-            for line in BufReader::new(File::open(&path)?).lines() {
-                let line = line?;
-                if line.trim().is_empty() {
-                    continue;
-                }
-                let data = b64::decode(line.trim()).map_err(|_| {
-                    std::io::Error::new(std::io::ErrorKind::InvalidData, "corrupt log line")
-                })?;
-                tree.append(&data);
+            let whole = each_entry(&path, |_, data| {
+                tree.append(data);
+                Ok(())
+            })?;
+            if whole < std::fs::metadata(&path)?.len() {
+                unfinished = Some(whole);
             }
         }
         let cert = DelegateCert::issue_test_root(
@@ -75,6 +101,7 @@ impl Logd {
             origin: origin.to_string(),
             path,
             tree,
+            unfinished,
             delegate,
             cert,
             root_pub: root.public(),
@@ -92,14 +119,56 @@ impl Logd {
     }
 
     /// Append entry bytes, durably (fsync), returning the 0-based leaf index. The stored line is base64url(entry).
+    ///
+    /// An append that fails leaves the file as it was (D-151). A disk that is full takes half a line, and the next
+    /// entry written behind that half made a line that no start could read, or an entry that the tree in memory did
+    /// not have.
     pub fn append(&mut self, entry: &[u8]) -> std::io::Result<u64> {
+        let first = !self.path.exists();
         let mut f = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&self.path)?;
-        writeln!(f, "{}", b64::encode(entry))?;
-        f.sync_all()?; // durable before we acknowledge
+        if let Some(whole) = self.unfinished {
+            f.set_len(whole)?;
+            f.sync_all()?;
+            self.unfinished = None;
+        }
+        let before = f.metadata()?.len();
+        let line = format!("{}\n", b64::encode(entry));
+        // durable before we acknowledge
+        let written = f
+            .write_all(line.as_bytes())
+            .and_then(|()| f.sync_all())
+            .and_then(|()| match first {
+                true => crate::store::sync_folder_of(&self.path),
+                false => Ok(()),
+            });
+        if let Err(e) = written {
+            if f.set_len(before).and_then(|()| f.sync_all()).is_err() {
+                self.unfinished = Some(before);
+            }
+            return Err(e);
+        }
         Ok(self.tree.append(entry))
+    }
+
+    /// Every entry with its leaf index, in one reading of the file.
+    pub fn for_each_entry(
+        &self,
+        mut each: impl FnMut(u64, &[u8]) -> std::io::Result<()>,
+    ) -> std::io::Result<()> {
+        if self.size() == 0 {
+            return Ok(());
+        }
+        let size = self.size();
+        each_entry(&self.path, |i, data| {
+            if i < size {
+                each(i, data)?;
+            }
+            Ok(())
+        })?;
+        Ok(())
     }
 
     /// The entries at leaf indices `start..end` (clamped to the log's size), exactly as appended. PLAN-M53 step 11:

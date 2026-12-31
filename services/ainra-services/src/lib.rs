@@ -10,5 +10,6 @@ pub mod log;
 pub mod note;
 pub mod registrar;
 pub mod status;
+pub mod store;
 pub mod tree;
 pub mod witness;

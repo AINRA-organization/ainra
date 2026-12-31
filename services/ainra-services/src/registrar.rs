@@ -27,7 +27,11 @@ use serde_json::json;
 
 use crate::log::Logd;
 use crate::status::Statusd;
+use crate::store::replace_file;
 
+/// D-151: what the log holds and the saved state does not.
+#[path = "registrar_forgotten.rs"]
+pub mod forgotten;
 #[path = "registrar_heads.rs"]
 pub mod heads;
 /// AINRA Link (D-078): status and attribution for keys agents already have. A child module, so it shares this
@@ -39,6 +43,7 @@ pub mod principal;
 /// Holder-driven portability (D-102): moving a lineage between registrars, history intact.
 #[path = "registrar_transfer.rs"]
 pub mod transfer;
+pub use forgotten::Forgotten;
 pub use link::{LinkRecord, LinkRevocation, LinkSpec, RevocationKind};
 
 /// Operational delegate-cert lifetime: 90 days, inside the ADR-002 ≤ 92-day cap. The cap itself lives in
@@ -433,6 +438,11 @@ pub struct RegistrarBox {
     /// What an A1 request needs here (PLAN-M51 step 3). Not persisted: whoever opens the registrar installs it, and
     /// until they do every A1 request is refused.
     principal_policy: principal::PrincipalPolicy,
+    /// D-151: what the load found in the log and not in the records, and not withdrawn either. Until
+    /// [`Self::settle_forgotten`] has dealt with it, nothing new is issued.
+    unsettled: Vec<Forgotten>,
+    /// D-151: how long the log was at the last save that succeeded. What stands behind that is not on the disk.
+    kept_leaves: std::cell::Cell<u64>,
 }
 
 /// Where a registrar's keys come from, kept so a reload regenerates the same keys.
@@ -480,6 +490,8 @@ pub enum IssueError {
     PrincipalRefused(String),
     /// D-102: a move between registrars refused, with the rule it broke.
     Transfer(String),
+    /// D-151: the log holds a passport or a link that the records do not know.
+    Forgotten(String),
 }
 
 impl core::fmt::Display for IssueError {
@@ -497,6 +509,7 @@ impl core::fmt::Display for IssueError {
             IssueError::AuditStale(s) => write!(f, "audit stale: {s}"),
             IssueError::PrincipalRefused(s) => write!(f, "principal proof refused: {s}"),
             IssueError::Transfer(s) => write!(f, "transfer refused: {s}"),
+            IssueError::Forgotten(s) => write!(f, "log and records differ: {s}"),
         }
     }
 }
@@ -553,6 +566,8 @@ impl RegistrarBox {
             create_now: now,
             chains_bound_from_leaf: None,
             principal_policy: principal::PrincipalPolicy::default(),
+            unsettled: Vec::new(),
+            kept_leaves: std::cell::Cell::new(0),
         })
     }
 
@@ -801,6 +816,11 @@ impl RegistrarBox {
             )));
         }
 
+        // D-151: THE LOG AND THE RECORDS, COMPARED. The load reads and says; it withdraws nothing, because it has no
+        // clock and because a command that only looks must not change what it looks at.
+        me.kept_leaves.set(me.log.size());
+        me.unsettled = me.forgotten()?;
+        me.unsettled.retain(|f| !f.withdrawn);
         Ok(me)
     }
 
@@ -979,6 +999,7 @@ impl RegistrarBox {
         chain_party_keys: &[crypto::HybridKeypair],
         rng: &mut impl CryptoRngCore,
     ) -> Result<IssuedRecord, IssueError> {
+        self.refuse_while_forgetful()?;
         validate_tier_auth(&spec.tier, &spec.auth_class)?;
         // The constructed subject MUST be a well-formed ainra name — this rejects an operator/lineage/version
         // carrying a `:` or `@` that would otherwise (a) desync the `operator:lineage` continuity/revocation
@@ -1173,6 +1194,8 @@ impl RegistrarBox {
             .log
             .append(&body_bytes)
             .map_err(|e| IssueError::Io(e.to_string()))?;
+        // The log names the index now, so it is used up, whatever fails after this (D-151).
+        self.next_status_idx += 1;
         let mut hop_indices = Vec::with_capacity(act_chain.len());
         for h in &act_chain {
             let hb = chain::hop_signing_bytes(h)
@@ -1227,7 +1250,6 @@ impl RegistrarBox {
             .sign(&claims)
             .map_err(|e| IssueError::Malformed(format!("issuer sign: {e:?}")))?;
 
-        self.next_status_idx += 1;
         // D-113: each delegator's own passport, proven under this issuance's checkpoint.
         let mut chain_parties: Vec<WireParty> = Vec::with_capacity(bound_parties.len());
         for party in &bound_parties {
@@ -1787,6 +1809,9 @@ impl RegistrarBox {
 
     /// Persist the datastore (records + accreditation) to `dir/registrar.json`. The log itself is already durable on
     /// disk (`entries.log`); this snapshot is the issuer's index + published keys.
+    ///
+    /// Every file is replaced whole or left as it was (D-151). AN ERROR HERE IS THE CALLER'S TO ANSWER WITH: what was
+    /// done since the last save is in memory only, and a passport from it must not be handed out ([`Self::is_kept`]).
     pub fn save(&self) -> Result<(), IssueError> {
         let deltas: Vec<_> = self
             .status
@@ -1821,19 +1846,13 @@ impl RegistrarBox {
             "transfers": self.transfers,
             "ownerships": self.ownerships,
         });
-        let path = self.dir.join("registrar.json");
-        std::fs::write(
-            &path,
-            serde_json::to_string_pretty(&snapshot).map_err(|e| IssueError::Io(e.to_string()))?,
-        )
-        .map_err(|e| IssueError::Io(e.to_string()))?;
+        let io =
+            |what: &'static str| move |e: std::io::Error| IssueError::Io(format!("{what}: {e}"));
 
         // The secret: owner-read-only. A TEST-labeled dev keystore, not production key management (that's M4+ HSM/
         // ceremony work) — but at minimum the secret never travels with the shareable snapshot.
         let secret_path = self.dir.join("registrar.secret");
-        std::fs::write(
-            &secret_path,
-            serde_json::to_string(&json!({
+        let secret = serde_json::to_string(&json!({
                 "comment": "TEST reload seed — this derives ALL of this registrar's private keys. Never share; never a production keystore.",
                 "seed": match self.seed { Seed::U64(n) => n, _ => 0 },
                 "seed32": match self.seed {
@@ -1841,15 +1860,23 @@ impl RegistrarBox {
                     _ => None,
                 },
             }))
-            .map_err(|e| IssueError::Io(e.to_string()))?,
-        )
-        .map_err(|e| IssueError::Io(e.to_string()))?;
+            .map_err(|e| IssueError::Io(e.to_string()))?;
+        // It never changes, so it is written once and not touched again by the saves that follow.
+        if std::fs::read(&secret_path).ok().as_deref() != Some(secret.as_bytes()) {
+            replace_file(&secret_path, secret.as_bytes(), true).map_err(io("registrar.secret"))?;
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&secret_path, std::fs::Permissions::from_mode(0o600))
-                .map_err(|e| IssueError::Io(e.to_string()))?;
+                .map_err(io("registrar.secret"))?;
         }
+
+        // After the keys, so that records are never there without them.
+        let records =
+            serde_json::to_string_pretty(&snapshot).map_err(|e| IssueError::Io(e.to_string()))?;
+        replace_file(&self.dir.join("registrar.json"), records.as_bytes(), false)
+            .map_err(io("registrar.json"))?;
 
         // FORWARD-ONLY HIGH-WATER MARK (D-045). A transparency log that comes back SHORTER than it has already
         // been is not recovering, it is equivocating: the tree it now signs contradicts checkpoints the world has
@@ -1864,7 +1891,11 @@ impl RegistrarBox {
             .and_then(|t| t.trim().parse::<u64>().ok())
             .unwrap_or(0);
         let hw = prev_hw.max(self.log.size());
-        std::fs::write(&hw_path, hw.to_string()).map_err(|e| IssueError::Io(e.to_string()))?;
+        if hw != prev_hw || !hw_path.exists() {
+            replace_file(&hw_path, hw.to_string().as_bytes(), false)
+                .map_err(io("log.highwater"))?;
+        }
+        self.kept_leaves.set(self.log.size());
         Ok(())
     }
 }

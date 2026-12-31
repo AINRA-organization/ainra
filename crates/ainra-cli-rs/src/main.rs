@@ -47,6 +47,7 @@ fn main() {
         "verify-request" => cmd_verify_request(rest),
         "verify-decisions" => cmd_verify_decisions(rest),
         "chain-specs" => cmd_chain_specs(rest),
+        "log-check" => cmd_log_check(rest),
         "monitor" => monitor::cmd_monitor(rest),
         "witness-submit" => witness_submit::cmd_witness_submit(rest),
         "link" => cmd_link(rest),
@@ -140,6 +141,25 @@ fn load(dir: &str) -> Result<RegistrarBox, i32> {
     // PLAN-M51 step 3: A1 needs evidence a principal checker accepts (AINRA_PRINCIPAL_CHECKER); otherwise refused.
     rb.set_principal_policy(PrincipalPolicy::from_env());
     Ok(rb)
+}
+
+/// Before a command changes anything: what the log holds and the records do not know is withdrawn, said and saved
+/// (D-151). A command that was stopped between its log entry and its save leaves such a passport behind.
+fn settle(rb: &mut RegistrarBox, dir: &str, now: u64) -> Result<(), i32> {
+    let done = rb.settle_forgotten(now, false).map_err(|e| {
+        eprintln!("{e}\n  next: `ainra log-check {dir}` shows them all, and `ainra log-check {dir} --withdraw` withdraws both.");
+        1
+    })?;
+    if done.is_empty() {
+        return Ok(());
+    }
+    for f in &done {
+        eprintln!("withdrawn: {f}. The log holds it and the records do not: an earlier command stopped before it was saved.");
+    }
+    rb.save().map_err(|e| {
+        eprintln!("save failed, and nothing was done: {e}");
+        1
+    })
 }
 
 /// FNV-1a of a string → a stable default seed for `init` (reproducible without `--seed`).
@@ -264,11 +284,14 @@ fn cmd_issue(a: &[String]) -> i32 {
         Ok(rb) => rb,
         Err(c) => return c,
     };
+    if let Err(c) = settle(&mut rb, dir, seed::VERIFY_NOW) {
+        return c;
+    }
     let mut rng = os_rng();
     match rb.issue(&spec, &[], &mut rng) {
         Ok(rec) => {
             if let Err(e) = rb.save() {
-                eprintln!("save failed: {e}");
+                eprintln!("save failed: {e}\n  {MADE_AND_LOST}");
                 return 1;
             }
             println!(
@@ -360,11 +383,14 @@ fn cmd_renew(a: &[String]) -> i32 {
         }
         return 1;
     }
+    if let Err(c) = settle(&mut rb, dir, now) {
+        return c;
+    }
     let mut rng = os_rng();
     match rb.reissue(sub, opt(a, "version"), now, audit.as_ref(), &mut rng) {
         Ok(rec) => {
             if let Err(e) = rb.save() {
-                eprintln!("save failed: {e}");
+                eprintln!("save failed: {e}\n  {MADE_AND_LOST}");
                 return 1;
             }
             println!("reissued {} (renewal of {sub})", rec.sub);
@@ -453,10 +479,13 @@ fn cmd_revoke(a: &[String]) -> i32 {
         Err(c) => return c,
     };
     let now = now_or_default(a);
+    if let Err(c) = settle(&mut rb, dir, now) {
+        return c;
+    }
     match rb.revoke(sub, now) {
         Ok(delta) => {
             if let Err(e) = rb.save() {
-                eprintln!("save failed: {e}");
+                eprintln!("save failed: {e}\n  NOT withdrawn: {sub} is as valid as before. Make the disk writable and run this again.");
                 return 1;
             }
             println!(
@@ -468,6 +497,90 @@ fn cmd_revoke(a: &[String]) -> i32 {
         }
         Err(e) => {
             eprintln!("revoke failed: {e}");
+            1
+        }
+    }
+}
+
+/// What a command says when its passport or link reached the log and not the disk.
+const MADE_AND_LOST: &str =
+    "Nothing is handed out. The log has the entry and the records do not, so the next command \
+    withdraws it. Make the disk writable and run this again.";
+
+/// D-151: hold a registrar's log against its records. It only reads, unless `--withdraw` is given.
+fn cmd_log_check(a: &[String]) -> i32 {
+    let Some(dir) = pos(a, 0) else {
+        eprintln!("usage: ainra log-check <dir> [--withdraw] [--now T]");
+        return 2;
+    };
+    let mut rb = match load(dir) {
+        Ok(rb) => rb,
+        Err(_) => return 2,
+    };
+    // A registrar with keys of its own keeps real time; one made by `ainra init` lives on its trial day.
+    let clock = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let default = if rb.seed_u64().is_some() {
+        seed::VERIFY_NOW
+    } else {
+        clock
+    };
+    let now = opt_u64(a, "now", default);
+    let found = match rb.forgotten() {
+        Ok(f) => f,
+        Err(e) => {
+            eprintln!("cannot read the log: {e}");
+            return 2;
+        }
+    };
+    let (_, size, _) = rb.tree_head();
+    println!(
+        "{} · {size} log entries · {} passports in the records",
+        rb.id(),
+        rb.len() + rb.superseded_records().count()
+    );
+    let mut open = 0;
+    for f in &found {
+        let what = match (f.withdrawn, f.shared_with.is_some()) {
+            (true, _) => "withdrawn already:",
+            // Withdrawing it would stop the agent that has its index now, and it opens no door any more.
+            (false, true) if f.exp <= now => "ended by itself:",
+            (false, shared) => {
+                open += 1;
+                if shared {
+                    "UNKNOWN TO THE RECORDS, not withdrawn, and its index was given out again:"
+                } else {
+                    "UNKNOWN TO THE RECORDS, not withdrawn:"
+                }
+            }
+        };
+        println!("  {what} {f}");
+    }
+    if open == 0 {
+        println!("LOG CHECK OK: every passport and link in the log is known, withdrawn or ended");
+        return 0;
+    }
+    if !a.iter().any(|x| x == "--withdraw") {
+        println!("LOG CHECK: {open} not known and not withdrawn. Withdrawing one that shares its index stops the known agent too, which then needs a new passport. `ainra log-check {dir} --withdraw` does it.");
+        return 3;
+    }
+    let done = rb
+        .ensure_delegates(now)
+        .and_then(|_| rb.settle_forgotten(now, true));
+    match done {
+        Ok(done) => {
+            if let Err(e) = rb.save() {
+                eprintln!("save failed, and nothing was withdrawn: {e}");
+                return 1;
+            }
+            for f in &done {
+                println!("  withdrawn: {f}");
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("nothing was withdrawn: {e}");
             1
         }
     }
@@ -1031,6 +1144,8 @@ REGISTRAR LIFECYCLE (operate on a local data dir)
   verify <dir> <sub> [--now T]                verify one credential (the REAL verifier)
   log-verify <dir> <sub> [--now T]            check ONLY logged-before-valid (RFC 6962 inclusion)
   revoke <dir> <sub> [--now T]                revoke → emit a signed, delegate-countersigned delta
+  log-check <dir> [--withdraw] [--now T]      is every passport and link in the log known to the records, or withdrawn?
+        Only reads. Exit 0 yes, 3 no, 2 could not check. --withdraw withdraws what it finds (stop the service first).
   present <dir> <sub>                         print the full presentation record (JSON)
   status <dir> [--now T]                      the signed Token Status List
   status-jwt <dir> [--now T]                  the same bits as an IETF statuslist+jwt (Ed25519), for standard libraries
@@ -1142,10 +1257,13 @@ fn cmd_link(a: &[String]) -> i32 {
         nbf,
         exp,
     };
+    if let Err(c) = settle(&mut rb, dir, seed::VERIFY_NOW) {
+        return c;
+    }
     match rb.link(&spec) {
         Ok(rec) => {
             if let Err(e) = rb.save() {
-                eprintln!("save failed: {e}");
+                eprintln!("save failed: {e}\n  {MADE_AND_LOST}");
                 return 1;
             }
             println!(
@@ -1191,10 +1309,13 @@ fn cmd_link_revoke(a: &[String]) -> i32 {
         Ok(rb) => rb,
         Err(c) => return c,
     };
+    if let Err(c) = settle(&mut rb, dir, now_or_default(a)) {
+        return c;
+    }
     match rb.revoke_link(tp, kind, suspect_since, now_or_default(a)) {
         Ok(rev) => {
             if let Err(e) = rb.save() {
-                eprintln!("save failed: {e}");
+                eprintln!("save failed: {e}\n  NOT withdrawn: the link is as valid as before. Make the disk writable and run this again.");
                 return 1;
             }
             println!("revoked link {tp} — log leaf {}", rev.leaf_index);
