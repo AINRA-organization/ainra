@@ -779,6 +779,48 @@ Versions 0.10.2 → 0.11.0 in the five packages.
   section on naming collisions counts three drafts and the product.
 - Not a sweep: the counts stay the August floor.
 
+## [0.10.6] — 2027-01-01
+
+The release commit; its board is `docs/releases/v0.10.6-board.md`. A security release for whoever runs a registrar
+on the 0.10 line (INC-2026-027, HIGH), beside 0.11.3. **No package on npm or PyPI changes. Those of this line stay at
+0.10.5, and if you use only them you don't have to do anything.** It carries the fix of 0.11.3 and nothing else:
+- **a registrar forgot a passport it had given out** (D-151): when the disk refused a save, `registrar-box` answered
+  200 all the same. After its next start no withdrawal reached that passport. What it cannot save it does not answer as
+  done now, and at every start it holds its log against its records.
+- You build `registrar-box` and `ainra` from the source at the tag. `ainra` is on the release page as well.
+- The Node reference CLI in this tree (`apps/cli-node`, 0.3.5) is an old one, and its faults INC-2026-026 and
+  INC-2026-028 are not repaired here. Use the download on ainra.org, 0.4.2 or later.
+- No reason is new, no test vector changes, and a registrar whose disk works answers as before.
+
+The post-mortem is in `SECURITY.md`.
+
+### Security: a registrar forgot a passport it had given out
+
+- **When its disk refused a save, `registrar-box` still answered 200 with the passport** (INC-2026-027, HIGH, D-151).
+  After the next start it did not know that passport: a withdrawal of the agent left it valid, and the next agent got
+  its place in the status list. It answers 503 now, hands out nothing that is not saved, and takes nothing new until a
+  save works. `/revoke` still works, and the withdrawal is in the served list at once. The old registrar's side of a
+  move (`/transfer-out`) can be refused meanwhile, and its 503 says that it was not done.
+- `registrar.json` and the other state files are written beside the old one and put in its place in one step. A stop
+  inside a save left half a file, and the registrar could not start.
+- A full disk or a power cut leaves no half entry in the log.
+- At its start a registrar holds its log against its records. What only the log knows is withdrawn and said by name.
+  Where its place in the status list was given out again, the registrar does not start and names both.
+- New: `ainra log-check <dir>` compares the two in an existing registrar and changes nothing. `--withdraw` withdraws
+  what it finds. It can't see a withdrawal that was lost.
+- `ainra ctl status` said "Memory moved forward" also when it could not write its memory, and took a memory it could not
+  read for a first look. It ends with 2 now.
+- `GET /health` has a new member, `unsaved`. A refusal because the log or the disk fails is 503 and no longer 400.
+- **What you should do:** if you run a registrar, upgrade `registrar-box` and `ainra`, run `ainra log-check` on its
+  folder, compare your own list of withdrawals with `GET /records`, and give the service the folder and not the single
+  files in it. The packages on npm and PyPI do not contain this code. They stay at 0.11.2 and 0.10.5.
+
+### Corrected: a fault of October was in two releases (INC-2026-005)
+
+- `SECURITY.md`, D-080 and the incident log said that no release had the registrar that forgot a withdrawal at its next
+  start. 0.4.0 and 0.4.1 had it, and 0.5.0 is the first release without it. We ran the registrar of 0.4.0 to be sure:
+  a withdrawn passport was valid again after a restart. If you still run one of the two, upgrade.
+
 ## [0.10.5] — 2026-12-27
 
 The release commit; its board is `docs/releases/v0.10.5-board.md`. A security release for the 0.10 line
