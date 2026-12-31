@@ -27,6 +27,16 @@ tmp="$(mktemp -d)"; git clone -q . "$tmp/clone"
 
 Only once the board is green + committed do you proceed to package + sign + tag below.
 
+## A release in which no package changes
+
+The five packages on npm and PyPI keep their number when nothing that runs in them changed. 0.11.3 and 0.10.6 were the
+first: they repaired the registrar service and the `ainra` command, which no package contains, so the packages stayed at
+0.11.2 and 0.10.5. A new number would have asked everybody who uses a package to upgrade for nothing.
+
+Such a release has everything else: the board, the signed tag, the signed page. Its section in the change log and its
+page say which number the packages have. `packages/*` keeps that number too, so nobody is told to install a version that
+no registry has. The next release that changes a package gives all five its own number and leaves out the ones between.
+
 ## Tag pins — the exact commit each release was cut at
 
 Tagging is the maintainer's button and is never done by the agent. The pins below are the permanent record of which

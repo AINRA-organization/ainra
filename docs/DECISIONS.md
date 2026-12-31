@@ -2034,10 +2034,10 @@ after it).
 *Decision:* both routes persist on success, like every other write, and `tests/registrar_restart.rs` runs the real
 binary through write, kill, start, read for each. With the fix removed, both tests fail.
 
-*Status:* FIXED on main. No release is affected: up to v0.4.1 the daemon never reloaded its state at all (fixed
-2026-08-17 in 752697e, which introduced the gap). Exposed: anyone running `registrar-box` from a checkout of main
-since 2026-08-17 who revoked through `/revoke` and then restarted. `tools/stage.sh` revokes its staged passports
-exactly that way. See `SECURITY.md`.
+*Status:* FIXED on 2026-10-27, in 0.5.0. Affected: 0.4.0 and 0.4.1, and main since 2026-08-17 (752697e, which introduced
+the gap). Exposed: anyone running `registrar-box` from one of them who revoked through `/revoke` and then restarted.
+`tools/stage.sh` revokes its staged passports exactly that way. See `SECURITY.md`. Corrected on 1 January 2027: until
+then this said that no release was affected.
 
 ## D-081 — A decision log's head is logged at a registrar, so a cut tail is visible (M49)
 
@@ -5423,3 +5423,116 @@ commands beside them. 56 of them fail on the zip of 0.4.0 that the site served.
 *Not changed:* the form of any file, a passport, the frozen reasons, the wire format, P1–P6, and every package.
 
 *Status:* a security fix (INC-2026-026), in reference CLI 0.4.1.
+
+## D-151 — What a registrar cannot save, it does not answer as done
+
+*Problem:* `registrar-box` writes a passport into its log and then saves its records. A save that failed was a line in
+its own output, and the door answered 200 with the passport. After the next start the registrar did not know that
+passport. A withdrawal of the agent did not reach it, and the next agent got its index in the status list. The same
+held for every other act: a withdrawal, a renewal, a link, a decision head, an operator's key, a bound position, a
+move and a change of owner. The code has been like that since the daemon reads its own records at the start (17 August
+2026), and the comment above it called a failed save "never fatal".
+
+It was found on 31 December 2026 by a model of the rule of D-146, in which a registrar may stop between any two steps,
+and repeated on the real registrar the same hour. The model found three more, all of which keep a registrar from
+starting or mislead a reader, and none of which lets anybody in: `registrar.json` was written in place, so a stop
+inside the write left half a file; and two in D-146 itself, which is in no release.
+
+*Decision:*
+
+- **One function around every door saves, and no door saves for itself.** It compares a small mark of the state from
+  before and after the request. If something changed, it saves. If that fails, the answer is 503 with `"saved":
+  false`, whatever the door had answered.
+- **Nothing that is not saved is handed out.** `/record`, `/present` and `/verify` answer 503 for such a passport, and
+  `/records`, `/export` and `/links` leave it out.
+- **While a save is owed, the registrar begins nothing new.** It goes on serving its status list, its log and what is
+  saved. It tries to save again every few seconds, also when nobody asks for anything. `/health` says `unsaved`.
+- **A withdrawal by `/revoke` is taken all the same.** It is in the served list at once, and the answer is 503 until
+  it is saved. To refuse it would leave the agent switched on because of a disk. That it is in force is said only when
+  the passport or link that was named is withdrawn. A mistyped name is refused. One door is an exception: the old
+  registrar's side of a move between two registrars (`/transfer-out`) can be refused while the disk refuses. Its 503
+  then says that it was not done, and `/revoke` works meanwhile. That door first writes down the epoch of a newer
+  directory, because an epoch that is lost would let an older directory in.
+- **Every state file is replaced whole:** a new file beside it, synced, renamed, and the folder synced. This holds for
+  the records, the keys, the high-water mark and the newest directory epoch seen. An append to the log that fails is
+  cut off again, so a full disk leaves no half entry, and half an entry that a power cut left is no entry.
+- **A start holds the log against the records.** A passport or link that only the log knows is withdrawn before
+  anything is served, and said by name. Its index is never given out again. Where the index has been given to somebody
+  else already, one bit stands for both, and the registrar does not start. `ainra log-check <dir>` shows them, and
+  with `--withdraw` it withdraws both.
+- A registrar whose folder holds a log and no records does not start as an empty one.
+
+*Rejected:*
+
+- **Taking a forgotten passport back into the records.** The log is a file. Whoever can add a line to it could have
+  the registrar sign a passport that it never issued. A withdrawal gives nobody anything.
+- **Refusing every start on a difference.** A power cut between the log and the save is ordinary, and it would keep a
+  registrar down until somebody comes. While it is down it withdraws nobody.
+- **Withdrawing the known agent too, without asking.** It did nothing wrong, and its services would refuse it. That is
+  the operator's word to give.
+- **Saving first and writing the log afterwards.** Then a stop leaves records of a passport that no log has. The log
+  comes first, always.
+- **507 as the status.** 503 is what a client already tries again on.
+
+*Limits:*
+
+- `ainra log-check` and a start find a passport or a link that the records forgot. They do not find a withdrawal that
+  was lost, because the withdrawal of a passport stands in the records alone. An operator compares their own list with
+  `GET /records`.
+- A withdrawal that could not be saved is lost if the registrar stops before a save works. The 503 says so. From D-146
+  on it is in the log and the next start finishes it, except the withdrawal of a link.
+- A folder that is put back whole from an old backup takes its log back too, and nothing in it shows that (D-045 says
+  the same).
+- A passport that an older release gave out and forgot is withdrawn by the first start of this one. Its agent has to
+  ask for a new one.
+- `registrar.json` is a new file after each save. A container that is given this one file and not its folder cannot
+  replace it, and answers 503.
+
+*Class:* HIGH, by the rule for a doubt (INC-2026-027). No row of the runbook's table describes a registrar that signs
+a list with a bit missing: no gate was wrong, no key was lost, and the fault is in released versions, which the row
+for MEDIUM leaves out. The higher class applies then. Its clock started on 31 December 2026 at 17:38 Bulgarian time.
+
+*Held to:* `services/ainra-services/tests/save_or_refuse.rs`, 18 tests that run the real registrar, 15 of them on a
+disk or a log that refuses, stop it and start it again. All 18 fail on 0.11.2.
+`crates/ainra-cli-rs/tests/log_check.rs`, 2 tests of the command.
+
+*Not changed:* a passport, the log's entries, the status list's format, the frozen reasons, and every answer of a
+registrar whose disk works.
+
+*Not published to npm or PyPI:* no package holds this code, and none changes. The packages stay at 0.11.2 and 0.10.5.
+`RELEASING.md` says how a release without packages is numbered.
+
+*Status:* a security fix (INC-2026-027), in 0.11.3 and 0.10.6.
+
+## D-152 — In the reference CLI a withdrawal counts in the log as well as in the list
+
+*Problem:* the reference CLI keeps a withdrawal in two places of one folder: an entry in `log/log.jsonl`, and the list
+of revoked passports in `log/revocations.json`, which the root signs. `verify`, `instance verify` and `migrate` read
+the list alone. The root signed every earlier list too, so an older one in its place made a revoked passport VALID,
+with the withdrawal in the log beside it. The tool also read files that name a member twice, and took the last one,
+where a person reads the first.
+
+*Decision:*
+
+- A withdrawal in either place counts. When only the log has it, `verify` says that the list is an older one.
+- `ainra revoke` for such a passport puts it onto the list again.
+- A file that names a member twice is refused as `schema_violation`, with the name of the member.
+
+*Rejected:*
+
+- **A number or a date in the list, and refusing an older one.** Older than what? The folder has no memory. The log is
+  what it can be held against.
+- **Refusing whenever the list and the log differ.** A log fetched a moment after the list has one entry more. That
+  would refuse every passport because of one withdrawal.
+
+*Limits:* whoever puts back the older list, the older log and its checkpoint still gets VALID. A folder on its own
+cannot show that all of it is old. The packages hold a status list to its age, and this tool does not.
+
+*Class:* HIGH by the letter of the runbook (INC-2026-028): a published verifier accepted something it should refuse.
+In practice it is small, because it takes write access to a folder that has to be kept, or old files.
+
+*Held to:* `tools/cli-hybrid-check.mjs`, 83 questions. The zip of 0.4.1 fails 8 of them.
+
+*Not changed:* the form of any file, and every package.
+
+*Status:* a security fix (INC-2026-028), in reference CLI 0.4.2.

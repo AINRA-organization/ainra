@@ -17,6 +17,9 @@ registries **with Sigstore provenance** — built on a GitHub-hosted runner via
 version that is already public. v0.4.1 added `@ainra/mcp`, published for the first time once it could be installed
 rather than cloned, and superseded a PyPI wheel that reported its own version wrongly.
 
+v0.11.3 and v0.10.6 changed nothing that runs in the packages, so nothing was published for them (`RELEASING.md`, *A
+release in which no package changes*). The registries stay at 0.11.2 and 0.10.5.
+
 Since 15 December 2026 the trusted publishers on npm and PyPI name `AINRA-organization` · `ainra` ·
 `publish.yml`; 0.10.2 was the first publish from them. The dated records below name the owner of their day.
 
