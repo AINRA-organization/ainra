@@ -582,7 +582,7 @@ fn issuance_and_sharding() {
     println!("| 100 registrars × 10 M lineages | 1 B lineages; per-shard status list is the 10 M row of §3 |");
     println!();
     println!("The per-issue log work is O(log N) (the services' incremental RFC 6962 tree, byte-identical to the");
-    println!("audited core by exhaustive differential test) — which is why the million-record rate above stays flat.");
+    println!("core's own by exhaustive differential test) — which is why the million-record rate above stays flat.");
     println!("Honest limits that remain: this reference holds the tree (~64 B/leaf) and the record index in RAM —");
     println!("production storage is Tessera tiles + a database (D-011) — and consistency proofs (checkpoint/witness");
     println!("cadence, not per-issue) still walk the stored leaves.\n");

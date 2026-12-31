@@ -4,7 +4,7 @@
 ## Shipped and proven
 
 **[`examples/verify-in-browser/`](../examples/verify-in-browser/)** — four static files, no install step at all.
-It runs a real, independently-written implementation of the verifier in the visitor's browser over a real
+It runs the TypeScript SDK, a verifier we wrote separately from the Rust core, in the visitor's browser over a real
 conformance vector, and performs **no network request at verification time**.
 
 Proven in a headless browser: the published vector returns **VALID**; flipping **one byte** of the issuer

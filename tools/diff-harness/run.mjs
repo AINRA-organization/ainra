@@ -154,9 +154,9 @@ if (fs.existsSync(VEC_DIR)) {
   console.log(`(E) directory diff core↔sdk : ${epass}/${dfiles.length} agree`);
 }
 
-// ── (F) Python verdict differential — the independent fourth implementation ────
-//     packages/sdk-py (an independently-written Python verifier; ainra-core produced
-//     each vector's recorded verdict, so agreement here is a fourth-brain cross-check
+// ── (F) Python verdict differential — written separately from the others ───────
+//     packages/sdk-py (a separately written Python verifier; ainra-core produced
+//     each vector's recorded verdict, so agreement here is a cross-check
 //     of every reason). The runner emits `<name>\t<result-json>` per vector; we assert
 //     each Python result equals the vector's recorded `expect` (== core), byte-for-byte
 //     on verdict AND reason, over the passport, delta, and directory corpora.

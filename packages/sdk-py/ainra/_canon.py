@@ -10,7 +10,7 @@ non-ASCII object keys (UTF-16 vs UTF-8 sort order disagree), and integers
 outside ``[-(2**53 - 1), 2**53 - 1]`` (not exactly representable as a JS
 ``Number``). No conformant AINRA credential uses any of them.
 
-This is an independent implementation written from the specification, not a port
+This is a separate implementation written from the specification, not a port
 of the Rust ``canon`` or the TypeScript ``canonicalize``; the differential
 harness is what proves the three agree.
 """

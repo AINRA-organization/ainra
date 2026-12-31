@@ -12,8 +12,9 @@ These are fixed. If one of them seems to conflict with the Master Technical Spec
 - **When in doubt, refuse.** If something is ambiguous, the answer is no. A gate that answers 500, or lets a request in after
   an error, has a bug.
 - **A passport needs both signatures, and it must be in the log before it is valid.** Don't weaken either.
-- **No new cryptography of our own.** Use the libraries we already have. The one exception so far is the RSA check in
-  the TypeScript SDK (D-112). To change an algorithm you need an ADR and an entry in DECISIONS.
+- **No new cryptography of our own.** Use the libraries we already have. In what we ship, the one exception so far is
+  the RSA check in the TypeScript SDK (D-112); the test vector generator also signs with RSA by hand, with public test
+  keys. To change an algorithm you need an ADR and an entry in DECISIONS.
 - **No third-party names anywhere** in code, fixtures or docs. Registrars are `registrar-NN`, and operators are
   `acme`, `globex` or `operator-NN`. The S7 linter checks it.
 - **No telemetry in what we ship** (`ainra-core`, the SDKs). A kit or tutorial may count its use if the user turns that on,

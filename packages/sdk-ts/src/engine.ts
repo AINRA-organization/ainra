@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// AINRA verify-only SDK — a faithful mirror of ainra-core (independent implementation #2 for the diff-harness).
+// AINRA verify-only SDK — a faithful mirror of ainra-core (written separately; column 2 of the diff-harness).
 // The nine verify steps, their fixed order, and the 22 frozen reason strings match crates/ainra-core/src/verify.rs.
 //
 // Validity (ADR-017): the IDENTITY (lineage + AINRA Number) is permanent; the CREDENTIAL defaults to 366 days and

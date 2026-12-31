@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-"""The nine-step AINRA passport verify — independent implementation.
+"""The nine-step AINRA passport verify, written separately from the Rust and TypeScript ones.
 
 Consumes a presentation bundle + trust anchors + a caller-supplied ``now`` and
 returns a :class:`Verdict`. Written from ``docs/AINRA_I_The_Standard.md`` §8,

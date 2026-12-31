@@ -144,7 +144,7 @@ impl IncrementalTree {
     }
 
     /// RFC 6962 §2.1.2 consistency proof (checkpoint/witness cadence — not the per-issue path). Reuses the core
-    /// builder over the stored leaves so the bytes are exactly the audited implementation's.
+    /// builder over the stored leaves so the bytes are exactly the core's.
     pub fn consistency_proof(&self, first: u64) -> Option<Vec<[u8; 32]>> {
         let n = self.size();
         if first > n {
@@ -154,7 +154,7 @@ impl IncrementalTree {
             return Some(Vec::new());
         }
         // Rebuild through the core's TestLog on demand — O(N), at checkpoint cadence. The leaves are identical
-        // (level 0), so the proof is byte-identical to the audited path.
+        // (level 0), so the proof is byte-identical to the core's.
         let mut core = ainra_core::merkle::TestLog::new();
         for h in &self.levels[0] {
             core.append_hash(*h);

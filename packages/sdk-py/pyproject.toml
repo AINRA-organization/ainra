@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ainra"
 version = "0.11.2"
-description = "Independent Python implementation of the AINRA agent-passport verifier (verify-only, offline, fail-closed). The fourth column of the conformance differential."
+description = "The AINRA agent-passport verifier in Python (verify-only, offline, fail-closed). Written separately from the Rust core and the TypeScript SDK by the same project, and held to the same conformance vectors."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0 OR MIT"

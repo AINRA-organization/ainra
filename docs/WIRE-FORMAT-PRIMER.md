@@ -112,7 +112,7 @@ revoked = (bit == 1)
 
 (This document originally said *most*-significant-bit first. `make legibility-drill` caught it on the first run —
 twenty revoked credentials read as valid, which is the worst direction for an error of this kind to run. The order
-above is what `ainra-core` and the independently-written Python verifier both do.)
+above is what `ainra-core` and the separately written Python verifier both do.)
 
 **Out of range is revoked, not valid.** If `idx` exceeds the bitmap, the answer is *revoked*. This is the whole
 fail-closed posture in one rule: an answer that cannot be found is never read as permission.

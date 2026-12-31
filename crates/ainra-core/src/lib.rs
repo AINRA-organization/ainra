@@ -13,7 +13,7 @@
 //
 // Prime directives encoded here (brief §0): nothing fake (unimplemented paths return a typed error, never a
 // mocked success); both signatures or invalid (`alg_downgrade`); logged-before-valid (no VALID without a Merkle
-// inclusion proof to a signed checkpoint); no bespoke cryptography (only the audited libraries in Cargo.toml).
+// inclusion proof to a signed checkpoint); no bespoke cryptography (only the libraries in Cargo.toml).
 //
 // Spec anchors are cited inline as `// Spec: MTS §x` / `// Spec: Standard §x`.
 

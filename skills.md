@@ -23,7 +23,7 @@ in production. Nothing signed by the test root will count under the real one. Re
 There are two ways, and each one uses a different verifier:
 
 - `examples/verify-in-browser/` is four static files. Open `index.html` over any static server, and the
-  **JavaScript verifier** (`@ainra/sdk`, written independently of the Rust one) checks a real vector in the page.
+  **JavaScript verifier** (`@ainra/sdk`, written separately from the Rust one) checks a real vector in the page.
 - The **Verify** page of the site (`/verify.html#try`) runs **`ainra-core` itself**, the Rust verifier compiled to
   WebAssembly. We run the whole corpus through that same file in a headless browser, and each verdict and reason must
   agree (`make wasm-diff`). You can pick a specimen or paste your own bundle.

@@ -2,7 +2,7 @@
 // make reasons-check — the DOCUMENTED refusal reasons must be exactly the reasons the implementations can return.
 //
 // This gate exists because they weren't. D-044 added `registrar_distrusted` to ainra-core, the TS SDK, the Python
-// SDK and 48 conformance vectors — four implementations and a test corpus, all agreeing — while `docs/reasons.json`
+// SDK and 48 conformance vectors — three verifiers and a test corpus, all agreeing — while `docs/reasons.json`
 // went on listing fifteen, and four docs went on saying "one of the 15". The four-way differential could not catch
 // it: every implementation agreed, and the prose was the only thing that was wrong. Nothing reads prose.
 //

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-"""Cryptographic primitives — shared audited libraries, fail-closed wrappers.
+"""Cryptographic primitives — shared libraries, fail-closed wrappers.
 
 Independence note (see the package README and decision D-041): the verification
-*logic* in this package is written independently from the specification and the
+*logic* in this package is written separately, from the specification and the
 conformance vectors. The primitives themselves are deliberately NOT reimplemented
-— reimplementing a signature scheme would be less safe, not more independent:
+— reimplementing a signature scheme would be less safe, and would prove no more:
 
 * **Ed25519** (32-byte key, 64-byte signature) and **ML-DSA-65 / FIPS 204**
   (1952-byte key, 3309-byte signature) come from ``cryptography`` (pyca), which
@@ -17,7 +17,7 @@ conformance vectors. The primitives themselves are deliberately NOT reimplemente
 
 The differential (the fourth column of ``make diff``) exercises the *logic*, not
 the primitives; agreement with the Rust core, the TS SDK, and the JS CLI is the
-independent confirmation. Every wrapper returns ``bool`` and never raises: a
+confirmation. Every wrapper returns ``bool`` and never raises: a
 verifier fails closed, so any error, wrong size, or exception is ``False``.
 """
 

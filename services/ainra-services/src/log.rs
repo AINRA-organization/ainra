@@ -4,7 +4,7 @@
 //! Storage is one append-only file of base64url entry bytes, one per line, fsync'd on every append (durability
 //! before acknowledgement — the log must never lose an entry it has proven). The Merkle tree is the services'
 //! INCREMENTAL RFC 6962 tree (`crate::tree`, O(log N) per-issue root/proof — scale review HIGH), which is
-//! byte-identical to `ainra_core::merkle`'s audited builder by exhaustive differential test. Production swaps this
+//! byte-identical to `ainra_core::merkle`'s builder by exhaustive differential test. Production swaps this
 //! file store for Tessera's tiles (D-011); the proofs are byte-identical because the tree math is the same.
 
 use std::fs::{File, OpenOptions};

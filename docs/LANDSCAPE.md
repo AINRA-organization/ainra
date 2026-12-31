@@ -899,9 +899,10 @@ Not a weekly pass: only the two documents below were read again, each at its own
   rule reads softer: in the drafts a token whose index lies outside the list "MUST be rejected"; in the RFC the index
   "MUST be within the bounds" and, if a check fails, the token "SHOULD be rejected" (§8.3). Our verifiers go on refusing
   it. We gave the RFC's six lists (§4.1, §4.2 and Appendix C) to the Rust core as it stands for the next release, to the
-  TypeScript SDK and to the Python package, and each entry the RFC names came out with its value. That tests how a list
-  is read, and no more. Our verifiers read our own signed form of the list and not the RFC's Status List Token, and a
-  passport uses one bit per entry. <https://www.rfc-editor.org/info/rfc10100>
+  TypeScript SDK and to the Python package, and each entry the RFC names came out with its value. Our packages read
+  single bits: for the lists of 2, 4 and 8 bits the test put the values together from them. That tests how a list is
+  unpacked and in which order its bits stand, and no more. Our verifiers read our own signed form of the list and not
+  the RFC's Status List Token, and a passport uses one bit per entry. <https://www.rfc-editor.org/info/rfc10100>
 - **DNSid, version -02** (`draft-ihsanullah-dnsid-02`, 23 December 2026, two authors, valid to 26 June 2027), in place
   of -01. The design is the same. New is a limit it states: how a DNS record carries a post-quantum signature "is left
   to a future revision". Unchanged: "DNSid does not enforce revocation", and whether a verifier compares the status with

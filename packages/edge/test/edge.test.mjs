@@ -4,7 +4,7 @@
 //
 // What these prove: the engine IS the core (every request-signature vector, answered by the WASM build); the gate
 // trusts only a directory that verifies against both roots; every credential verdict equals what @ainra/sdk — an
-// independently written verifier — gives the same bundle at the same time; the PRESENTER cannot choose its own
+// separately written verifier — gives the same bundle at the same time; the PRESENTER cannot choose its own
 // freshness class (D-068); send-once stores only what verified and names it by the digest the TS SDK computes; a
 // gate that lacks the bundle says 428; the stores are bounded. The SIGNED positive path needs an instance key no
 // fixture publishes — `make edge-e2e` proves it against the live registrar.
@@ -70,7 +70,7 @@ test("the gate refuses to exist on a directory that does not verify against the 
   await assert.rejects(make({ roots: wrongRoots }), /does not verify/);
 });
 
-test("every credential verdict equals the independently written TS verifier's, on the same bundle and clock", async () => {
+test("every credential verdict equals the separately written TS verifier's, on the same bundle and clock", async () => {
   for (const [name, b, at] of [["valid", valid, T], ["revoked", revoked, T], ["valid, an hour later", valid, T + 3600]]) {
     const g = await make({ now: () => at });
     const edge = await g(present(b));

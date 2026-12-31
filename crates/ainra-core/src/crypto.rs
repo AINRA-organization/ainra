@@ -6,7 +6,7 @@
 //! (present-but-wrong). The root/checkpoint layer additionally uses **SLH-DSA-SHA2-128s** (FIPS 205) for
 //! post-quantum assumption diversity (MTS ADR-001) — verify + a clearly-labeled TEST-ROOT signer for fixtures.
 //!
-//! Only audited libraries are used (MTS §3): `ed25519-dalek`, RustCrypto `ml-dsa` (FIPS 204), `slh-dsa` (FIPS 205).
+//! Libraries of others (MTS §3), not all audited: `ed25519-dalek`, RustCrypto `ml-dsa` (FIPS 204), `slh-dsa` (FIPS 205).
 //! The exact key/sig byte sizes are asserted as conformance tests; a deviation is a broken dependency (brief §3),
 //! never silently accepted.
 

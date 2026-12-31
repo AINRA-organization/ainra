@@ -19,8 +19,8 @@ thiserror = { workspace = true }
 sha2 = { workspace = true }
 base64ct = { workspace = true }
 flate2 = { workspace = true }
-# Cryptography: established libraries only (MTS §3, §24), none written here. The workspace Cargo.toml says which have
-# had an outside audit.
+# Cryptography: established libraries only (MTS §3, §24), none written here. Not all of them have had an outside audit;
+# the comments in the workspace Cargo.toml say what we know of ml-dsa, slh-dsa, p256, k256 and rsa.
 ed25519-dalek = { workspace = true }
 ml-dsa = { workspace = true }
 slh-dsa = { workspace = true }

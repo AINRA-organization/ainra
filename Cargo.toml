@@ -22,7 +22,8 @@ repository = "https://example.invalid/ainra"       # placeholder; no real URLs (
 
 [workspace.dependencies]
 # Cryptography: established libraries only (MTS §3, §24 BOM), none written here. Not all of them have had an outside
-# audit: ml-dsa, slh-dsa and p256 say in their READMEs that they have had none.
+# audit: ml-dsa, slh-dsa and p256 say in their READMEs that they have had none; k256 and rsa had one of an earlier
+# version (NCC Group in 2023, see below; for rsa the report its README links).
 ed25519-dalek = { version = "2", default-features = false, features = ["alloc", "rand_core"] }
 # ml-dsa 0.1: default-features OFF on purpose. `getrandom` is a DEFAULT feature, and taking it would (a) put
 # getrandom on the verify path, which then refuses to build for wasm32-unknown-unknown without a JS backend, and

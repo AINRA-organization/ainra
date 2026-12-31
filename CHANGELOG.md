@@ -116,6 +116,10 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   packages, the reference CLI, the services and the browser example, the Python quickstart, the campaign texts, the
   site's documentation page, the Internet-Draft and other pages under `docs/`. Records of past releases stay as they
   were written.
+- The descriptions of `@ainra/sdk` on npm and `ainra` on PyPI no longer say "independent". Both registries show the new
+  words with the next release of the packages.
+- `make claims-check` also refuses a sentence in which four implementations agree on the whole corpus when other words
+  stand in between. Three verifiers do. The reference CLI matches their canonical encoding.
 
 ### Changed: the Token Status List is cited as RFC 10100
 

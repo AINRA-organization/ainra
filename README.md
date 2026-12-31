@@ -234,8 +234,9 @@ at once, without a grace period.
   linter checks it.
 - What we ship has **no telemetry**. `ainra-core` makes no network calls. A kit may count its own use, but only if you turn
   that on, and then it only counts.
-- We take cryptography from established libraries and add none of our own, except for the RSA check in the TypeScript
-  SDK (D-112). Some of these libraries have had an outside audit and some haven't.
+- What we ship takes its cryptography from established libraries, with one exception: the RSA check in the TypeScript
+  SDK is our own code (D-112). The generator of our test vectors also makes RSA signatures by hand, with public test
+  keys. Some of the libraries have had an outside audit and some haven't.
 - A passport needs **both signatures**, and it has to be **in the log before it is valid**.
 - When a check can't be completed, the answer is no.
 

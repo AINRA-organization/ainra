@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //! `registrar-box` — a REAL AINRA registrar (spec C5: issuer API + datastore + key mgmt + TSL segment). It composes
-//! the audited primitives and the M2 daemons; it invents no security logic of its own:
+//! the core's primitives and the M2 daemons; it invents no security logic of its own:
 //!
 //!   * **key management** — one hybrid issuer key (Ed25519 + ML-DSA-65) that signs every passport, and one SLH-DSA
 //!     ceremony-root stand-in that certifies the log's checkpoint delegate AND the status segment's delta delegate;

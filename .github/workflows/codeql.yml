@@ -1,6 +1,6 @@
 # CodeQL — free for public repos, and Rust is supported (build-mode: none). This complements, and does
 # not replace, the differential + conformance corpus: static analysis finds a different class of defect
-# than independent implementations agreeing on the corpus.
+# than separately written implementations agreeing on the corpus.
 name: codeql
 on:
   push: { branches: [main] }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// Crypto mirror — audited libraries only (@noble/curves, @noble/post-quantum, @noble/hashes). No bespoke crypto.
+// Crypto mirror: every primitive here is @noble's (curves, hashes, post-quantum; the last has had no outside audit).
 //
 // Interop with ainra-core (RustCrypto) is empirically pinned (see the diff-harness): Ed25519 and ML-DSA-65 verify
 // the raw message; SLH-DSA-SHA2-128s needs the FIPS-205 empty-context frame `0x00 0x00` prepended (RustCrypto's

@@ -258,7 +258,8 @@ function check() {
   //
   // Numbers were the wrong unit of vigilance. This checks the JOIN.
   const OVERSTATEMENTS = [
-    { re: /\b(?:four|4)\s+(?:independent\s+|independently\s+written\s+)?implementations?\s+(?:agree|agreeing|reach)/gi,
+    // Whatever stands between the number and the verb in one sentence, unless it goes on to name "the three".
+    { re: /\b(?:four|4)\s+(?:independent\s+|independently\s+written\s+|separate\s+)?implementations?\b(?:(?!\bthree\b)[^.;:]){0,100}?\b(?:agree|agreeing|reach)\b/gi,
       why: "`make diff` proves THREE implementations agree on verdict and reason over the corpus; the fourth " +
            "contributes a canonical encoder checked on ten inputs. Say how many exist and what each one proves, " +
            "or drop the number." },

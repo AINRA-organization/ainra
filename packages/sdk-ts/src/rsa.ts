@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 // D-112: RS256 and PS256 VERIFICATION for Link, written here.
 //
-// This is the one exception to "audited libraries only" in this package, and D-112 records why: none of the audited
+// This is the only cryptography in this package that we wrote ourselves, and D-112 records why: none of the
 // libraries this SDK already uses does RSA, and the platform's own RSA (WebCrypto) is asynchronous, while every
 // verify call here is synchronous and runs unchanged in a browser. The exception is kept as small as it can be:
 // - verification only: no private key, no signing, no secret anywhere, so there is nothing to leak by timing;

@@ -93,7 +93,7 @@ one laptop. Structural projections from the single-shard rate:
 | 100 registrars × 10 M lineages | 1 B lineages; per-shard status list is the 10 M row of §3 |
 
 The per-issue log work is O(log N) (the services' incremental RFC 6962 tree, byte-identical to the
-audited core by exhaustive differential test) — which is why the million-record rate above stays flat.
+core's own by exhaustive differential test) — which is why the million-record rate above stays flat.
 Honest limits that remain: this reference holds the tree (~64 B/leaf) and the record index in RAM —
 production storage is Tessera tiles + a database (D-011) — and consistency proofs (checkpoint/witness
 cadence, not per-issue) still walk the stored leaves.

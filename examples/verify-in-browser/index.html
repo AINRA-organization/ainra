@@ -30,8 +30,8 @@
   import { conformance } from "./ainra-sdk.js";
   const { runVector, expectedVerdict } = conformance;
 
-  // A real conformance vector, shipped with the corpus. Its recorded verdict is the answer the other three
-  // independent implementations produce for the same bytes.
+  // A real conformance vector, shipped with the corpus. Its recorded verdict is the answer our Rust
+  // core gave for the same bytes, and the Python verifier has to give the same.
   const vector = await (await fetch("./vector.json")).json();
   const $ = (id) => document.getElementById(id);
   $("in").value = JSON.stringify(vector, null, 2);

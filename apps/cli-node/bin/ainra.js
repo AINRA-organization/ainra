@@ -14,7 +14,7 @@ const CLI_VERSION = (() => { try { return require('../package.json').version; } 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { ml_dsa65 } = require('@noble/post-quantum/ml-dsa'); // audited PQC (@noble); bundled in the distributable
+const { ml_dsa65 } = require('@noble/post-quantum/ml-dsa'); // ML-DSA from @noble, which has had no outside audit yet; bundled in the distributable
 
 /* ---------- helpers ---------- */
 const HOME = process.env.AINRA_HOME || path.join(process.cwd(), '.ainra');

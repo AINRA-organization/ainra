@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //! base64url (unpadded) helpers — the single encoding used for all binary fields on the wire (MTS §15).
-//! Constant-time codec from the audited `base64ct` crate; no bespoke base64.
+//! Constant-time codec from the `base64ct` crate; no bespoke base64.
 
 use alloc::string::String;
 use alloc::vec::Vec;

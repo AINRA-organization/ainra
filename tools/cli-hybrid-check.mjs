@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // AINRA_CLI names another copy of the program, for the witness below: an earlier version must fail where this one holds.
 const CLI = process.env.AINRA_CLI ?? join(ROOT, 'apps/cli-node/bin/ainra.js');
-// let the CLI source resolve @noble (the audited ML-DSA) from the SDK's install without a symlink (CJS NODE_PATH).
+// let the CLI source resolve @noble (its ML-DSA) from the SDK's install without a symlink (CJS NODE_PATH).
 const env = { ...process.env, AINRA_HOME: mkdtempSync(join(tmpdir(), 'ainra-cli-hybrid-')), NODE_PATH: join(ROOT, 'packages/sdk-ts/node_modules') };
 
 function cli(args, allowFail = false) {

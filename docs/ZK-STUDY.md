@@ -388,8 +388,8 @@ with AINRA's rules. The rules, from the repo:
 - **R-OFF:** offline, root-dark verification (`cap.offline`).
 - **R-WIRE:** frozen, hash-pinned wire format (`docs/FREEZE.sha256`, `GOVERNANCE.md`); changes need a decision
   record and a new corpus.
-- **R-SIMPLE:** simple published rules; four implementations, written separately by the same project, must agree on the
-  corpus (`GOVERNANCE.md`, `make diff`).
+- **R-SIMPLE:** simple published rules; three verifiers, written separately by the same project, must agree on the
+  corpus, and the reference CLI on the canonical encoding (`GOVERNANCE.md`, `make diff`).
 - **R-ROOT:** no online root and no root console (D-034, P1–P6).
 
 **Z1. "Accredited at ≥ L2", without revealing registrar, operator or lineage.**

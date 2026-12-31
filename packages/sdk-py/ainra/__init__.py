@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-"""ainra — an independent Python implementation of the AINRA passport verifier.
+"""ainra — the AINRA passport verifier in Python, written separately from the other two.
 
 Verify-only, offline, fail-closed, zero-telemetry. Written from the AINRA
 specification and conformance vectors (not transliterated from the Rust core or

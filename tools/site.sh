@@ -32,7 +32,7 @@ cp RELEASE-VERIFY.md "$SITE/RELEASE-VERIFY.md"
 
 # 2. the reference CLI — canonical is apps/cli-node/ → ainra-cli-v${VER}.zip (packaged under ainra-cli/).
 # The download is ONE self-contained file: we BUNDLE the canonical source (which now signs + verifies HYBRID
-# Ed25519 + ML-DSA-65, at parity with the Rust core + browser SDK) with the audited @noble ML-DSA inlined, so a
+# Ed25519 + ML-DSA-65, at parity with the Rust core + browser SDK) with the @noble ML-DSA inlined, so a
 # visitor runs it with just `node` — no install, no node_modules, zero runtime deps. esbuild + @noble come from the
 # SDK's install (the SDK is already hybrid); the bundle is CJS so the single file needs no ESM/require-ESM support.
 VER="$(node -e 'process.stdout.write(require("./apps/cli-node/package.json").version)')"

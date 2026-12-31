@@ -6,7 +6,7 @@ Reads a directory of conformance vectors and prints, one line per vector,
 accept+reason/registrars (delta / directory). ``tools/diff-harness/run.mjs``
 spawns this once per corpus and asserts every line agrees with the vector's
 recorded ``expect`` (which is the Rust core's verdict), so the Python verifier
-joins the core / TS-SDK / JS-CLI differential as an independent fourth brain.
+joins the core / TS-SDK / JS-CLI differential as its Python column.
 
 Usage:  python -m ainra._vector_runner <passport|delta|directory|directory-epoch|presentation|gate|link|decision|currency> <dir>
 """
