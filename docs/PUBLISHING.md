@@ -15,6 +15,9 @@ the public registries **with Sigstore provenance** — built on a GitHub-hosted 
 version that is already public. v0.4.1 added `@ainra/mcp`, published for the first time once it could be installed
 rather than cloned, and superseded a PyPI wheel that reported its own version wrongly.
 
+v0.11.3 and v0.10.6 changed nothing that runs in the packages, so nothing was published for them (`RELEASING.md`, *A
+release in which no package changes*). The registries stay at 0.11.2 and 0.10.5.
+
 ```
 packages            0.10.5 · sdk + middleware + mcp + edge LIVE on npm — trusted publishing, attestations YES
                            (@ainra/edge's first version, 0.7.0, was published by token; its trusted publisher was

@@ -78,12 +78,15 @@
     {
       "id": "INC-2026-005",
       "class": "MEDIUM",
-      "surface": "registrar daemon on main (never in a release)",
+      "surface": "registrar-box in 0.4.0 and 0.4.1, and on main until 27 October 2026",
       "title": "D-080: a revocation the registrar daemon forgot on restart",
       "opened": "2026-10-27",
       "disclosed": "2026-10-27",
       "fixed": "2026-10-27",
-      "released": null,
+      "released": {
+        "version": "0.5.0",
+        "date": "2026-10-31"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a revocation the registrar daemon forgot on restart"
@@ -415,6 +418,20 @@
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a check without a time said yes to a passport that had ended"
+      }
+    },
+    {
+      "id": "INC-2026-027",
+      "class": "HIGH",
+      "surface": "registrar-box, our registrar service, which you build from the source: every release from 0.4.0 to 0.11.2 and, on the 0.10 line, up to 0.10.5. It takes a disk that refuses a save and then a restart, and a caller cannot bring about either by itself. The passport that is forgotten that way stays valid at every gate, whatever gate it is, because its registrar never puts it on the status list. No package on npm or PyPI holds this code. The command ainra on the release pages shares the way of saving: it reported a failed save as failed and gave nothing out. The two accredited registrars are ours, on test keys, and the published record of both shows no forgotten passport. We know nobody else who runs one",
+      "title": "D-151: a registrar gave out a passport that it could not save, forgot it at the next start, and no withdrawal reached it",
+      "opened": "2026-12-31",
+      "disclosed": "2026-12-31",
+      "fixed": "2026-12-31",
+      "released": null,
+      "record": {
+        "file": "SECURITY.md",
+        "heading": "Post-mortem: a registrar forgot a passport it had given out"
       }
     }
   ],

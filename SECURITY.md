@@ -507,6 +507,99 @@ every place where your own code calls `verify`: the second argument is the time 
 After the upgrade a call without a time is refused, so a service that had the mistake refuses every passport until the
 time is passed.
 
+## Post-mortem: a registrar forgot a passport it had given out (INC-2026-027, D-151, fixed in 0.11.3 and 0.10.6)
+
+**What was wrong.** A registrar writes a new passport into its public log first and then saves its own records, in
+which it looks up what it has issued. When that save failed, `registrar-box` wrote a warning into its own output and
+answered the request with 200 and the passport all the same. The next time it started it read the old records. The
+passport was in the log, and its registrar did not know it.
+
+The comment above that line said that a failed save is "logged, never fatal". We had written down that a restart then
+loses everything since the last save, and had not asked what that means for a passport somebody already holds.
+
+**What it allowed.** An agent has the passport 1.0.0. It gets 1.0.1 while the disk refuses, and the registrar is
+started again. We played the first and the last line of the table through on a real registrar. The second one is read
+from the code.
+
+| Then | What happened |
+|---|---|
+| The agent is withdrawn | The registrar withdrew 1.0.0. **1.0.1 stayed valid at every gate** until it ends by itself, after up to 366 days |
+| Somebody withdraws 1.0.1 by its name | "unknown subject" |
+| The next agent gets a passport | It got the same place in the status list as 1.0.1. One bit now stood for two agents |
+
+A withdrawal that could not be saved was answered with 200 too, and after the next start the agent was valid again.
+The same held for a renewal, a linked key, a gate's logged decision head, an operator's key, a move and a change of
+owner. No gate was wrong: each one read the list that the registrar signed.
+
+**Who can use it.** Nobody can by a request alone. It takes a disk that is full, read-only or broken, and then a
+restart, before a save has worked again. Whoever happens to ask for a passport in between holds one that its registrar
+can't withdraw. A stranger can make a registrar's log grow through its open doors, by 30 entries a minute at each, so
+a small disk could be filled on purpose, slowly.
+
+**Who is affected.** Whoever runs a registrar with `registrar-box` 0.4.0 to 0.11.2, or up to 0.10.5 on the 0.10 line,
+and the services that accept its passports. We ran it on the code of 0.11.2 and read it in the older ones. There are
+two accredited registrars. We run both, on the test network, with test keys. We held what they publish against each
+other: all 23 entries in the log of the one and all 6 of the other belong to passports in their records, no place in a
+status list is given twice, and each set bit belongs to a passport that is marked as withdrawn. We know nobody else
+who runs one. The packages on npm and PyPI don't contain this code. The `ainra` command on the release pages said
+"save failed" and gave out nothing, but it left the entry in the log.
+
+**How it was found.** By us, on 31 December 2026. We had written the rule that a withdrawn agent stays withdrawn (D-146
+in the newest line's record, not in force yet) as a small model in which the registrar may stop between any two steps,
+and let a program try every order of steps. It found the forgotten passport, and we repeated it on the real registrar
+within the hour. Our tests stopped registrars and started them again, and never on a disk that refuses.
+
+**The fix.** What a registrar can't save, it doesn't answer as done (D-151).
+
+- The answer is 503 with `"saved": false`, and the passport is in no answer: not in this one, and not in `/record`,
+  `/present`, `/records`, `/export` or `/links` before it is saved. Until a save works again the registrar takes
+  nothing new. It goes on serving its status list and tries to save again every few seconds.
+- `/revoke` still withdraws. The withdrawal is in the list that gates read at once, and the answer is 503 with
+  `"withdrawn": true` until it is saved. A request that withdraws nobody, for example one with a mistyped name, is
+  refused as before. One door is an exception: the old registrar's side of a move between two registrars
+  (`/transfer-out`) can be refused while the disk refuses. Its 503 then says that it was not done, and `/revoke` works
+  meanwhile.
+- Every file is written beside the old one, synced, and put in its place in one step. A stop in the middle of a save
+  used to leave half a `registrar.json`, and then the registrar could not start at all. A full disk leaves no half
+  entry in the log either.
+- At each start the registrar holds its log against its records. A passport or link that only the log knows is
+  withdrawn before anything is served, and the registrar says which. Where the place of such a passport was given to
+  somebody else already, one bit stands for both. The registrar then doesn't start, and names both.
+- `ainra log-check <folder>` compares the two in an existing registrar and changes nothing. It finds a forgotten
+  passport or link. It can't see a withdrawal that was lost, because the withdrawal of a passport stood in the records
+  alone.
+
+18 tests run the real registrar, 15 of them on a disk or a log that refuses. They cover every door that makes, changes
+or withdraws something: passports, renewals, links, the demo doors, decision heads, operator keys, the bound position,
+a move between two registrars and a change of owner. All of them fail on 0.11.2. By our runbook the class is HIGH.
+None of its lines describes this one: no gate was wrong, and no key was lost. But a withdrawn agent could be let in,
+with a released version, and where we are unsure between two classes the higher one applies.
+
+**What it does not fix.** A withdrawal that could not be saved is lost if the registrar stops before a save works.
+That is what the 503 says, and why the request has to be sent again. Whoever puts a whole folder back from an old
+backup takes its log back too, and nothing in the folder can show that. A passport that the start withdraws may
+already be in somebody's hands, if an older version gave it out. Its agent has to ask for a new one.
+
+**What you should do.** If you run a registrar, upgrade `registrar-box` and the `ainra` command to 0.11.3, or to
+0.10.6 if you stay on the 0.10 line. You build both from the source at the tag, and the command is on the release
+page as well. Then:
+
+1. Stop the service and run `ainra log-check <its folder>`. "LOG CHECK OK" means that every passport and link in the
+   log is known to the records, withdrawn or ended.
+2. "UNKNOWN TO THE RECORDS, not withdrawn" is withdrawn by the next start. Tell the agent that it needs a new
+   passport.
+3. "its index was given out again" needs you. `ainra log-check <its folder> --withdraw` withdraws both, the forgotten
+   passport and the known agent that has its place now. Issue that agent its next version.
+4. Look for a withdrawal that was lost, also after "LOG CHECK OK", because `log-check` can't see one. Search the
+   output of your old service for "state not persisted": each of these lines is a save that failed. Start the new one
+   and compare your own list of withdrawals with `GET /records`, where a withdrawn passport has `"revoked": true`, and
+   with `GET /links`, where a withdrawn link has an entry under `revocations`. Withdraw again what is missing.
+5. Watch `GET /health`: `"unsaved": true` means that the disk refuses. Give the service its folder and not the single
+   files in it, because a file is replaced by a new one now.
+
+If you use passports, or our packages from npm and PyPI, you don't have to do anything. No package changed, so npm and
+PyPI stay at 0.11.2 and 0.10.5.
+
 ## Post-mortem: a crafted passport could crash the Rust engine (INC-2026-015, fixed on main 10 December 2026)
 
 **What was wrong.** `serde_json` before 1.0.157 enforced its nesting limit of 128 everywhere except inside a key
@@ -711,7 +804,7 @@ requests, the same status and reason required from each (`make gate-parity`). It
 * What authentication does not close is written into the corpus rather than left to be assumed: a genuine earlier
   publication of the same passport is accepted until it is older than the verifier's freshness class (`g18`, `g19`).
 
-## Post-mortem: a revocation the registrar daemon forgot on restart (D-080, fixed before any release)
+## Post-mortem: a revocation the registrar daemon forgot on restart (D-080, fixed in 0.5.0)
 
 **What it was.** `registrar-box` answered `200` to an authenticated `POST /revoke` and kept the revocation in memory
 only. Its snapshot on disk was written after issuance and after the demo door, never after `/revoke` or `/renew`.
@@ -720,11 +813,17 @@ only. Its snapshot on disk was written after issuance and after the demo door, n
 looked wrong: the snapshot's delta log and its recorded status sequence agreed with each other, so the integrity check
 that refuses a truncated delta log had nothing to refuse. A revocation that a restart undoes is not a revocation.
 
-**Blast radius, stated honestly.** No release: up to v0.4.1 the daemon never reloaded its state at all (disclosed in
-`docs/DISCLOSURE.md`), and the reload that opened this gap landed on main on 2026-08-17 (752697e).
-Exposed: anyone running the daemon from main since then who revoked through `/revoke` and restarted it.
-`tools/stage.sh` revokes its staged passports exactly that way. Verifiers were never wrong: they checked the list
-they were served, and after a restart the daemon served an older one.
+**Blast radius, stated honestly.** Releases 0.4.0 and 0.4.1, and main until 27 October 2026. The daemon reads its saved
+state at a start since 2026-08-17 (752697e), and that commit is in both tags. Exposed: anyone who ran the daemon from
+one of them, or from main since then, revoked through `/revoke` and restarted it. `tools/stage.sh` revokes its staged
+passports exactly that way. Verifiers were never wrong: they checked the list they were served, and after a restart the
+daemon served an older one. 0.5.0 is the first release with the fix.
+
+**Corrected on 1 January 2027.** Until then this page, D-080 and the incident log said that no release was affected,
+because the daemon up to v0.4.1 never read its state again. The commit that made it read its state is in v0.4.0, and we
+had not looked. We ran the daemon of v0.4.0: a passport that was revoked through `/revoke` was valid again after a
+restart. The source of the daemon in v0.4.1 is the same. The class stays MEDIUM, as it was given on that day. By the
+runbook that came ten days later we would call it HIGH.
 
 **Why nothing caught it.** Every drill revokes and checks inside one process lifetime. The reload tests call `save()`
 themselves, so they prove the snapshot round-trips, not that the daemon writes one.
