@@ -65,10 +65,12 @@ const walk = (d, out = []) => {
 const sdkV = JSON.parse(readFileSync(join(ROOT, "packages/sdk-ts/package.json"), "utf8")).version;
 const releases = readdirSync(join(ROOT, "docs/releases"))
   .map((f) => /^(v[0-9][0-9.]*)-board\.md$/.exec(f)?.[1]).filter(Boolean);
-// Number words up to twenty. The count is already past nine, so a table that stopped there would let "ten signed
-// releases" through unchecked. `--negative` fails when the count outgrows this table.
-const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
-  "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+// Number words up to ninety-nine. A table that stops below the count lets the count, written as a word, through
+// unchecked: it stopped at twenty until the twenty-first release. `--negative` fails when the count outgrows it.
+const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const WORDS = [...ONES, "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+  "eighteen", "nineteen", ...["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+    .flatMap((ten) => ONES.map((one) => (one ? `${ten}-${one}` : ten)))];
 const countJson = (d) => readdirSync(join(ROOT, d)).filter((f) => f.endsWith(".json") && f !== "manifest.json").length;
 const CORPUS = { passport: countJson("vectors/v1"), delta: countJson("vectors/v1-delta"), directory: countJson("vectors/v1-directory") };
 
@@ -87,7 +89,7 @@ function check(body, extraUnpublished = []) {
   // A count that names WHICH thing it counts is not caught here — "three signed releases are published and a
   // fourth is tagged" is more precise than any single number, and a gate that punished it would push writers
   // toward the vaguer sentence. Only a bare count is checked, written as a word or as digits. The count must not
-  // follow a letter or a hyphen, so the "one" in "twenty-one" is not read as a count of one.
+  // follow a letter or a hyphen, so the "one" in "a-hundred-and-one" is not read as a count of one.
   const COUNT = new RegExp(String.raw`(?<![\w-])(\d+|${WORDS.slice(1).join("|")})\s+signed(?:,\s*board-proven)?\s+releases?\b(?!\s+are\s+published\s+and\s+a\s+\w+\s+is\s+tagged)`, "gi");
   for (const m of body.matchAll(COUNT)) {
     const said = /^\d+$/.test(m[1]) ? Number(m[1]) : WORDS.indexOf(m[1].toLowerCase());
@@ -231,6 +233,7 @@ if (NEGATIVE) {
       ["outreach/ready/p/README.md", `documents @ainra/sdk at 3.4.6, but the package is at 3.4.5`],
       ["outreach/ready/q/email.md", `says "eleven signed releases", but 12 board-proven release(s) exist`],
       ["outreach/ready/q/deep/email.md", `says "13 signed, board-proven releases", but 12 board-proven release(s) exist`],
+      ["outreach/ready/w/email.md", `says "twenty-one signed releases", but 12 board-proven release(s) exist`],
       ["outreach/r.MD", `says "130 published conformance vectors", but the corpus on disk is ${SYN}`],
       ["outreach/ready/s/email.md", `says "${SYN} passport + 8 delta + 5 directory", but the corpus on disk is ${SYN} + 7 + 5`],
       ["outreach/ready/t/email.md", `"see it live" — the site is a published record of a STAGING network`],
@@ -239,6 +242,7 @@ if (NEGATIVE) {
       "outreach/ready/p/README.md": `"@ainra/sdk": "^3.4.6"\n`,
       "outreach/ready/q/email.md": "There are eleven signed releases.\n",
       "outreach/ready/q/deep/email.md": "There are 13 signed, board-proven releases.\n",
+      "outreach/ready/w/email.md": "There are twenty-one signed releases.\n",
       "outreach/r.MD": "It ships 130 published conformance vectors.\n",
       "outreach/ready/s/email.md": `${SYN} passport + 8 delta + 5 directory\n`,
       "outreach/ready/t/email.md": "Come and see it live.\n",
@@ -247,7 +251,7 @@ if (NEGATIVE) {
     plant(root, "outreach/ready/u/notes.txt", "see it live\n");
     plant(root, "outreach/ready/v/email.md", [
       `"@ainra/sdk": "^3.4.5"`, "twelve signed releases.", "12 signed, board-proven releases.",
-      "three signed releases are published and a fourth is tagged.", "twenty-one signed releases is a hope, not a count.",
+      "three signed releases are published and a fourth is tagged.", "a-hundred-and-one signed releases is a hope, not a count.",
       `${SYN} conformance vectors and 7 delta vectors.`, `${SYN} passport + 7 delta + 5 directory`, "npm install @ainra/sdk",
     ].join("\n") + "\n");
     const child = () => spawnSync(process.execPath, [join(root, "tools/outreach-check.mjs")], { cwd: root, encoding: "utf8" });

@@ -84,8 +84,10 @@ try {
       // The map has to outrun the release count, or the gate becomes unpassable at the release that exceeds it:
       // at seven boards `words[7]` was undefined, so "seven" and "six" would BOTH have been reported wrong and the
       // only way out is editing the checker mid-release — the exact moment nobody should be editing a checker.
-      const words = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight",
-                      9: "nine", 10: "ten", 11: "eleven", 12: "twelve" };
+      const ones = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+      const words = [...ones, "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+        "eighteen", "nineteen", ...["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+          .flatMap((ten) => ones.map((one) => (one ? `${ten}-${one}` : ten)))];
       // "current:" names the newest board-proven release, read from the same board files as the count below, so the
       // HTML (tools/site.sh reads the same files) and this map cannot disagree mid-release — the defect M27 removed. It
       // used to read the CLI's version instead, and said v0.3.3 while v0.4.0, v0.4.1 and v0.5.0 shipped, because the
@@ -100,7 +102,10 @@ try {
       // in foundation.html's description and share card ("a reference CLI, two signed releases") walked straight
       // past it, on the one page whose whole job is to state what exists today. Checking one instance of a claim
       // does not check the claim.
-      const claim = /\b(one|two|three|four|five|six|seven|eight|nine)\s+signed(?:,\s*board-proven)?\s+releases?\b/gi;
+      // Every word the map has, longest first: until 16 Dec 2026 this listed one to nine only, so "sixteen signed
+      // releases" never matched and the count above nine went unchecked.
+      const said = words.slice(1).sort((a, b) => b.length - a.length).join("|");
+      const claim = new RegExp(String.raw`\b(${said})\s+signed(?:,\s*board-proven)?\s+releases?\b`, "gi");
       // TRACKED files only. site/status.md and the other markdown mirrors are GENERATED from the HTML and are
       // gitignored, so their content is derived — checking them gates on an artifact instead of a source. Worse,
       // it is unreliable in both directions: in a reused build directory a stale mirror fails the board for a
@@ -115,7 +120,10 @@ try {
       }
       let claims = 0;
       for (const f of surfaces) {
-        const body = readFileSync(ROOT + f, "utf8");
+        // Inline tags removed first: "sixteen signed, <span class="nw">board-proven</span> releases" is one claim to a
+        // reader, and the pattern never saw it while the tags sat inside it. Only inline tags: removing every tag
+        // would also remove the claims written in a tag's content attribute, as the page description is.
+        const body = readFileSync(ROOT + f, "utf8").replace(/<\/?(?:span|a|em|strong|b|i|abbr|code|small)\b[^>]*>/gi, "");
         for (const m of body.matchAll(claim)) {
           claims++;
           const expected = words[tags.length];
