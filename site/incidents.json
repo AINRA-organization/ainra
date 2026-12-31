@@ -445,7 +445,10 @@
       "opened": "2026-12-31",
       "disclosed": "2027-01-01",
       "fixed": "2027-01-01",
-      "released": null,
+      "released": {
+        "version": "0.11.3",
+        "date": "2027-01-01"
+      },
       "record": {
         "file": "SECURITY.md",
         "heading": "Post-mortem: a registrar forgot a passport it had given out"
