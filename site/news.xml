@@ -5,13 +5,13 @@
   <link href="https://ainra.org/news.xml" rel="self"/>
   <link href="https://ainra.org/news.html"/>
   <id>https://ainra.org/news.html</id>
-  <updated>2026-12-31T12:00:00Z</updated>
+  <updated>2027-01-01T12:00:00Z</updated>
   <author><name>AINRA</name></author>
   <entry>
     <title>0.11.3 and 0.10.6: a registrar could forget a passport it had given out</title>
     <link href="https://ainra.org/news.html#n-a-registrar-forgot-a-passport"/>
     <id>https://ainra.org/news.html#n-a-registrar-forgot-a-passport</id>
-    <updated>2026-12-31T12:00:00Z</updated>
+    <updated>2027-01-01T12:00:00Z</updated>
     <category term="security"/>
     <category term="major"/>
     <content type="html">&lt;p&gt;A registrar writes each passport into its public log and then saves its own records. When the disk refused that save, our registrar service still gave the passport out. After its next start it no longer knew the passport. If the agent was switched off later, that one passport stayed valid at every service, and the next agent got its place on the status list.&lt;/p&gt;&lt;p&gt;It takes a full or broken disk and then a restart, so nobody can bring it about with a request alone. We found it ourselves, with a program that stops a model of the registrar between any two steps. There are two accredited registrars, both ours and both on the test network. We held their published logs against their records, and no passport is missing in either.&lt;/p&gt;&lt;p&gt;The registrar now says so when it can't save, and gives out nothing that isn't saved. Switching an agent off with /revoke still works while it can't save, and at each start it holds its log against its records. If you run a registrar, please upgrade and run ainra log-check on its folder. It finds a forgotten passport. It can't see a withdrawal that was lost, so please compare your own list of withdrawals with the registrar's records too. If you only use passports, or our packages from npm and PyPI, you don't have to do anything. Nothing in the packages changed, so they stay at 0.11.2 and 0.10.5.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md&quot;&gt;The post-mortem&lt;/a&gt;, &lt;a href=&quot;https://ainra.org/incidents.json&quot;&gt;Incident INC-2026-027&lt;/a&gt;, &lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md&quot;&gt;Decision D-151&lt;/a&gt;&lt;/p&gt;</content>
@@ -20,7 +20,7 @@
     <title>Reference CLI 0.4.2: an old list could bring a revoked passport back</title>
     <link href="https://ainra.org/news.html#n-an-old-list-brought-a-passport-back"/>
     <id>https://ainra.org/news.html#n-an-old-list-brought-a-passport-back</id>
-    <updated>2026-12-31T12:00:00Z</updated>
+    <updated>2027-01-01T12:00:00Z</updated>
     <category term="security"/>
     <category term="major"/>
     <content type="html">&lt;p&gt;The reference CLI, the small tool you can download here, keeps a list of revoked passports in its folder, and beside it a log that has every withdrawal too. It asked only the list. If an older copy of that list lay there, from a backup for example, the tool said VALID for a passport that had been revoked since.&lt;/p&gt;&lt;p&gt;It now asks both, and tells you when the list is the older one. It also refuses a file that names the same thing twice, because the tool read the last one and a person reads the first. If everything in the folder is equally old, no tool can see that from the folder, so please fetch the log and the list together, and often.&lt;/p&gt;&lt;p&gt;If you use the reference CLI, please download 0.4.2. The link is at the foot of every page. Our packages and the ainra command on the release pages aren't affected.&lt;/p&gt;&lt;p&gt;&lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md&quot;&gt;The post-mortem&lt;/a&gt;, &lt;a href=&quot;https://ainra.org/incidents.json&quot;&gt;Incident INC-2026-028&lt;/a&gt;, &lt;a href=&quot;https://ainra.org/ainra-cli-v0.4.2.zip&quot;&gt;Reference CLI 0.4.2&lt;/a&gt;, &lt;a href=&quot;https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md&quot;&gt;Decision D-152&lt;/a&gt;&lt;/p&gt;</content>

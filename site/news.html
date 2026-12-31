@@ -231,10 +231,10 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     </div>
     <div data-news-list>
   <!--news:start-->
-  <section class="nw-month" id="m-2026-12" aria-label="December 2026">
-    <h2 class="nw-month__h">December 2026</h2>
+  <section class="nw-month" id="m-2027-01" aria-label="January 2027">
+    <h2 class="nw-month__h">January 2027</h2>
     <article class="nw-item nw-item--major" id="n-a-registrar-forgot-a-passport" data-kind="security" data-major>
-      <p class="nw-when"><time datetime="2026-12-31">31 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
+      <p class="nw-when"><time datetime="2027-01-01">1 January 2027</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
       <h3 class="nw-title"><a href="#n-a-registrar-forgot-a-passport">0.11.3 and 0.10.6: a registrar could forget a passport it had given&nbsp;out</a></h3>
       <p>A registrar writes each passport into its public log and then saves its own records. When the disk refused that save, our registrar service still gave the passport out. After its next start it no longer knew the passport. If the agent was switched off later, that one passport stayed valid at every service, and the next agent got its place on the status list.</p>
       <p>It takes a full or broken disk and then a restart, so nobody can bring it about with a request alone. We found it ourselves, with a program that stops a model of the registrar between any two steps. There are two accredited registrars, both ours and both on the test network. We held their published logs against their records, and no passport is missing in either.</p>
@@ -242,13 +242,16 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-027</span></a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-151</span></a></p>
     </article>
     <article class="nw-item nw-item--major" id="n-an-old-list-brought-a-passport-back" data-kind="security" data-major>
-      <p class="nw-when"><time datetime="2026-12-31">31 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
+      <p class="nw-when"><time datetime="2027-01-01">1 January 2027</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
       <h3 class="nw-title"><a href="#n-an-old-list-brought-a-passport-back">Reference CLI 0.4.2: an old list could bring a revoked passport back</a></h3>
       <p>The reference CLI, the small tool you can download here, keeps a list of revoked passports in its folder, and beside it a log that has every withdrawal too. It asked only the list. If an older copy of that list lay there, from a backup for example, the tool said VALID for a passport that had been revoked since.</p>
       <p>It now asks both, and tells you when the list is the older one. It also refuses a file that names the same thing twice, because the tool read the last one and a person reads the first. If everything in the folder is equally old, no tool can see that from the folder, so please fetch the log and the list together, and often.</p>
       <p>If you use the reference CLI, please download 0.4.2. The link is at the foot of every page. Our packages and the ainra command on the release pages aren't affected.</p>
       <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-028</span></a><a href="ainra-cli-v0.4.2.zip">Reference CLI 0.4.2</a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-152</span></a></p>
     </article>
+  </section>
+  <section class="nw-month" id="m-2026-12" aria-label="December 2026">
+    <h2 class="nw-month__h">December 2026</h2>
     <article class="nw-item nw-item--major" id="n-a-switched-off-agent-got-a-yes" data-kind="security" data-major>
       <p class="nw-when"><time datetime="2026-12-27">27 December 2026</time><span class="nw-kind nw-kind--security">Security</span><span class="nw-flag">Major</span></p>
       <h3 class="nw-title"><a href="#n-a-switched-off-agent-got-a-yes">Reference CLI 0.4.1: our small tool could say yes to an agent that was switched off</a></h3>

@@ -10,6 +10,24 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.11.3] — 2027-01-01
+
+The release commit; its board is `docs/releases/v0.11.3-board.md`. A security release for whoever runs a registrar
+(INC-2026-027, HIGH). **No package on npm or PyPI changes. They stay at 0.11.2, and if you use only them you don't have
+to do anything.**
+- **a registrar forgot a passport it had given out** (D-151): when the disk refused a save, `registrar-box` answered
+  200 all the same. After its next start no withdrawal reached that passport. What it cannot save it does not answer as
+  done now, and at every start it holds its log against its records.
+- You build `registrar-box` and `ainra` from the source at the tag. `ainra` is on the release page as well.
+- With it, reference CLI 0.4.2, the download on ainra.org (INC-2026-028, HIGH, D-152): an older list of revoked
+  passports brought a revoked one back.
+- It is a patch and not a minor release: no reason is new, no test vector changes, and a registrar whose disk works
+  answers as before.
+- Main gathered more since 0.11.2, and it is listed below: reference CLI 0.4.1, the verifier kit's new challenge,
+  ACP-0008, and corrected sentences.
+
+The post-mortems are in `SECURITY.md`. The 0.10 line gets the fix of the registrar as 0.10.6.
+
 ### Security: a registrar forgot a passport it had given out
 
 - **When its disk refused a save, `registrar-box` still answered 200 with the passport** (INC-2026-027, HIGH, D-151).

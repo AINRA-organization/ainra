@@ -10,7 +10,7 @@
   "entries": [
     {
       "id": "a-registrar-forgot-a-passport",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "kind": "security",
       "major": true,
       "title": "0.11.3 and 0.10.6: a registrar could forget a passport it had given out",
@@ -34,6 +34,9 @@
         }
       ],
       "covers": {
+        "releases": [
+          "0.11.3"
+        ],
         "incidents": [
           "INC-2026-027"
         ]
@@ -41,7 +44,7 @@
     },
     {
       "id": "an-old-list-brought-a-passport-back",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "kind": "security",
       "major": true,
       "title": "Reference CLI 0.4.2: an old list could bring a revoked passport back",

@@ -443,8 +443,8 @@
       "surface": "registrar-box, our registrar service, which you build from the source: every release from 0.4.0 to 0.11.2 and, on the 0.10 line, up to 0.10.5. It takes a disk that refuses a save and then a restart, and a caller cannot bring about either by itself. The passport that is forgotten that way stays valid at every gate, whatever gate it is, because its registrar never puts it on the status list. No package on npm or PyPI holds this code. The command ainra on the release pages shares the way of saving: it reported a failed save as failed and gave nothing out. The two accredited registrars are ours, on test keys, and the published record of both shows no forgotten passport. We know nobody else who runs one",
       "title": "D-151: a registrar gave out a passport that it could not save, forgot it at the next start, and no withdrawal reached it",
       "opened": "2026-12-31",
-      "disclosed": "2026-12-31",
-      "fixed": "2026-12-31",
+      "disclosed": "2027-01-01",
+      "fixed": "2027-01-01",
       "released": null,
       "record": {
         "file": "SECURITY.md",
@@ -457,8 +457,8 @@
       "surface": "the Node reference CLI, the download on ainra.org, up to 0.4.1: ainra verify and ainra instance verify called a revoked passport VALID when an older signed list of revoked passports lay in log/, and ainra migrate made a successor for such a passport. It takes write access to a folder that our quickstart says nobody else may write in, or an old backup, or a list that was fetched too early. Run on 0.4.1 and read in the source back to the first version of 16 July 2026. The same commands read a file that names a member twice, and took the last one. The same source is in the tags from v0.4.0 to v0.11.2, and every tag of the 0.10 line has the old tool, v0.10.6 too. Fixed in reference CLI 0.4.2. The packages on npm and PyPI and the command ainra on the release pages are not affected",
       "title": "D-152: the reference CLI said VALID for a revoked passport when the list of revoked passports in its folder was an older one",
       "opened": "2026-12-31",
-      "disclosed": "2026-12-31",
-      "fixed": "2026-12-31",
+      "disclosed": "2027-01-01",
+      "fixed": "2027-01-01",
       "released": null,
       "record": {
         "file": "SECURITY.md",
