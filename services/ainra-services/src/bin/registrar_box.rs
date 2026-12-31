@@ -33,18 +33,19 @@
 //! Usage: `registrar-box [addr] [registrar-id] [data-dir]` (defaults 127.0.0.1:4900 / registrar-07 / ./rb-data).
 
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use ainra_core::{b64, Verdict};
 use ainra_services::http::{serve, Request};
+use ainra_services::registrar::forgotten::Mark;
 use ainra_services::registrar::principal::PrincipalPolicy;
 use ainra_services::registrar::transfer::{
     NewOwnerAssurance, OperatorKeyReceipt, OwnershipRequest, PeerRegistrar, TransferRequest,
 };
 use ainra_services::registrar::IssuedRecord;
 use ainra_services::registrar::{
-    AuditEvidence, HybridB64, IssueSpec, LinkSpec, RegistrarBox, RevocationKind,
+    AuditEvidence, HybridB64, IssueError, IssueSpec, LinkSpec, RegistrarBox, RevocationKind,
 };
 use ainra_services::status::{SignedStatusList, WireDelta, WireFreshHead};
 use rand_chacha::ChaCha20Rng;
@@ -175,7 +176,13 @@ struct State {
     /// restart too.
     roots: Option<([u8; 32], Vec<u8>)>,
     dir_epoch: u64,
+    /// D-151: the last save failed, and when it was tried. Until a save works, only withdrawals are taken.
+    unsaved: bool,
+    last_try: Instant,
 }
+
+/// How long a registrar that could not save waits before it tries again.
+const SAVE_AGAIN: std::time::Duration = std::time::Duration::from_secs(2);
 
 const WRITE_BURST: usize = 30;
 const WRITE_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
@@ -286,14 +293,111 @@ fn demo_room(rb: &RegistrarBox) -> Option<(u16, String)> {
     })
 }
 
-/// Persist after every mutation. Without this the reload added above would have nothing to reload: `save()` writes
-/// `registrar.json` (shareable snapshot) plus `registrar.secret` (0600, the reload seed). A failure to persist is
-/// logged, never fatal — the in-memory network keeps serving; but it must be VISIBLE, because a silent persist
-/// failure is how you get a daemon that looks healthy and loses everything on the next restart.
-fn persist(rb: &RegistrarBox, id: &str) {
-    if let Err(e) = rb.save() {
-        eprintln!("registrar-box '{id}': WARNING — state not persisted: {e:?}");
+/// What a request changed is on the disk, or the answer is an error (D-151).
+///
+/// Until 31 December 2026 a save that failed was a line in this process's own log, and the door still answered 200 with
+/// the passport. After the next start the registrar did not know that passport: no withdrawal reached it, and the next
+/// agent got its place in the status list. So one function, around every door, asks whether the request changed
+/// anything, saves it, and replaces the answer when the save fails. No door saves for itself, so none can forget to.
+fn keep(st: &mut State, id: &str, before: &Mark, route: &str, out: (u16, String)) -> (u16, String) {
+    let after = st.rb.mark();
+    if after == *before {
+        // A withdrawal sent once more, while the first one is not on the disk: "already withdrawn" would be no answer.
+        if st.unsaved && withdraws(route) && matches!(out.0, 200 | 400) {
+            return not_saved(true);
+        }
+        return out;
     }
+    if save(st, id) {
+        return out;
+    }
+    not_saved(after.status_seq != before.status_seq)
+}
+
+/// Save, and say in this process's own log when that stops working and when it works again.
+fn save(st: &mut State, id: &str) -> bool {
+    st.last_try = Instant::now();
+    match st.rb.save() {
+        Ok(()) => {
+            if st.unsaved {
+                eprintln!(
+                    "registrar-box '{id}': saved again. Everything done so far is on the disk"
+                );
+            }
+            st.unsaved = false;
+        }
+        Err(e) => {
+            if !st.unsaved {
+                eprintln!("registrar-box '{id}': CANNOT SAVE ({e}). Until it can, every door that makes something answers 503, and only withdrawals are taken");
+            }
+            st.unsaved = true;
+        }
+    }
+    !st.unsaved
+}
+
+/// Is something still not on the disk? Tries to save first, at most once in [`SAVE_AGAIN`]: this is asked by requests
+/// that nobody has authorized yet.
+fn still_unsaved(st: &mut State, id: &str) -> bool {
+    st.unsaved && (st.last_try.elapsed() < SAVE_AGAIN || !save(st, id))
+}
+
+fn not_saved(withdrawn: bool) -> (u16, String) {
+    let error = if withdrawn {
+        "the withdrawal is in force in the status list served now, and it is not saved. This registrar keeps trying \
+         to save it. If it stops before that, the withdrawal is lost. Make its disk writable, and send this request \
+         again until the answer is not 503"
+    } else {
+        "this was done and could not be saved, so nothing of it is handed out. Make the registrar's disk writable. \
+         Once GET /health says \"unsaved\":false, it counts, and a passport is there to read at GET /record. If the \
+         registrar is started again before that, the passport or link of this request is withdrawn, and the same \
+         request makes a new one"
+    };
+    let body = json!({ "error": error, "saved": false, "withdrawn": withdrawn });
+    (503, body.to_string())
+}
+
+/// The doors that withdraw something. They are open also while nothing can be saved: a withdrawal that is only in
+/// memory is in the list that gates fetch, and refusing it would leave the agent switched on.
+fn withdraws(route: &str) -> bool {
+    matches!(
+        route,
+        "/revoke" | "/demo/revoke" | "/link/revoke" | "/demo/link/revoke" | "/transfer-out"
+    )
+}
+
+/// The answer to an act the registrar refused. Its log or its disk failing is not the caller's mistake, so it is a 503.
+fn refused(e: IssueError) -> (u16, String) {
+    let code = if matches!(e, IssueError::Io(_)) {
+        503
+    } else {
+        400
+    };
+    (code, json!({ "error": e.to_string() }).to_string())
+}
+
+/// Is this a passport that is not on the disk yet? Such a one is not handed out ([`RegistrarBox::is_kept`]).
+fn not_kept(rb: &RegistrarBox, sub: &str) -> bool {
+    rb.get(sub).is_some_and(|r| !rb.is_kept(r.leaf_index))
+}
+
+/// D-102: the newest directory epoch this registrar has seen, kept so that an older directory is refused after a
+/// restart too.
+const EPOCH_FILE: &str = "directory.epoch";
+
+/// No file means no directory was seen yet. A file that says nothing must not be taken for that.
+fn newest_epoch(data_dir: &std::path::Path, id: &str) -> u64 {
+    let path = data_dir.join(EPOCH_FILE);
+    let why = match std::fs::read_to_string(&path) {
+        Ok(text) => match text.trim().parse() {
+            Ok(epoch) => return epoch,
+            Err(_) => format!("it holds {text:?}, which is no number"),
+        },
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return 0,
+        Err(e) => e.to_string(),
+    };
+    eprintln!("registrar-box '{id}': {} cannot be read: {why}. It keeps the epoch of the newest directory seen. Write the epoch of the current directory into it", path.display());
+    std::process::exit(2);
 }
 
 /// D-121: the log's note key, from `note.secret` (32 bytes from the OS, 0600) in the data directory, made on first
@@ -343,7 +447,8 @@ fn load_note_key(
             .create_new(true)
             .mode(0o600)
             .open(&path)
-            .and_then(|mut f| f.write_all(&seed));
+            .and_then(|mut f| f.write_all(&seed).and_then(|()| f.sync_all()))
+            .and_then(|()| ainra_services::store::sync_folder_of(&path));
         if let Err(e) = written {
             eprintln!(
                 "registrar-box '{id}': cannot keep the note key in {}: {e}",
@@ -356,6 +461,30 @@ fn load_note_key(
         eprintln!("registrar-box '{id}': {e}");
         std::process::exit(2);
     })
+}
+
+/// D-151: a passport or link that the log holds and the records do not know is withdrawn before anything is served, and
+/// said. Where that would stop somebody the registrar does know, it does not start, and the operator decides.
+fn settle_forgotten(rb: &mut RegistrarBox, id: &str, dir: &str) {
+    match rb.settle_forgotten(default_now(), false) {
+        Ok(done) if done.is_empty() => {}
+        Ok(done) => {
+            for f in &done {
+                eprintln!("registrar-box '{id}': WITHDRAWN: {f}. The log holds it and the records do not, so this registrar stopped before it was saved. Whoever asked for it asks again");
+            }
+            if let Err(e) = rb.save() {
+                eprintln!(
+                    "registrar-box '{id}': that cannot be kept in {dir}: {e}. Refusing to start"
+                );
+                std::process::exit(2);
+            }
+        }
+        Err(e) => {
+            eprintln!("registrar-box '{id}': {e}");
+            eprintln!("refusing to start. Look with `ainra log-check {dir}`. `ainra log-check {dir} --withdraw` withdraws both, and the known agent then needs a new passport.");
+            std::process::exit(2);
+        }
+    }
 }
 
 fn main() {
@@ -402,6 +531,10 @@ fn main() {
                 std::process::exit(2);
             }
         }
+    } else if std::fs::metadata(data_dir.join("entries.log")).is_ok_and(|m| m.len() > 0) {
+        // D-151: a log and no records is a registrar that lost its records, and not a new one.
+        eprintln!("registrar-box '{id}': {dir} holds a log and no registrar.json, so this registrar's records are lost. Refusing to start an empty one over them: put registrar.json back, or use a new folder");
+        std::process::exit(2);
     } else {
         // `create_seeded`, NOT `create`. `create` takes an rng and records no seed, so `save()` writes
         // `"seed": 0` and `load()` refuses the snapshot outright — "created by the daemon, not the CLI". The
@@ -501,6 +634,7 @@ fn main() {
             std::process::exit(2);
         }
     }
+    settle_forgotten(&mut rb, &id, &dir);
     let issue_token = std::env::var("AINRA_STAGE_ISSUE_TOKEN")
         .ok()
         .filter(|t| !t.is_empty());
@@ -521,7 +655,7 @@ fn main() {
         eprintln!("registrar-box '{id}': DRILL SABOTAGE — revocation flips only the generation named (D-055 broken)");
     }
     let note = load_note_key(data_dir, &rb.tree_head().0, &id);
-    let state = Mutex::new(State {
+    let state = Arc::new(Mutex::new(State {
         note,
         rb,
         rng,
@@ -531,11 +665,10 @@ fn main() {
         head_writes: VecDeque::new(),
         transfer_writes: VecDeque::new(),
         roots: roots_from_env(&id),
-        dir_epoch: std::fs::read_to_string(data_dir.join("directory.epoch"))
-            .ok()
-            .and_then(|t| t.trim().parse().ok())
-            .unwrap_or(0),
-    });
+        dir_epoch: newest_epoch(data_dir, &id),
+        unsaved: false,
+        last_try: Instant::now(),
+    }));
     eprintln!(
         "registrar-box '{id}' data={dir}{}{}",
         if staging {
@@ -569,6 +702,14 @@ fn main() {
     if open_writes {
         eprintln!("registrar-box '{id}': OPEN WRITES (AINRA_OPEN_WRITES=1, loopback only) — hermetic drills only, never a deployment");
     }
+    // D-151: a save that failed is tried again also when nobody asks for anything.
+    let (again, name) = (Arc::clone(&state), id.clone());
+    std::thread::spawn(move || loop {
+        std::thread::sleep(SAVE_AGAIN);
+        if let Ok(mut st) = again.lock() {
+            still_unsaved(&mut st, &name);
+        }
+    });
     serve(&addr, move |req: &Request| {
         let mut st = state.lock().unwrap();
         // Before anything can be signed: renew if the delegate is near or past its window. A cheap comparison on
@@ -583,7 +724,12 @@ fn main() {
             }
         }
         let route = req.path.split('?').next().unwrap_or("");
-        match (req.method.as_str(), route) {
+        if req.method == "POST" && !withdraws(route) && still_unsaved(&mut st, &id) {
+            let error = "this registrar cannot save, so it takes nothing new. It still withdraws, and it still serves its status list. Make its disk writable and ask again";
+            return (503, json!({ "error": error, "saved": false }).to_string());
+        }
+        let before = st.rb.mark();
+        let out = (|| match (req.method.as_str(), route) {
             // M16 Task 5 (D-034): the OPEN registrar console — neutral, unbranded, no pricing/accounts, zero telemetry.
             // Self-contained HTML that drives THIS registrar's read + rate-limited write API. Every registrar inherits it.
             ("GET", "/console") | ("GET", "/") => (200, CONSOLE_HTML.to_string()),
@@ -598,6 +744,7 @@ fn main() {
                     "records": st.rb.len(),
                     "status_seq": st.rb.status_seq(),
                     "write_auth": st.issue_token.is_some(),
+                    "unsaved": st.unsaved,
                     "ok": true,
                 })
                 .to_string(),
@@ -612,7 +759,7 @@ fn main() {
                     || r.starts_with("/transfer-")
                     || r.starts_with("/ownership-") =>
             {
-                transfer_door(&mut st, req, r, &dir, &id, open_writes)
+                transfer_door(&mut st, req, r, &dir, open_writes)
             }
 
             ("POST", "/issue") => {
@@ -630,10 +777,9 @@ fn main() {
                         let State { rb, rng, .. } = &mut *st;
                         match rb.issue(&spec, &[], rng) {
                             Ok(rec) => {
-                                persist(rb, &id);
                                 ok(&rec)
                             }
-                            Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                            Err(e) => refused(e),
                         }
                     }
                     Err(e) => (
@@ -709,10 +855,9 @@ fn main() {
                 }
                 match attempt {
                     Ok(rec) => {
-                        persist(rb, &id);
                         ok(&rec)
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
             ("POST", "/demo/revoke") => {
@@ -746,10 +891,9 @@ fn main() {
                     .unwrap_or_else(default_now);
                 match st.rb.revoke(&sub, now) {
                     Ok(_) => {
-                        persist(&st.rb, &id);
                         (200, json!({ "revoked": sub, "now": now }).to_string())
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
 
@@ -800,10 +944,9 @@ fn main() {
                 let State { rb, rng, .. } = &mut *st;
                 match rb.reissue(&sub, Some(&version), now, None, rng) {
                     Ok(rec) => {
-                        persist(rb, &id);
                         ok(&rec)
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
 
@@ -839,10 +982,9 @@ fn main() {
                 match rb.reissue(&sub, new_version, now, audit.as_ref(), rng) {
                     Ok(rec) => {
                         // Persisted like every other write: an unsaved renewal vanished on the next restart.
-                        persist(rb, &id);
                         ok(&rec)
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
 
@@ -850,6 +992,7 @@ fn main() {
                 let list: Vec<_> = st
                     .rb
                     .records()
+                    .filter(|r| st.rb.is_kept(r.leaf_index))
                     .map(|r| {
                         json!({
                             "sub": r.sub, "operator": r.operator, "lineage": r.lineage,
@@ -863,6 +1006,14 @@ fn main() {
                     200,
                     json!({ "registrar": st.rb.id(), "records": list }).to_string(),
                 )
+            }
+
+            ("GET", "/record" | "/verify" | "/present")
+                if qparam(&req.path, "sub")
+                    .is_some_and(|s| not_kept(&st.rb, &urldecode(&s))) =>
+            {
+                let error = "this passport is not saved yet, so it is not handed out";
+                (503, json!({ "error": error, "saved": false }).to_string())
             }
 
             ("GET", "/record") => {
@@ -918,13 +1069,12 @@ fn main() {
                             // A revocation that is not on disk is undone by the next restart: the snapshot still
                             // loads (its delta log and status_seq agree with each other), so the passport silently
                             // comes back valid. This route answered 200 without saving until 2026-10-26.
-                            persist(&st.rb, &id);
                             (
                                 200,
                                 serde_json::to_string(&WireDelta::from_core(&delta)).unwrap(),
                             )
                         }
-                        Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                        Err(e) => refused(e),
                     },
                     None => (400, r#"{"error":"sub required"}"#.to_string()),
                 }
@@ -941,7 +1091,6 @@ fn main() {
                     );
                 }
                 let from = st.rb.bind_chains();
-                persist(&st.rb, &id);
                 (200, json!({ "chains_bound_from_leaf": from }).to_string())
             }
 
@@ -991,10 +1140,9 @@ fn main() {
                 }
                 match st.rb.link(&spec) {
                     Ok(rec) => {
-                        persist(&st.rb, &id);
                         ok(&rec)
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
             ("POST", "/demo/link/revoke") => {
@@ -1042,10 +1190,9 @@ fn main() {
                     .unwrap_or_else(default_now);
                 match st.rb.revoke_link(&tp, kind, suspect_since, now) {
                     Ok(rev) => {
-                        persist(&st.rb, &id);
                         ok(&rev)
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
 
@@ -1070,10 +1217,9 @@ fn main() {
                 };
                 match st.rb.log_head(statement, gate_key) {
                     Ok(receipt) => {
-                        persist(&st.rb, &id);
                         (200, receipt.to_string())
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
 
@@ -1103,10 +1249,9 @@ fn main() {
                 match serde_json::from_str::<LinkSpec>(&req.body) {
                     Ok(spec) => match st.rb.link(&spec) {
                         Ok(rec) => {
-                            persist(&st.rb, &id);
                             ok(&rec)
                         }
-                        Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                        Err(e) => refused(e),
                     },
                     Err(e) => (
                         400,
@@ -1150,7 +1295,14 @@ fn main() {
             }
 
             ("GET", "/links") => match st.rb.link_index(qnow(&req.path)) {
-                Some(idx) => (200, idx.to_string()),
+                Some(mut idx) => {
+                    // As for a passport: a link that is not on the disk yet is not handed out.
+                    if let Some(links) = idx["links"].as_array_mut() {
+                        let kept = |l: &serde_json::Value| l["leaf_index"].as_u64();
+                        links.retain(|l| kept(l).is_some_and(|i| st.rb.is_kept(i)));
+                    }
+                    (200, idx.to_string())
+                }
                 None => (
                     500,
                     r#"{"error":"inclusion proof unavailable"}"#.to_string(),
@@ -1193,10 +1345,9 @@ fn main() {
                     .unwrap_or_else(default_now);
                 match st.rb.revoke_link(&tp, kind, suspect_since, now) {
                     Ok(rev) => {
-                        persist(&st.rb, &id);
                         ok(&rev)
                     }
-                    Err(e) => (400, json!({ "error": e.to_string() }).to_string()),
+                    Err(e) => refused(e),
                 }
             }
 
@@ -1243,7 +1394,8 @@ fn main() {
             }
 
             _ => (404, r#"{"error":"not found"}"#.to_string()),
-        }
+        })();
+        keep(&mut st, &id, &before, route, out)
     })
     .expect("serve");
 }
@@ -1311,11 +1463,20 @@ fn peer_from(
         ));
     }
     if set.epoch > st.dir_epoch {
+        // On the disk first (D-151). An epoch that is lost lets an older directory in after the next start, one from
+        // before the root distrusted somebody.
+        ainra_services::store::replace_file(
+            &std::path::Path::new(data_dir).join(EPOCH_FILE),
+            set.epoch.to_string().as_bytes(),
+            false,
+        )
+        .map_err(|e| {
+            err(
+                503,
+                format!("the directory's epoch could not be saved: {e}"),
+            )
+        })?;
         st.dir_epoch = set.epoch;
-        let _ = std::fs::write(
-            std::path::Path::new(data_dir).join("directory.epoch"),
-            set.epoch.to_string(),
-        );
     }
     let entry = d
         .entries
@@ -1372,7 +1533,6 @@ fn transfer_door(
     req: &Request,
     route: &str,
     data_dir: &str,
-    id: &str,
     open_writes: bool,
 ) -> (u16, String) {
     let method = req.method.as_str();
@@ -1439,7 +1599,7 @@ fn transfer_door(
                 let r = st
                     .rb
                     .register_operator_key(&op, &lin, &key, &pop)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&r)
             }
             "/transfer-in" => {
@@ -1458,15 +1618,13 @@ fn transfer_door(
                 let t = st
                     .rb
                     .transfer_in(request, &passport, &receipt, &side, now)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&t)
             }
             "/transfer-consent" => {
                 let (tid, sig): (String, HybridB64) =
                     (field(&body, "id")?, field(&body, "operator_sig")?);
-                st.rb
-                    .transfer_consent(&tid, &sig, now)
-                    .map_err(|e| err(400, e))?;
+                st.rb.transfer_consent(&tid, &sig, now).map_err(refused)?;
                 (
                     200,
                     json!({ "id": tid, "operator_signed": true }).to_string(),
@@ -1490,7 +1648,7 @@ fn transfer_door(
                 let t = st
                     .rb
                     .transfer_contest(&tid, &by, &reason, &sig, &anchors, now)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&t)
             }
             "/transfer-complete" => {
@@ -1519,15 +1677,12 @@ fn transfer_door(
                 let State { rb, rng, .. } = st;
                 let rec = rb
                     .transfer_complete(&tid, &passport, &side, audit.as_ref(), evidence, now, rng)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&rec)
             }
             "/ownership-open" => {
                 let request: OwnershipRequest = field(&body, "request")?;
-                let o = st
-                    .rb
-                    .ownership_open(request, now)
-                    .map_err(|e| err(400, e))?;
+                let o = st.rb.ownership_open(request, now).map_err(refused)?;
                 ok(&o)
             }
             "/ownership-contest" => {
@@ -1537,7 +1692,7 @@ fn transfer_door(
                 let o = st
                     .rb
                     .ownership_contest(&oid, &reason, &sig, now)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&o)
             }
             "/ownership-complete" => {
@@ -1546,7 +1701,7 @@ fn transfer_door(
                 let State { rb, rng, .. } = st;
                 let rec = rb
                     .ownership_complete(&oid, &assurance, now, rng)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&rec)
             }
             "/transfer-out" => {
@@ -1564,16 +1719,14 @@ fn transfer_door(
                 let delta = st
                     .rb
                     .transfer_out(&passport, &request, &side, now)
-                    .map_err(|e| err(400, e))?;
+                    .map_err(refused)?;
                 ok(&WireDelta::from_core(&delta))
             }
             _ => err(404, "not found"),
         })
     })();
     let out = result.unwrap_or_else(|e| e);
-    // D-080: a write that changed state is on disk before it is answered — refusals included, since a refused
-    // completion records why.
-    persist(&st.rb, id);
+    // Saved like every other act by `keep`: refusals included, since a refused completion records why (D-080).
     out
 }
 
@@ -1594,6 +1747,7 @@ fn verdict_json(sub: &str, v: &Verdict, now: u64) -> String {
 fn export_json(rb: &RegistrarBox, now: u64) -> String {
     let records: Vec<_> = rb
         .records()
+        .filter(|r| rb.is_kept(r.leaf_index))
         .map(|r| {
             let v = rb.verify_record(&r.sub, now);
             // On a registrar that keeps real time the record goes out proven against the CURRENT checkpoint, as

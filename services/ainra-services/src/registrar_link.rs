@@ -130,6 +130,7 @@ impl RegistrarBox {
     /// Link `spec.key` to `spec.passport`. Refused, with nothing logged, unless the key signed its consent, the
     /// passport is this registrar's and in good standing, and the link fits inside it.
     pub fn link(&mut self, spec: &LinkSpec) -> Result<LinkRecord, IssueError> {
+        self.refuse_while_forgetful()?;
         let key = b64::decode(&spec.key)
             .ok()
             .and_then(|b| PresentedKey::from_bytes(&b))
@@ -237,11 +238,12 @@ impl RegistrarBox {
             .log
             .append(&body_bytes)
             .map_err(|e| IssueError::Io(e.to_string()))?;
+        // The log names the index now, so it is used up, whatever fails after this (D-151).
+        self.next_status_idx += 1;
         let sig = self
             .issuer
             .sign(&claims)
             .map_err(|e| IssueError::Malformed(format!("issuer sign: {e:?}")))?;
-        self.next_status_idx += 1;
         let record = LinkRecord {
             thumbprint: thumbprint.clone(),
             passport: spec.passport.clone(),
@@ -348,25 +350,8 @@ impl RegistrarBox {
         };
         let mut this = None;
         for tp in affected {
-            let link = &self.links[&tp];
-            let mut entry = json!({
-                "v": LINK_REVOCATION_V,
-                "registrar": self.id,
-                "passport": link.passport,
-                "thumbprint": tp,
-                "kind": kind.as_str(),
-                "at": now,
-            });
-            if let Some(t) = suspect_since {
-                entry["suspect_since"] = json!(t);
-            }
-            let bytes = canon::canonicalize(&entry)
-                .map_err(|e| IssueError::Malformed(format!("canon revocation: {e:?}")))?
-                .into_bytes();
-            let leaf_index = self
-                .log
-                .append(&bytes)
-                .map_err(|e| IssueError::Io(e.to_string()))?;
+            let passport = self.links[&tp].passport.clone();
+            let leaf_index = self.log_link_withdrawal(&tp, &passport, kind, suspect_since, now)?;
             let rev = LinkRevocation {
                 kind,
                 at: now,
@@ -381,6 +366,34 @@ impl RegistrarBox {
             }
         }
         this.ok_or_else(|| IssueError::Malformed("link already suspended with its operator".into()))
+    }
+
+    /// Write the withdrawal of one link into the log, and return its leaf index.
+    pub(super) fn log_link_withdrawal(
+        &mut self,
+        thumbprint: &str,
+        passport: &str,
+        kind: RevocationKind,
+        suspect_since: Option<u64>,
+        now: u64,
+    ) -> Result<u64, IssueError> {
+        let mut entry = json!({
+            "v": LINK_REVOCATION_V,
+            "registrar": self.id,
+            "passport": passport,
+            "thumbprint": thumbprint,
+            "kind": kind.as_str(),
+            "at": now,
+        });
+        if let Some(t) = suspect_since {
+            entry["suspect_since"] = json!(t);
+        }
+        let bytes = canon::canonicalize(&entry)
+            .map_err(|e| IssueError::Malformed(format!("canon revocation: {e:?}")))?
+            .into_bytes();
+        self.log
+            .append(&bytes)
+            .map_err(|e| IssueError::Io(e.to_string()))
     }
 
     pub fn links(&self) -> impl Iterator<Item = &LinkRecord> {
