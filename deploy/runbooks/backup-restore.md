@@ -8,4 +8,6 @@ Restore: stop the service, `tar xzf` into the volume, start it. The daemon repla
 **re-verifies every replayed delta** (fail-closed on a tampered snapshot). Then `bash tools/stage.sh publish`.
 A passport that the restored log has and the restored records do not is withdrawn at the start, and the service says
 which (D-151). Look before you start it: `ainra log-check <the folder>` only reads.
+Neither shows a withdrawal that is newer than the backup. Compare your own list of withdrawals with `GET /records`, and
+withdraw again what is missing.
 Verify a restore: `make stage-smoke`. Integrity-check any mirror: `make verify-mirror MIRROR=<dir>`.
