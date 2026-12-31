@@ -3,7 +3,7 @@
 
 `ainra-services` is the M2 reference implementation of the transparency pipeline, **thin over `ainra-core`** — every
 consensus-critical primitive (RFC 6962 inclusion + consistency, hybrid + SLH-DSA signing, the ADR-002 delegate
-signer) lives in the audited core; these daemons only persist, sequence, and serve. There is no novel security
+signer) lives in the core; these daemons only persist, sequence, and serve. There is no novel security
 logic here (MTS ADR-010's reuse-only rule).
 
 | Binary / module | Role | Spec |

@@ -11,7 +11,7 @@ an hour on a cryptic error. This is the supported set — CI runs on the pinned 
 |---|---|---|
 | **Rust** | **1.96** (pinned) | `rust-toolchain.toml` pins `channel = "1.96"`; CI uses `dtolnay/rust-toolchain@1.96`. With `rustup` installed, the pin is automatic. Newer stable (1.97+) also builds, but 1.96 is what's tested. |
 | **Cargo** | ships with Rust 1.96 | workspace build/test. |
-| **Node.js** | **22** (CI); **18+** works | the kits, `@ainra/sdk`, and the JS tools use only Node built-ins + a few audited libs. |
+| **Node.js** | **22** (CI); **18+** works | the kits, `@ainra/sdk`, and the JS tools use only Node built-ins + a few libraries. |
 | **npm** | ships with Node | installs `@ainra/sdk` / middleware deps. |
 | **GNU Make** | 4.x | every gate is a `make` target. |
 | **git** | 2.x | version control; the S7 lint scans commit messages; gitleaks scans history. |

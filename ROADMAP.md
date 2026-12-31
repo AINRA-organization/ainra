@@ -33,11 +33,11 @@ from the files in `evidence/` and `witnesses/`.
 | Trust scaffolding | Security policy, contribution + conformance-first rules, governance, and self-verifying intake pipelines | `SECURITY.md` · `CONTRIBUTING.md` · `GOVERNANCE.md` · `evidence/README.md` |
 | **Settlers pass** | Six of seven documented industry failure modes closed before we could walk into them: the instance credential (**ADR-019**), graduated distrust keyed on log position (**D-044**), a log that may never come back shorter (**D-045**), compliance measured adversarially from outside (**D-046**), a 72-hour disclosure term with no severity threshold, and rollback thresholds agreed before any root roll | [`docs/SETTLERS.md`](docs/SETTLERS.md) · [`docs/PROBES.md`](docs/PROBES.md) · [`docs/DISCLOSURE.md`](docs/DISCLOSURE.md) · [`docs/genesis-day/ROLLBACK.md`](docs/genesis-day/ROLLBACK.md) |
 
-There are four independent implementations of the verifier. The ones in Rust, TypeScript and Python agree on all **1221**
-conformance vectors, on the verdict *and* the reason. The fourth, a Node reference CLI, agrees with them byte for byte on the
-canonical encoding. The Rust core compiled to WebAssembly gives the same answers in a browser. You can rebuild the published
-corpus byte for byte from the tagged source. On 31 July 2026 a fresh clone passed the whole board, which had 18 rows then
-(`docs/releases/stranger-test-2026-07-31.md`).
+There are four implementations, written separately by the same project. The ones in Rust, TypeScript and Python agree on
+all **1221** conformance vectors, on the verdict *and* the reason. The fourth, a Node reference CLI, agrees with them
+byte for byte on the canonical encoding. The Rust core compiled to WebAssembly gives the same answers in a browser. You
+can rebuild the published corpus byte for byte from the tagged source. On 31 July 2026 a fresh clone passed the whole
+board, which had 18 rows then (`docs/releases/stranger-test-2026-07-31.md`).
 
 ## The three things that are left
 

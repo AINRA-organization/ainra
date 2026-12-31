@@ -149,12 +149,12 @@ const CLAIMS = [
   },
   {
     id: "implementations",
-    what: "independently written implementations (three agree on verdict and reason over the corpus; the fourth contributes its canonical encoder)",
+    what: "implementations, written separately by the same project (three agree on verdict and reason over the corpus; the fourth contributes its canonical encoder)",
     source: "ainra-core · @ainra/sdk · ainra (py) · apps/cli-node — counted by `make diff`",
     value: () => String(TRUTH.implementations()),
     // "the OTHER three independent implementations" is the browser verifier describing its three peers — correct
     // English for four-minus-me, and not a claim that there are three.
-    find: () => /(?<!other\s)\b(four|4|three|3|five|5)\s+independent(?:ly written)?\s+implementations?\b/gi,
+    find: () => /(?<!other\s)\b(four|4|three|3|five|5)\s+(?:separate\s+implementations?\b|independent(?:ly written)?\s+implementations?\b|implementations?,\s+written\s+separately\b)/gi,
     gate: "make diff",
     normalize: (raw) => ({ three: "3", four: "4", five: "5" })[String(raw).toLowerCase()] ?? String(raw),
     where: ["docs/ZK-STUDY.md", "README.md", "ROADMAP.md", "docs/STATUS.md", "site/docs.html", "site/foundation.html",

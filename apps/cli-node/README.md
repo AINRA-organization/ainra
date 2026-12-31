@@ -1,7 +1,7 @@
 # ainra — reference implementation v0.4.1
-Agent passports: issue, verify, revoke, with a hash-chained, checkpoint-signed transparency log.
-**Hybrid Ed25519 + ML-DSA-65** throughout — both signatures mandatory, both-or-invalid — at parity with the Rust
-core and the browser SDK. The download is **one self-contained file**: the audited `@noble/post-quantum` ML-DSA is
+Agent passports: issue, verify, revoke, with a hash-chained, checkpoint-signed transparency log. **Hybrid Ed25519 +
+ML-DSA-65** throughout — both signatures mandatory, both-or-invalid — at parity with the Rust core and the browser SDK.
+The download is **one self-contained file**: the ML-DSA of `@noble/post-quantum` (which has had no outside audit yet) is
 bundled in, so it runs with just `node` — no install, no `node_modules`, zero runtime dependencies. Node >= 18.
 
 ## The suite (measured on the reference machine)

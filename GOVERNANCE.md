@@ -19,9 +19,9 @@ That is a weakness, and the design assumes it. The mitigations are structural, n
 
 - **The specification is public and frozen.** Normative documents are hash-pinned (`make check-freeze`); changing one
   requires an ADR in `docs/DECISIONS.md` and shows up in every diff.
-- **Correctness is external to the maintainers.** Four independent implementations must agree on the public CC0
-  corpus (`make diff`), and anyone can run the conformance runner against their own implementation. We certify
-  nobody — including ourselves.
+- **Correctness is external to the maintainers.** Four implementations, written separately by the same project, must
+  agree on the public CC0 corpus (`make diff`), and anyone can run the conformance runner against their own
+  implementation. We certify nobody — including ourselves.
 - **Everything is reproducible.** Artifacts rebuild byte-for-byte from tagged source (`make repro`), releases are
   signed with an offline key, and the full gate board runs from a cold clone (`make preflight`).
 - **The root is forkable by construction.** All keys, rules, logs, and decisions are public. If the operator goes

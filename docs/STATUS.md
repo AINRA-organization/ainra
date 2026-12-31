@@ -82,10 +82,10 @@ URL-state, the visualized narrowing delegation chain, the 9-step verification tr
 `vectors/v1-delta/` **17** delta/fresh-head vectors (every accept/reject reason of the delta codec, incl. seq-0 wrap,
 descending idx, future-dated head). Both replay-gated (`--check` / `--check-delta`) locally AND in hosted CI.
 
-**`packages/sdk-ts`** — independent verify-only mirror; byte-matches canon + all M2/M3 semantics incl.
-`verifyDelta`/`verifyFreshHead` (same fixed order, same reasons, fail-closed on unknown freshness class + canon
-errors). **Differential** (`make diff`): verdicts core↔sdk **1221/1221**; canon core↔sdk↔P0 10/10; canon-reject 4/4;
-**delta core↔sdk 17/17**.
+**`packages/sdk-ts`** — verify-only mirror, written separately from the Rust core; byte-matches canon + all M2/M3
+semantics incl. `verifyDelta`/`verifyFreshHead` (same fixed order, same reasons, fail-closed on unknown freshness
+class and canon errors). **Differential** (`make diff`): verdicts core↔sdk **1221/1221**; canon core↔sdk↔P0 10/10;
+canon-reject 4/4; **delta core↔sdk 17/17**.
 
 **Scale proof** (`make scale` → `docs/SCALE.md`) — the billion-device question answered with measurements, not
 slides: a **real 1-billion-lineage status list** built in-process (compresses to ~2.6 MB; O(1) lookups; ~6 KB
@@ -95,7 +95,7 @@ verify** (≈0.5–0.7 ms measured per laptop core — verification is local, th
 **~1.1 k real issuances/s per shard, measured FLAT into a log pre-populated with 1,000,000 real entries** plus
 near-linear multi-shard scaling (shard-per-registrar shares nothing). The flat rate is real engineering, not a
 caveat: the reference log now runs on an **incremental RFC 6962 tree** (`services/…/tree.rs`, O(log N) per-issue
-root/proof) proven **byte-identical to the audited core** by exhaustive differential tests (every index at every
+root/proof) proven **byte-identical to the core** by exhaustive differential tests (every index at every
 size 0–300 + core-verifier spot checks). The report labels every number *measured* or *structural*, states its
 own limits (in-RAM tree/index — production is Tessera tiles + DB; per-registrar-segment device budgets; M4+ ops),
 and its claims were **adversarially re-verified against the harness code** (3 lenses; 5 findings — a rounding

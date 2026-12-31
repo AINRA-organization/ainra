@@ -15,7 +15,8 @@ then pick the surface you build on.
 
 - [SDK](sdk.md) — verify in ~5 lines in your own service.
 - [Middleware](middleware.md) — gate a request path, fail closed.
-- [Python](python.md) — the independent Python verifier: ~5-line offline verify + an ASGI gate.
+- [Python](python.md) — the Python verifier, written separately from the Rust one: ~5-line offline verify + an ASGI
+  gate.
 - [CLI](cli.md) — `ainra init / issue / verify / renew / revoke`.
 - [MCP](mcp.md) — give an agent AINRA as native tools.
 - [Console](console.md) — the open registrar console (issue/renew/revoke/list in a browser).

@@ -105,6 +105,25 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 - The description of `@ainra/mcp` called the server "zero-dependency". It needs `@ainra/sdk`, and the description says
   that. npm shows the new words with the next release of the package.
 
+### Corrected: what we say about our cryptography, and who wrote the four implementations
+
+- `README.md` said three things that aren't so. "We wrote no cryptography of our own": the RSA check in the TypeScript
+  SDK is ours (D-112). "We use only audited cryptographic libraries": the libraries for ML-DSA-65 and SLH-DSA in the
+  Rust core and in the TypeScript SDK say themselves that they have had no independent audit. "Four independent
+  implementations exist", and the TypeScript SDK as "the second independent verifier": one project wrote all four,
+  separately.
+- The same words are corrected in `CONTRIBUTING.md`, `GOVERNANCE.md`, `ROADMAP.md`, `TOOLCHAIN.md`, the READMEs of the
+  packages, the reference CLI, the services and the browser example, the Python quickstart, the campaign texts, the
+  site's documentation page, the Internet-Draft and other pages under `docs/`. Records of past releases stay as they
+  were written.
+
+### Changed: the Token Status List is cited as RFC 10100
+
+- The IETF's Token Status List came out as RFC 10100 on 30 December 2026. The Internet-Draft in `docs/ietf/`, the
+  landscape page, the study on zero knowledge and `kits/tsl` cite it in place of the drafts. The frozen specification
+  and Standard still name draft-21. The landscape page also says what we compared and tested, and reads DNSid at version
+  -02.
+
 ## [0.11.2] — 2026-12-27
 
 The release commit; its board is `docs/releases/v0.11.2-board.md`. A security release, published to npm and

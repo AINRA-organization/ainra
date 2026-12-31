@@ -12,8 +12,8 @@ These are fixed. If one of them seems to conflict with the Master Technical Spec
 - **When in doubt, refuse.** If something is ambiguous, the answer is no. A gate that answers 500, or lets a request in after
   an error, has a bug.
 - **A passport needs both signatures, and it must be in the log before it is valid.** Don't weaken either.
-- **No cryptography of our own.** Use the audited libraries we already have. To change an algorithm you need an ADR and an
-  entry in DECISIONS.
+- **No new cryptography of our own.** Use the libraries we already have. The one exception so far is the RSA check in
+  the TypeScript SDK (D-112). To change an algorithm you need an ADR and an entry in DECISIONS.
 - **No third-party names anywhere** in code, fixtures or docs. Registrars are `registrar-NN`, and operators are
   `acme`, `globex` or `operator-NN`. The S7 linter checks it.
 - **No telemetry in what we ship** (`ainra-core`, the SDKs). A kit or tutorial may count its use if the user turns that on,
@@ -42,9 +42,9 @@ debug build one test with a lot of cryptography overflows the stack.
 
 ## If your PR touches the verify logic
 
-There are four independent implementations. The Rust core, the TypeScript SDK and the Python verifier must agree on the
-verdict *and* the reason for **every vector**, and the reference CLI must encode the same JSON to the same bytes. People rely
-on AINRA because these programs agree, so we look at that first:
+There are four implementations, written separately by the same project. The Rust core, the TypeScript SDK and the Python
+verifier must agree on the verdict *and* the reason for **every vector**, and the reference CLI must encode the same
+JSON to the same bytes. People rely on AINRA because these programs agree, so we look at that first:
 
 1. **`make diff` stays green** over the full corpus (`1221` passport + `17` delta + `9` directory). If two programs disagree,
    either your change has a bug or the Standard is ambiguous. Write down which of the two it is before the PR goes on.
@@ -138,8 +138,8 @@ ask you to amend them.
 - Rust: `cargo fmt` + `clippy -D warnings`; match the surrounding code's comment density and naming.
 - Every source file carries the SPDX header `SPDX-License-Identifier: Apache-2.0 OR MIT` (data artifacts that are CC0
   use `CC0-1.0`); `make ci` checks headers.
-- Keep security-critical bespoke code minimal (two maintainers, at most 1,000 lines, N11), and use the audited
-  libraries where you can.
+- Keep security-critical bespoke code minimal (two maintainers, at most 1,000 lines, N11), and use the
+  libraries we already have where you can.
 
 ## Reporting security issues
 Please don't open a public issue for a vulnerability. [SECURITY.md](SECURITY.md) says how to report it.

@@ -19,7 +19,8 @@ thiserror = { workspace = true }
 sha2 = { workspace = true }
 base64ct = { workspace = true }
 flate2 = { workspace = true }
-# Cryptography — only audited libraries (MTS §3, §24). No bespoke primitives.
+# Cryptography: established libraries only (MTS §3, §24), none written here. The workspace Cargo.toml says which have
+# had an outside audit.
 ed25519-dalek = { workspace = true }
 ml-dsa = { workspace = true }
 slh-dsa = { workspace = true }

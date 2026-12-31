@@ -21,7 +21,8 @@ authors = ["AINRA reference implementation maintainers"]
 repository = "https://example.invalid/ainra"       # placeholder; no real URLs (Charter S7)
 
 [workspace.dependencies]
-# Cryptography — ONLY audited libraries (MTS §3, §24 BOM). No bespoke primitives, ever.
+# Cryptography: established libraries only (MTS §3, §24 BOM), none written here. Not all of them have had an outside
+# audit: ml-dsa, slh-dsa and p256 say in their READMEs that they have had none.
 ed25519-dalek = { version = "2", default-features = false, features = ["alloc", "rand_core"] }
 # ml-dsa 0.1: default-features OFF on purpose. `getrandom` is a DEFAULT feature, and taking it would (a) put
 # getrandom on the verify path, which then refuses to build for wasm32-unknown-unknown without a JS backend, and
@@ -52,7 +53,7 @@ rand_core = { version = "0.6", default-features = false }
 serde = { version = "1", default-features = false, features = ["alloc", "derive"] }
 serde_json = { version = "1", default-features = false, features = ["alloc"] }
 base64ct = { version = "1", default-features = false, features = ["alloc"] }
-flate2 = { version = "1" }              # zlib for Token Status List (draft-21)
+flate2 = { version = "1" }              # zlib for Token Status List (RFC 10100)
 thiserror = "1"
 # Test-only
 proptest = "1"

@@ -56,7 +56,7 @@ every token that key signs.
   `{"e":"AQAB","kty":"RSA","n"}`. The consent is RSASSA-PKCS1-v1_5 (RS256) or RSASSA-PSS with MGF1 and a salt of
   exactly 32 bytes (PS256), with SHA-256, as long as the modulus. One key is linked under one of the two. RSA comes
   from RustCrypto `rsa` 0.10 (verify only), Python `cryptography` (OpenSSL), and in the TypeScript SDK from a small
-  verify-only implementation of its own, the one exception to "audited libraries only" there (D-112 says why).
+  verify-only implementation of its own, the only cryptography there that we wrote ourselves (D-112 says why).
   A verifier tells them apart by the key it holds: 32 bytes is Ed25519, 33 is ES256K, 65 is ES256, and anything
   longer must be an RSA key. No length means two things, 65 bytes that are not a point on P-256 are not a key at all,
   and neither is any other RSA encoding, size or exponent.

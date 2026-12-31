@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Python quickstart — verify in ~5 lines, gate a route
 
-`ainra` (`packages/sdk-py`) is the independent Python verifier — a column of the conformance differential
-(`make diff`: core ↔ sdk ↔ py, agreeing byte-for-byte on every vector's verdict *and* reason; the Node CLI is held
-to them on canonical encoding only). Offline, fail-closed, zero telemetry. It holds no keys: an agent written in
-Python signs through callbacks ([Be the agent](../../packages/sdk-py/README.md#be-the-agent-d-071)).
+`ainra` (`packages/sdk-py`) is the Python verifier, written separately from the Rust and TypeScript ones — a column of
+the conformance differential (`make diff`: core ↔ sdk ↔ py, agreeing byte-for-byte on every vector's verdict *and*
+reason; the Node CLI is held to them on canonical encoding only). Offline, fail-closed, zero telemetry. It holds no
+keys: an agent written in Python signs through callbacks ([Be the
+agent](../../packages/sdk-py/README.md#be-the-agent-d-071)).
 
 ```sh
 pip install ainra              # from PyPI, published by trusted publishing with PEP 740 attestations
@@ -86,8 +87,8 @@ missing: 403 | x-ainra-reason: schema_violation
 
 Fail-closed by default: a missing header, a garbage bundle, an un-anchored directory — all deny. **The independence
 caveat is exact (D-041):** shared cryptographic *primitives* (pyca `cryptography` / OpenSSL for Ed25519 + ML-DSA-65,
-OpenSSL `libcrypto` via `ctypes` for SLH-DSA-SHA2-128s, stdlib for SHA-256), **independent verification logic** — the
-differential exercises the logic, not the primitives. Proven by `make diff` + the `packages/sdk-py` tests.
+OpenSSL `libcrypto` via `ctypes` for SLH-DSA-SHA2-128s, stdlib for SHA-256), **verification logic written separately** —
+the differential exercises the logic, not the primitives. Proven by `make diff` + the `packages/sdk-py` tests.
 
 Next: prove your own implementation with the [conformance runner](conformance.md).
 

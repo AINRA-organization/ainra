@@ -131,8 +131,8 @@ are the limit.
 
 ## Where the cryptography comes from (D-041)
 
-We wrote the **logic** of this verifier independently. The **signature schemes** come from audited libraries, because writing
-our own would be less safe:
+We wrote the **logic** of this verifier separately from the Rust and TypeScript ones. The **signature schemes** come
+from OpenSSL, most of them through `cryptography`, because writing our own would be less safe:
 
 | Primitive | Sizes (confirmed) | Source |
 |---|---|---|

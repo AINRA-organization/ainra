@@ -65,7 +65,8 @@ only once independent implementations interoperate.
 
 *AINRA today:*
 - An Internet-Draft.
-- Three independent verifier implementations (Rust, TypeScript, Python) and a reference CLI, held to one answer.
+- Three verifiers, written separately by the same project (Rust, TypeScript, Python), and a reference CLI, held to one
+  answer. We know of none written outside the project.
 
 *Missing:* standard-track adoption, registration of the `did:ainra` method in the public DID registry, and liaison
 with the international and regional standards bodies that regulators cite.

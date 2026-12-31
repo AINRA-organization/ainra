@@ -64,7 +64,10 @@ one throws a sentence that names it.
 - The passport is in the registrar's log, under a signed checkpoint.
 - The passport isn't revoked, and the status list is fresh enough. *You* decide how fresh that is, and the agent can't change it.
 
-The cryptography is from RFCs and FIPS standards, and the code for it is [`@noble`](https://www.npmjs.com/package/@noble/curves).
+The cryptography is from RFCs and FIPS standards, and the code for it is
+[`@noble`](https://www.npmjs.com/package/@noble/curves), with one exception: the RSA check for links is our own code
+(D-112). `@noble/curves` and `@noble/hashes` have had outside audits. `@noble/post-quantum`, which checks ML-DSA-65 and
+SLH-DSA, says that it has had none yet.
 
 ## Also here
 
@@ -110,10 +113,10 @@ deprecated).
 
 ## Check us
 
-This SDK is one of **four independent implementations**: a Rust core, this one, a Node reference CLI, and a Python
-verifier. The Rust core, this SDK and the Python verifier agree on all **1221** conformance vectors, on the verdict *and* the
-reason (`make diff`). The CLI agrees with them on the canonical encoding. The vectors are CC0 and the runner works with any
-language, so you can write a fifth and test us with it:
+This SDK is one of **four implementations, written separately by the same project**: a Rust core, this one, a Node
+reference CLI, and a Python verifier. The Rust core, this SDK and the Python verifier agree on all **1221** conformance
+vectors, on the verdict *and* the reason (`make diff`). The CLI agrees with them on the canonical encoding. The vectors
+are CC0 and the runner works with any language, so you can write a fifth and test us with it:
 
 ```sh
 git clone https://github.com/AINRA-organization/ainra && cd ainra && make conformance

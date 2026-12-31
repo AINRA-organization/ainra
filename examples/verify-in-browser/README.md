@@ -10,7 +10,7 @@ npm run dev      # http://localhost:8080
 ```
 
 Edit the bundle in the box and press Verify. Change one byte of a signature and it refuses with a named reason —
-that is the point. The recorded verdict shown beside yours is the answer the other three independent
+that is the point. The recorded verdict shown beside yours is the answer our other three
 implementations produce for the same bytes, from the published CC0 corpus.
 
 **Why this is the demo and not a video:** an agent-identity root asking to be trusted is a contradiction. The only

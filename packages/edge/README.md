@@ -96,7 +96,7 @@ import { runGateVector } from "@ainra/edge/conformance";
 ## Proof
 
 - **`make edge-test`:** the WASM build answers every request-signature vector as the core recorded it. Every
-  credential verdict equals what the independently written `@ainra/sdk` gives on the same bundle and clock. An `F3`
+  credential verdict equals what the separately written `@ainra/sdk` gives on the same bundle and clock. An `F3`
   bundle checked an hour later is `stale_status` under the gate's `F2`. Only verified bundles are stored.
 - **`make edge-runtimes`:** the same checks under Deno, Bun, Node and inside the workerd runtime itself (the WASM
   loaded as a compiled module, like a deployed worker). A runtime that isn't installed is reported SKIPPED, except

@@ -199,7 +199,7 @@ https://ainra.org/. A maintainer runs it. Pushing this repository does not chang
   services/ainra-services logd, statusd, witnessd with its k-of-N quorum, and registrar-box
         │
         ▼
-  packages/sdk-ts      @ainra/sdk, the second independent verifier, with the 5-line Verifier
+  packages/sdk-ts      @ainra/sdk, a second verifier, written separately from the Rust one, with the 5-line Verifier
   packages/middleware  the gate in front of a web service
   apps/cli-node        the Node CLI (P0)
         │
@@ -208,10 +208,15 @@ https://ainra.org/. A maintainer runs it. Pushing this repository does not chang
   make repro, make verify-mirror     rebuild it and check a mirror
 ```
 
-The verify path uses **only RFCs, FIPS standards and dependencies with an OSI licence**. We wrote no cryptography of our
-own. Four independent implementations exist: `ainra-core`, the TypeScript SDK and the Python SDK give the same verdict and
-the same reason on every one of the **1221** passport vectors (`make diff`), and the Node CLI (P0) matches their canonical
-encoding byte for byte. The core compiled to WebAssembly gives the same answers in a browser.
+The verify path uses **only RFCs, FIPS standards and dependencies with an OSI licence**. Its cryptography comes from
+libraries that others wrote, with one exception: the TypeScript SDK checks RSA signatures with a small piece of our own
+code ([D-112](docs/DECISIONS.md)). Not every library has had an outside audit. The ones that check ML-DSA-65 and SLH-DSA
+in the Rust core and in the TypeScript SDK say in their own READMEs that nobody independent has audited them.
+
+There are four implementations, written separately by the same project. `ainra-core`, the TypeScript SDK and the Python
+SDK give the same verdict and the same reason on every one of the **1221** passport vectors (`make diff`), and the Node
+CLI (P0) matches their canonical encoding byte for byte. The core compiled to WebAssembly gives the same answers in a
+browser.
 
 **How long a passport lasts (ADR-017).** An agent keeps its *identity*, that is its lineage, for good. Its AINRA Number
 stays the same through renewals and new versions. The number names the registrar and the operator, so it changes when the
@@ -229,7 +234,8 @@ at once, without a grace period.
   linter checks it.
 - What we ship has **no telemetry**. `ainra-core` makes no network calls. A kit may count its own use, but only if you turn
   that on, and then it only counts.
-- We use only audited cryptographic libraries.
+- We take cryptography from established libraries and add none of our own, except for the RSA check in the TypeScript
+  SDK (D-112). Some of these libraries have had an outside audit and some haven't.
 - A passport needs **both signatures**, and it has to be **in the log before it is valid**.
 - When a check can't be completed, the answer is no.
 

@@ -357,7 +357,7 @@ $ pip install ainra       <span class="c"># PEP 740 attestations, published toke
 v = Verifier.from_directory(dir, root_ed, root_slh)
 verdict = v.verify(bundle, now)
 <span class="c"># verdict.valid is True, or look at verdict.reason</span></pre></div></div>
-    <div class="note">There are four independently written implementations: the Rust core, the TypeScript SDK, the Python package and the reference CLI. The first three agree on <b>1221/1221</b> conformance vectors, both on the verdict and on the reason (<code>make diff</code>). The CLI agrees with them on the canonical encoding. If you ever find two that disagree, please tell us.</div>
+    <div class="note">We wrote four separate implementations: the Rust core, the TypeScript SDK, the Python package and the reference CLI. The first three agree on <b>1221/1221</b> conformance vectors, both on the verdict and on the reason (<code>make diff</code>). The CLI agrees with them on the canonical encoding. If you ever find two that disagree, please tell us.</div>
     </div>
   </section>
 
