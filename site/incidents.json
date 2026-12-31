@@ -426,8 +426,8 @@
       "surface": "registrar-box, our registrar service, which you build from the source: every release from 0.4.0 to 0.11.2 and, on the 0.10 line, up to 0.10.5. It takes a disk that refuses a save and then a restart, and a caller cannot bring about either by itself. The passport that is forgotten that way stays valid at every gate, whatever gate it is, because its registrar never puts it on the status list. No package on npm or PyPI holds this code. The command ainra on the release pages shares the way of saving: it reported a failed save as failed and gave nothing out. The two accredited registrars are ours, on test keys, and the published record of both shows no forgotten passport. We know nobody else who runs one",
       "title": "D-151: a registrar gave out a passport that it could not save, forgot it at the next start, and no withdrawal reached it",
       "opened": "2026-12-31",
-      "disclosed": "2026-12-31",
-      "fixed": "2026-12-31",
+      "disclosed": "2027-01-01",
+      "fixed": "2027-01-01",
       "released": null,
       "record": {
         "file": "SECURITY.md",

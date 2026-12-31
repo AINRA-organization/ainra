@@ -10,6 +10,21 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+## [0.10.6] — 2027-01-01
+
+The release commit; its board is `docs/releases/v0.10.6-board.md`. A security release for whoever runs a registrar
+on the 0.10 line (INC-2026-027, HIGH), beside 0.11.3. **No package on npm or PyPI changes. Those of this line stay at
+0.10.5, and if you use only them you don't have to do anything.** It carries the fix of 0.11.3 and nothing else:
+- **a registrar forgot a passport it had given out** (D-151): when the disk refused a save, `registrar-box` answered
+  200 all the same. After its next start no withdrawal reached that passport. What it cannot save it does not answer as
+  done now, and at every start it holds its log against its records.
+- You build `registrar-box` and `ainra` from the source at the tag. `ainra` is on the release page as well.
+- The Node reference CLI in this tree (`apps/cli-node`, 0.3.5) is an old one, and its faults INC-2026-026 and
+  INC-2026-028 are not repaired here. Use the download on ainra.org, 0.4.2 or later.
+- No reason is new, no test vector changes, and a registrar whose disk works answers as before.
+
+The post-mortem is in `SECURITY.md`.
+
 ### Security: a registrar forgot a passport it had given out
 
 - **When its disk refused a save, `registrar-box` still answered 200 with the passport** (INC-2026-027, HIGH, D-151).

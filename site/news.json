@@ -10,7 +10,7 @@
   "entries": [
     {
       "id": "v0.10.6",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "kind": "security",
       "major": true,
       "title": "0.10.6: a registrar could forget a passport it had given out, for the 0.10 line",
@@ -35,6 +35,9 @@
         }
       ],
       "covers": {
+        "releases": [
+          "0.10.6"
+        ],
         "incidents": [
           "INC-2026-027"
         ]
