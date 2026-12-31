@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-//! FROST 5-of-9 threshold Ed25519 (audited ZF `frost-ed25519`, RFC 9591) — the ceremony's Ed25519 root component.
+//! FROST 5-of-9 threshold Ed25519 (ZF `frost-ed25519`, RFC 9591) — the ceremony's Ed25519 root component.
 //!
 //! Two properties matter for AINRA:
 //!   1. the group **verifying key** is a standard 32-byte Ed25519 public key, and an aggregated 5-of-9 signature is

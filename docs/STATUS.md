@@ -103,7 +103,8 @@ falsehood, an over-exact formula, flattering all-zero lists, undisclosed per-sha
 extrapolation — all fixed, the last by the incremental tree + the 1M-record measurement).
 
 **M4 — threshold root + signed directory + revocation/rotation** (`make ceremony`). `crates/ainra-ceremony` runs a
-real **FROST 5-of-9 DKG** (audited ZF `frost-ed25519`; 9 custodians, group secret never assembled) + threshold
+real **FROST 5-of-9 DKG** (ZF `frost-ed25519` 3.0; NCC Group audited its version 0.6.0 in 2023, key generation and
+signing, not the later share refresh; 9 custodians, group secret never assembled) + threshold
 signing whose output is a **standard RFC 8032 Ed25519 signature** — so `ainra-core` verifies it with plain Ed25519
 and never links against FROST (N7 preserved); a 4-of-9 quorum cannot sign. The `directory` module makes "accredit
 registrars" a concrete **dual-root-signed** object (`accredit` → `TrustAnchors` + revoked-delegate set; both

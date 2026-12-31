@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 [package]
 name = "ainra-ceremony"
-description = "AINRA root ceremony — the SIGNING side (never in the verify path). Runs FROST 5-of-9 threshold Ed25519 (audited ZF frost-ed25519, RFC 9591) paired with an SLH-DSA-SHA2-128s ceremony root, produces the dual-root-signed genesis directory + delegate certificates, and emits a replayable transcript. The threshold root emits standard RFC 8032 signatures, so ainra-core verifies them with plain Ed25519 — a verifier cannot tell the root is thresholdized."
+description = "AINRA root ceremony — the SIGNING side (never in the verify path). Runs FROST 5-of-9 threshold Ed25519 (ZF frost-ed25519, RFC 9591) paired with an SLH-DSA-SHA2-128s ceremony root, produces the dual-root-signed genesis directory + delegate certificates, and emits a replayable transcript. The threshold root emits standard RFC 8032 signatures, so ainra-core verifies them with plain Ed25519 — a verifier cannot tell the root is thresholdized."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

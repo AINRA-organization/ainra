@@ -112,6 +112,8 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
   Rust core and in the TypeScript SDK say themselves that they have had no independent audit. "Four independent
   implementations exist", and the TypeScript SDK as "the second independent verifier": one project wrote all four,
   separately.
+- `docs/STATUS.md` called ZF FROST "audited". NCC Group audited version 0.6.0 in 2023, key generation and signing. We use
+  3.0, and its share refresh came after that audit.
 - The same words are corrected in `CONTRIBUTING.md`, `GOVERNANCE.md`, `ROADMAP.md`, `TOOLCHAIN.md`, the READMEs of the
   packages, the reference CLI, the services and the browser example, the Python quickstart, the campaign texts, the
   site's documentation page, the Internet-Draft and other pages under `docs/`. Records of past releases stay as they

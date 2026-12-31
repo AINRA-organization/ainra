@@ -72,7 +72,7 @@ FILTERS=(
 #
 # `verify::` being absent is not a coverage hole. Its UB surface is the decoders it calls — b64, canon, passport,
 # and the status bit operations — and all four are above. What `verify::` adds on top is signature verification,
-# which is arithmetic in audited crates, not hand-rolled byte handling.
+# which is arithmetic in crates others wrote, not hand-rolled byte handling.
 
 echo "miri — undefined behaviour in the byte-handling code"
 echo "  MIRIFLAGS=$MIRIFLAGS · PROPTEST_CASES=$PROPTEST_CASES · ${#FILTERS[@]} filters"

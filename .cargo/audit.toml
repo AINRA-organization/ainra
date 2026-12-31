@@ -14,7 +14,7 @@ ignore = [
   #                       depend on it, and neither do ainra-adapter, ainra-wasm, ainra-cli-rs, ainra-services or
   #                       the vector generator. Nothing a relying party executes touches this crate.
   # Why not upgraded:     frost-ed25519 3.0.0 is the current release; the dependency is pinned inside it, so there
-  #                       is no version of the audited ZF FROST implementation that drops heapless 0.7 today.
+  #                       is no version of the ZF FROST implementation that drops heapless 0.7 today.
   # Revisit when:         frost-ed25519 publishes a release that moves to heapless 0.8+, or this advisory is
   #                       upgraded from "unmaintained" to an actual vulnerability. Either flips this back to a hard
   #                       failure — the entry is narrow (one ID) precisely so that it does.
