@@ -248,7 +248,7 @@ apply(null); // leave the testbed clean
   const again = { ...body, serial: 'AP-9' }; w.put('AP-9.json', { ...again, registrar_sig: sign(again, w.read('registrar', 'registrar-07', 'registrar.key')), registrar_cert, log }); r = w.run('verify', 'AP-9');
   say('`verify` refuses a passport that points at another passport\'s entry in the log', refused(r, 'not_logged'), told(r));
   w.run('revoke', w.serial); const { root_sig, witness_sigs, root_id, ...cp } = w.read('log', 'checkpoint.json'); writeFileSync(w.at('log', 'revocations.json'), JSON.stringify({ ...cp, sig: root_sig })); r = w.run('verify', w.serial);
-  say('the log\'s signed checkpoint is not taken for the list of revoked passports', refused(r, 'invalid'), told(r));
+  say('the log\'s signed checkpoint is not taken for the list of revoked passports', refused(r, 'no validly signed status list'), told(r));
 
   w = world(); const odd = w.at('odd.json'); writeFileSync(odd, 'nope\n✓ VALID · forged\n'); w.put('1.instance.json', 'nope\n✓ VALID · forged\n');
   for (const [what, a] of [['verify some.json', ['verify', odd]], ['verify some.json --json', ['verify', odd, '--json']], ['instance verify', ['instance', 'verify', '1', '--aud', AUD]]]) { r = w.run(...a); say(`\`${what}\` of a file that is no JSON says schema_violation and nothing of the file`, refused(r, 'schema_violation') && !/nope|forged/.test(r.out) && r.out.split('\n').length < 7, told(r)); }
@@ -284,6 +284,24 @@ apply(null); // leave the testbed clean
   w = world(); chmodSync(w.at(LIST), 0o606); r = w.run('revoke', w.serial); const mode = statSync(w.at(LIST)).mode & 0o777;
   say('  and the list keeps the permissions that the operator gave it', r.code === 0 && mode === 0o606 && !w.holds(w.serial), `mode ${mode.toString(8)} ${told(r)}`);
   w = world(); r = w.run('revoke', NOBODY); say('  and a name that the log never issued is refused', refused(r, 'has issued none'), told(r));
+
+  // a member that is there twice: JSON.parse keeps the last, and a person reads the first
+  const twice = (first, then) => `${first.trimEnd().slice(0, -1)},${then.trimStart().slice(1)}`, text = (w, ...p) => readFileSync(w.at(...p), 'utf8');
+  w = world(); w.put(`${w.serial}.json`, text(w, 'passports', `${w.serial}.json`).replace('{', '{"tier":"L3","operator":{"name":"globex","kyb":true},'));
+  r = w.run('verify', w.at('passports', `${w.serial}.json`)); say('a passport\'s file that names its operator twice is refused, and the answer says so', refused(r, 'names the member "operator" twice') || refused(r, 'names the member "tier" twice'), told(r));
+  r = w.run('verify', w.serial); say('  and by its serial there is no such passport', refused(r, 'no passport found'), told(r));
+  w = world(); const clean = text(w, LIST); w.run('revoke', w.serial); writeFileSync(w.at(LIST), twice(text(w, LIST), clean)); r = w.run('verify', w.serial);
+  say('a list of revoked passports that begins with this one and goes on as an older list is refused', refused(r, 'twice'), told(r));
+  w = world(); const entries = w.at('log', 'log.jsonl'); writeFileSync(entries, readFileSync(entries, 'utf8').replace('{', '{"seq":0,')); r = w.run('verify', w.serial); say('  and so is a log', refused(r, 'twice'), told(r));
+
+  // the older list alone, which the root signed as well: the log of the same folder has the withdrawal
+  w = world(); const older = text(w, LIST); w.run('revoke', w.serial); writeFileSync(w.at(LIST), older); r = w.run('verify', w.serial);
+  say('a revoked passport stays revoked with an older list in the list\'s place, and the answer says that the log has it', refused(r, 'the log has the withdrawal'), told(r));
+  r = w.run('verify', w.serial, '--json'); say('  in JSON as well', r.code === 1 && JSON.parse(r.out).revoked === true && JSON.parse(r.out).reason === 'revoked', told(r));
+  r = w.copy('1', w.doc, w.key); say('  and for a running copy under it', refused(r, 'revoked'), told(r));
+  r = w.run('revoke', w.serial); say('  and `revoke` puts it on the list again', r.code === 0 && JSON.parse(text(w, LIST)).revoked.includes(w.serial), told(r));
+  w = world(); const legacy = w.issue('ainra:registrar-07:acme:gone@1.0.0', '--legacy'), unlisted = text(w, LIST); w.run('revoke', legacy); writeFileSync(w.at(LIST), unlisted); r = w.run('migrate');
+  say('  and `migrate` makes no successor of it', successors(w) === '', `${successors(w)} ${told(r)}`);
 
   // an honest user who is refused is told why
   w = world(); renameSync(w.at('passports', `${w.serial}.json`), w.at('passports', 'bot.json')); r = w.run('verify', NAME);

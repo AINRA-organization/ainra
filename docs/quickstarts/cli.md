@@ -57,8 +57,9 @@ verify` needs: the root it trusts, the log, the list of revoked passports, and t
 command puts the **passport** through every check of `ainra verify` first, and then checks the credential and the
 proof. Revoke the passport and every live copy is refused with `revoked`. It cannot tell whether a proof was shown
 before: it prints the proof's nonce, and remembering it for the 35 seconds that a proof can last is up to the service.
-Up to 0.4.0 it did not check the passport's signatures, and a switched-off agent could get a VALID (INC-2026-026), so
-use 0.4.1 or later.
+Use 0.4.2 or later. Up to 0.4.0 it did not check the passport's signatures, and a switched-off agent could get a VALID
+(INC-2026-026). Up to 0.4.1 an older list of revoked passports in `log/` made a revoked passport VALID again
+(INC-2026-028).
 
 **What a presenter may write in that folder, and what never.** The command trusts the folder, so your service has to
 watch what gets into it:

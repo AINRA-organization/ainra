@@ -239,7 +239,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <p>The reference CLI, the small tool you can download here, has a command for a service that wants to check one running copy of an agent: ainra instance verify. A <span class="nw">switched-off</span> agent could still get a yes from it by writing its own files. The command looked for the agent's passport among the files in its folder, took a file that the presenter had written for one, and checked no signature on it. With keys made on the spot it even said yes to a name that never had a passport.</p>
       <p>It also compared the times in those files as it found them. If the end of a credential was a word such as &quot;never&quot; where a number belongs, the credential never ended. Two other commands of the tool, revoke and migrate, could pick up a passport from such a file too. Our packages and the ainra command on the release pages aren't affected. They get the passport together with the request and check all of it.</p>
       <p>If you use the reference CLI, please download 0.4.1. The link is at the foot of every page. The passport under a copy now goes through every check that ainra verify makes, and the answer says what was checked. If you let copies in by the answer of 0.4.0, that answer doesn't tell you who they were. If you revoked by name in a folder with files from others, ask the new version about that passport by its serial. You don't have to issue any passport again, except one whose serial ends in .instance or .pop. The tool is made for testing against other software, so for a service of yours please use one of the packages.</p>
-      <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-026</span></a><a href="ainra-cli-v0.4.1.zip">Reference CLI 0.4.1</a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-150</span></a></p>
+      <p class="nw-proof"><a href="https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md">The <span class="nw">post-mortem</span></a><a href="incidents.json">Incident <span class="nw">INC-2026-026</span></a><a href="ainra-cli-v0.4.2.zip">Reference CLI 0.4.1</a><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-150</span></a></p>
     </article>
     <article class="nw-item" id="n-a-switched-off-agent-stays-off" data-kind="rules">
       <p class="nw-when"><time datetime="2026-12-27">27 December 2026</time><span class="nw-kind nw-kind--rules">Rules</span></p>
@@ -562,7 +562,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <h4>Protocol</h4>
         <ul>
           <li><a href="standard.html">The standard</a></li>
-          <li><a href="ainra-cli-v0.4.1.zip">Reference CLI v0.4.1</a></li>
+          <li><a href="ainra-cli-v0.4.2.zip">Reference CLI v0.4.2</a></li>
           <li><a href="https://github.com/AINRA-organization/ainra" rel="noopener">Source code</a></li>
           <li><a href="index.html#passport">The passport</a></li>
           <li><a href="verify.html#authority">Authority model</a></li>

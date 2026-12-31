@@ -1,4 +1,4 @@
-# ainra — reference implementation v0.4.1
+# ainra — reference implementation v0.4.2
 Agent passports: issue, verify, revoke, with a hash-chained, checkpoint-signed transparency log. **Hybrid Ed25519 +
 ML-DSA-65** throughout — both signatures mandatory, both-or-invalid — at parity with the Rust core and the browser SDK.
 The download is **one self-contained file**: the ML-DSA of `@noble/post-quantum` (which has had no outside audit yet) is
@@ -17,6 +17,16 @@ line and verification fails. `verify` checks the signatures, that the passport h
 log. It does not check that the validity window has opened (the Rust core and the SDKs refuse that as
 `not_yet_valid`). It prints the KYB flag and whether an authority proof is present, and checks neither: `issue`
 writes random bytes as the A1 proof. When the chain fails, it marks those fields and the tier as not authenticated.
+
+## What 0.4.1 and earlier let through
+**A revoked passport was VALID again when an older list of revoked passports lay in `log/`** (INC-2026-028 in
+`SECURITY.md`). The root signs that list, and an older one carries a good signature too. The log beside it still had the
+entry of the withdrawal, and nobody asked it. From 0.4.2 `verify`, `instance verify` and `migrate` go by both, and
+`verify` says when only the log has the withdrawal. If the log in the folder is as old as the list, the answer is still
+VALID: nothing in a folder says that all of it is old. Fetch the log and the list together, and often.
+
+A file that names a member twice is refused. `JSON.parse` keeps the last one, and a person who reads the file sees the
+first.
 
 ## What 0.4.0 and earlier let through
 **A switched-off agent could still get VALID from `instance verify` by writing its own files** (INC-2026-026 in

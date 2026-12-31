@@ -105,7 +105,23 @@ const save = (p, o, mode) => {
 // A file that is no JSON is said to be that, and nothing of it is printed: Node's own error quotes the text as it stands,
 // so up to 0.4.0 a line break in it could put a line "✓ VALID" on the screen. `answer()` at the end catches this.
 class BadFile extends Error {}
-const parse = (text, what) => { try { return JSON.parse(text); } catch { throw new BadFile(`${shown(what)} is not JSON`); } };
+// A file that names a member twice is refused as well. JSON.parse keeps the last one and a person reads the first, so a
+// list of revoked passports could begin with the serial of a passport that this tool called VALID. The text is JSON when
+// it is looked through: a string that a colon follows is a member's name.
+const parse = (text, what) => {
+  let value; try { value = JSON.parse(text); } catch { throw new BadFile(`${shown(what)} is not JSON`); }
+  const open = [];
+  for (const [token, name] of text.matchAll(/("[^"\\]*(?:\\.[^"\\]*)*")\s*:|"[^"\\]*(?:\\.[^"\\]*)*"|[{}]/g)) {
+    if (token === '{') open.push(new Set());
+    else if (token === '}') open.pop();
+    else if (name !== undefined) {
+      const names = open[open.length - 1], n = JSON.parse(name);
+      if (names.has(n)) throw new BadFile(`${shown(what)} names the member "${shown(n)}" twice`);
+      names.add(n);
+    }
+  }
+  return value;
+};
 const load = p => parse(fs.readFileSync(p, 'utf8'), path.basename(p));
 // A file that somebody else may have put there: a passport, a copy's credential or its proof. It is a regular file of a
 // size such a file can have. A named pipe is not waited for, and in our folder a link is not followed.
@@ -512,13 +528,16 @@ function checkPassport(doc, opts) {
   // 3. the passport has not ended
   const dateOk = new Date(doc.validity.expires) > new Date();
   // 4. revocation status (signed list)
-  const sl = statusList(), slSigned = statusValid(sl, root.pub), revoked = isRevoked(doc, sl);
-  // 5. log inclusion + chain integrity
-  const lv = logVerify(true), inLog = logEntry(doc, readLog());
+  const sl = statusList(), slSigned = statusValid(sl, root.pub), listed = isRevoked(doc, sl);
+  // 5. log inclusion + chain integrity. The log has every withdrawal as well, and nothing here takes one back: with an older
+  // list in the list's place, which the root signed too, the log still says it.
+  const lv = logVerify(true), lines = readLog(), inLog = logEntry(doc, lines);
+  const onlyLog = !listed && withdrawnInLog(doc, lines), revoked = listed || onlyLog;
   const ok = certOk && passOk && nameOk && dateOk && slSigned && !revoked && inLog;
   const reason = ok ? null : revoked ? 'revoked' : !passOk || !certOk ? suiteReason : !nameOk ? 'name_malformed' : !dateOk ? 'expired' : !inLog ? 'not_logged' : 'invalid';
-  return { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, lv, inLog, ok, reason };
+  return { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, onlyLog, lv, inLog, ok, reason };
 }
+const withdrawnInLog = (doc, lines) => lines.some(l => l.type === 'REVOKE' && l.serial === doc.serial);
 const isRevoked = (doc, sl) => isObj(sl) && Array.isArray(sl.revoked) && (sl.revoked.includes(doc.serial) || sl.revoked.includes(doc.name));
 
 function cmdVerify(ref, opts) {
@@ -527,7 +546,7 @@ function cmdVerify(ref, opts) {
   const file = ref.endsWith('.json') && exists(ref), doc = file ? loadTheirs(ref, true) : findPassport(ref);
   const odd = passportProblem(doc);
   if (odd) throw new BadFile(`${file ? shown(path.basename(ref)) : 'it'} is no passport: ${odd} is missing or is not what it must be`);
-  const { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, lv, inLog, ok, reason } = checkPassport(doc, opts);
+  const { pol, acceptLegacy, acceptHybrid, certReason, passReason, nameOk, certOk, passOk, legacyCred, dateOk, slSigned, revoked, onlyLog, lv, inLog, ok, reason } = checkPassport(doc, opts);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
   if (opts.json) { console.log(asJson({ ok, name: doc.name, serial: doc.serial, suite: doc.registrar_cert.alg || 'legacy-Ed25519', reason, revoked, legacy_credential: legacyCred, policy: pol ? { seq: pol.seq, rehearsal: !!pol.rehearsal, legacy: pol.suites[SUITE_LEGACY] || null, hybrid: pol.suites[SUITE_HYBRID] || null } : null, checks: { chain: certOk && passOk && nameOk, dates: dateOk, status: slSigned && !revoked, log: inLog }, ms: +ms.toFixed(1) })); process.exit(ok ? 0 : 1); }
   const g = s => '\x1b[32m' + s + '\x1b[0m', r = s => '\x1b[31m' + s + '\x1b[0m', d = s => '\x1b[2m' + s + '\x1b[0m';
@@ -550,7 +569,7 @@ function cmdVerify(ref, opts) {
   // Only the end of the window is checked here (check 3 above); a start date in the future is not refused.
   console.log(`→ validity   ${shown(String(doc.validity.issued).slice(0,10))} → ${shown(String(doc.validity.expires).slice(0,10))} ${dateOk ? g('not expired ✓') : r('EXPIRED')} · start not checked by this tool${doc.prev_leaf ? d(' · prev_leaf #' + shown(doc.prev_leaf)) : ''}`);
   // A status list that is missing or fails its signature cannot show the passport ACTIVE, so revocation reads unknown.
-  const revocation = !slSigned ? r(`unknown: no validly signed status list ✗${revoked ? ' (the list names this passport)' : ''}`) : revoked ? r('REVOKED ✗') : g('ACTIVE ✓');
+  const revocation = !slSigned ? r(`unknown: no validly signed status list ✗${onlyLog ? ' (the log has the withdrawal of this passport)' : revoked ? ' (the list names this passport)' : ''}`) : onlyLog ? r('REVOKED ✗ · the log has the withdrawal, and the list here does not name this passport: it is an older one') : revoked ? r('REVOKED ✗') : g('ACTIVE ✓');
   console.log(`→ status     tier ${chainOk ? g(shown(doc.tier)) : r(shown(doc.tier) + ' (not authenticated)')} · revocation ${revocation}`);
   console.log(`→ log        entry #${shown(String(doc.log.seq).padStart(6,'0'))} ${inLog ? g('✓ included') : r('✗ absent')} · chain of ${lv.entries} intact · witnesses ${lv.witnessesOk}/${lv.witnesses} ${d('(local)')}`);
   const same = file ? [] : passportsBy(ref).found;
@@ -588,7 +607,7 @@ function cmdMigrate(dir, opts) {
   // Whether a credential is of the old suite says `fmt`, which its registrar signed: 2 is hybrid, 1 or none is not. Up to
   // 0.4.0 a missing ML-DSA half said so, and that half is not covered by the other: whoever held a hybrid passport that had
   // ended took it off, and got a new passport for 366 days. One that has ended or is revoked gets no successor.
-  const old = files.filter(d => d.fmt !== 2), alive = old.filter(d => !isRevoked(d, sl)), legacy = alive.filter(d => new Date(d.validity.expires) > new Date());
+  const old = files.filter(d => d.fmt !== 2), alive = old.filter(d => !isRevoked(d, sl) && !withdrawnInLog(d, lines)), legacy = alive.filter(d => new Date(d.validity.expires) > new Date());
   const dry = opts['dry-run'] === 'true' || opts.plan === 'true';
   console.log(`\x1b[1m— Suite Migration Drill: Ed25519 → Ed25519+ML-DSA-65 —\x1b[0m`);
   console.log(`  ${files.length} credential(s) present · ${legacy.length} legacy (Ed25519-only) to REISSUE · ${files.length - old.length} already hybrid`);
