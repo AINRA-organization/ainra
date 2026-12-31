@@ -17,6 +17,11 @@ echo "== sync built site → repo (preserve .git, README, vercel.json) =="
 find "$WORK/site-repo" -mindepth 1 -maxdepth 1 ! -name .git ! -name README.md ! -name vercel.json -exec rm -rf {} +
 cp -r site/. "$WORK/site-repo"/
 rm -rf "$WORK/site-repo/_includes" "$WORK/site-repo/DEPLOY.md" 2>/dev/null || true
+# Only the reference CLI's present zip goes online. An older one stays in site/ after a new build, and on 27 December 2026
+# that put 0.4.0 back on the website after INC-2026-026 had taken it down.
+CLI_ZIP="ainra-cli-v$(node -p "require('./apps/cli-node/package.json').version").zip"
+[ -f "$WORK/site-repo/$CLI_ZIP" ] || { echo "the build made no $CLI_ZIP" >&2; exit 1; }
+find "$WORK/site-repo" -name 'ainra-cli-v*.zip' ! -path "$WORK/site-repo/$CLI_ZIP" -print -delete | sed 's|.*/|  left out: |'
 
 echo "== films, clips and the AINRA Neural pages: copied in from outside the repository, then checked against site/media/MEDIA.sha256 =="
 # The video files, and the pages of AINRA Neural with their recordings (ainra-n/), are not kept in git (size); MEDIA.sha256 in the repository pins their exact bytes. Missing or
