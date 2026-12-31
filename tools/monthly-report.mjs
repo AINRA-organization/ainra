@@ -41,7 +41,8 @@ const FIGURES = [
   ...readdirSync(join(ROOT, "site/net/registrars")).sort().map((id) => (
     { label: `${id} · status sequence`, source: `site/net/registrars/${id}/fresh-head.json`, field: "seq", get: (f) => f.seq })),
   { label: "Conformance vectors (passport corpus)", source: "vectors/v1", field: "count of *.json except manifest.json", dir: true, get: (names) => names.filter((n) => n.endsWith(".json") && n !== "manifest.json").length },
-  { label: "Current release", source: "packages/sdk-ts/package.json", field: "version", get: (f) => `v${f.version}` },
+  { label: "Current release", source: "docs/releases", field: "newest v*-board.md", dir: true, get: (names) => names.map((n) => /^(v\d+\.\d+\.\d+)-board\.md$/.exec(n)?.[1]).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1) },
+  { label: "Packages on npm and PyPI", source: "packages/sdk-ts/package.json", field: "version", get: (f) => f.version },
   { label: "Incidents on the public log", source: "site/incidents.json", field: "entries.length", get: (f) => f.entries.length },
   { label: "Incidents with no fix yet", source: "site/incidents.json", field: "entries[fixed=null].length", get: (f) => f.entries.filter((e) => e.fixed === null).length },
 ];
