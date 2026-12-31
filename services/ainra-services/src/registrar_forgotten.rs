@@ -221,6 +221,24 @@ impl RegistrarBox {
         leaf_index < self.kept_leaves.get()
     }
 
+    /// Is this passport withdrawn now? The bit is asked, and not what some door answered.
+    pub fn passport_withdrawn(&self, sub: &str) -> bool {
+        self.records
+            .get(sub)
+            .is_some_and(|r| self.status.is_revoked(r.status_idx as usize))
+    }
+
+    /// Has the link of this key been withdrawn in this way? A compromise is stronger than `link` and counts for it, as
+    /// [`Self::revoke_link`] has it.
+    pub fn link_withdrawn(&self, thumbprint: &str, kind: RevocationKind) -> bool {
+        self.links.get(thumbprint).is_some_and(|l| {
+            l.revocations.iter().any(|r| {
+                r.kind == kind
+                    || (kind == RevocationKind::Link && r.kind == RevocationKind::Compromise)
+            })
+        })
+    }
+
     /// Everything that an act of this registrar can change, small enough to compare before and after each request. Two
     /// marks that differ mean there is something to save.
     pub fn mark(&self) -> Mark {

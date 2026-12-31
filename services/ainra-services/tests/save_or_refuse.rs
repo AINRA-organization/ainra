@@ -19,7 +19,8 @@ use ainra_core::link::{jwk_thumbprint_ed25519, pop_signing_bytes};
 use ainra_core::{b64, crypto};
 use ainra_services::registrar::holder_pop_message;
 use ainra_services::registrar::transfer::{
-    operator_key_message, ownership_message, sign_b64, wire_of, CONTEST_WINDOW_SECS,
+    contest_message, operator_key_message, ownership_message, request_message, sign_b64, wire_of,
+    CONTEST_WINDOW_SECS,
 };
 use rand_chacha::ChaCha20Rng;
 use rand_core::SeedableRng;
@@ -60,6 +61,11 @@ fn free_port() -> u16 {
 }
 
 fn spawn(dir: &Path, before: &str) -> Daemon {
+    spawn_as(dir, "registrar-07", None, before)
+}
+
+/// `roots`: the file with the roots it pins. Without it the doors of a move between registrars stay closed.
+fn spawn_as(dir: &Path, id: &str, roots: Option<&Path>, before: &str) -> Daemon {
     let port = free_port();
     let addr = format!("127.0.0.1:{port}");
     let log = std::fs::OpenOptions::new()
@@ -67,15 +73,19 @@ fn spawn(dir: &Path, before: &str) -> Daemon {
         .append(true)
         .open(dir.with_extension("said"))
         .unwrap();
-    let child = Command::new("bash")
+    let mut cmd = Command::new("bash");
+    match roots {
+        Some(file) => cmd.env("AINRA_ROOTS_FILE", file),
+        None => cmd.env_remove("AINRA_ROOTS_FILE"),
+    };
+    let child = cmd
         .args(["-c", &format!("{before} exec \"$@\""), "bash"])
-        .args([env!("CARGO_BIN_EXE_registrar-box"), &addr, "registrar-07"])
+        .args([env!("CARGO_BIN_EXE_registrar-box"), &addr, id])
         .arg(dir)
         .env("AINRA_CLOCK", "pinned")
         .env("AINRA_OPEN_WRITES", "1")
         .env("AINRA_STAGE", "1")
         .env_remove("AINRA_STAGE_ISSUE_TOKEN")
-        .env_remove("AINRA_ROOTS_FILE")
         .stdout(Stdio::null())
         .stderr(log)
         .spawn()
@@ -89,14 +99,22 @@ impl Daemon {
         Self::start_after(dir, "")
     }
     fn start_after(dir: &Path, before: &str) -> Self {
-        let mut d = spawn(dir, before);
+        spawn(dir, before).up(dir)
+    }
+    fn start_as(dir: &Path, id: &str, roots: &Path) -> Self {
+        spawn_as(dir, id, Some(roots), "").up(dir)
+    }
+    fn up(mut self, dir: &Path) -> Self {
         let deadline = Instant::now() + Duration::from_secs(120);
         while Instant::now() < deadline {
-            if let Some(code) = d.child.try_wait().unwrap() {
+            if let Some(code) = self.child.try_wait().unwrap() {
                 panic!("registrar-box stopped with {code}: {}", said(dir));
             }
-            if d.try_ask("GET", "/health", "").is_some_and(|r| r.0 == 200) {
-                return d;
+            if self
+                .try_ask("GET", "/health", "")
+                .is_some_and(|r| r.0 == 200)
+            {
+                return self;
             }
             std::thread::sleep(Duration::from_millis(100));
         }
@@ -148,6 +166,14 @@ impl Daemon {
         assert_eq!(v["saved"], json!(false), "{path}: {v}");
         assert!(v["error"].is_string() && v.get("sub").is_none(), "{v}");
         v
+    }
+    /// A withdrawal that the registrar refuses, also while it cannot save: its own reason, and not a word that says
+    /// something was withdrawn.
+    fn refused(&self, path: &str, body: &Value, why: &str) {
+        let (code, v) = self.post(path, body);
+        assert_eq!(code, 400, "{path}: {v}");
+        assert!(v["error"].as_str().unwrap().contains(why), "{path}: {v}");
+        assert!(v.get("withdrawn").is_none(), "{path}: {v}");
     }
     /// Is the bit at this index set in the list the registrar serves?
     fn bit(&self, idx: u64) -> bool {
@@ -300,7 +326,8 @@ fn a_renewal_that_was_not_saved_is_not_given_out() {
     rb.done("/renew", &renew);
 }
 
-/// A withdrawal is never refused for the disk's sake, is in force at once, and is not called done before it is saved.
+/// A withdrawal by `/revoke` is not refused for the disk's sake, is in force at once, and is not called done before
+/// it is saved.
 #[test]
 fn a_withdrawal_that_cannot_be_saved_is_in_force_and_is_not_called_done() {
     let d = folder("revoke");
@@ -326,6 +353,73 @@ fn a_withdrawal_that_cannot_be_saved_is_in_force_and_is_not_called_done() {
     rb.stop();
     let rb = Daemon::start(&d);
     assert!(rb.bit(0) && rb.bit(1) && !rb.bit(2));
+}
+
+/// "It is in force" is said about a withdrawal that is in force, and about no other. Whoever mistypes a name while the
+/// disk refuses has to hear that nobody was withdrawn.
+#[test]
+fn a_withdrawal_that_was_refused_is_not_called_in_force() {
+    let d = folder("typo");
+    let rb = Daemon::start(&d);
+    let passport = rb.done("/issue", &spec("bot", "1.0.0"));
+    let (thumbprint, link) = link_to(&passport, 1);
+    rb.done("/link", &link);
+    disk_refuses(&d);
+    rb.not_done("/issue", &spec("other", "1.0.0"));
+    assert_eq!(rb.get("/health").1["unsaved"], json!(true));
+
+    let (sub, late) = (name("bot", "1.0.0"), NBF + 900 * 86_400);
+    let gone = |t: &str, now: u64| json!({ "thumbprint": t, "kind": "link", "now": now });
+    let mistyped = json!({ "sub": name("bto", "1.0.0"), "now": T0 });
+    rb.refused("/revoke", &mistyped, "unknown subject");
+    rb.refused("/revoke", &json!({ "now": T0 }), "sub required");
+    rb.refused("/revoke", &json!({ "sub": sub, "now": late }), "window");
+    rb.refused("/link/revoke", &gone("nobody", T0), "unknown link");
+    rb.refused("/link/revoke", &gone(&thumbprint, late), "window");
+    rb.refused("/link/revoke", &json!({ "now": T0 }), "thumbprint required");
+    let no_since = json!({ "thumbprint": thumbprint, "kind": "compromise", "now": T0 });
+    rb.refused("/link/revoke", &no_since, "suspect_since");
+    assert_eq!(rb.get("/health").1["status_seq"], json!(0), "nobody was");
+    assert!(!rb.bit(0) && !rb.bit(1));
+
+    // The real ones are in force and say so, and so does the same request sent once more.
+    for _ in 0..2 {
+        let v = rb.not_done("/link/revoke", &gone(&thumbprint, T0));
+        assert_eq!(v["withdrawn"], json!(true), "{v}");
+        let v = rb.not_done("/revoke", &json!({ "sub": sub, "now": T0 }));
+        assert_eq!(v["withdrawn"], json!(true), "{v}");
+    }
+    assert!(rb.bit(0) && rb.bit(1));
+    // It is withdrawn, whatever else is wrong with the request. A mistyped name is still refused, and so is a
+    // compromise that nobody has recorded.
+    let v = rb.not_done("/revoke", &json!({ "sub": sub, "now": late }));
+    assert_eq!(v["withdrawn"], json!(true), "{v}");
+    rb.refused("/revoke", &mistyped, "unknown subject");
+    rb.refused("/link/revoke", &no_since, "suspect_since");
+}
+
+/// The bit of a link is set before its withdrawal is logged. When the log refuses, the answer says that it is in force,
+/// and the request sent again finishes it.
+#[test]
+fn a_link_withdrawal_that_the_log_refused_says_that_it_is_in_force() {
+    let d = folder("unlogged");
+    let rb = Daemon::start(&d);
+    let passport = rb.done("/issue", &spec("bot", "1.0.0"));
+    let (thumbprint, link) = link_to(&passport, 1);
+    rb.done("/link", &link);
+    let (log, aside) = (d.join("entries.log"), d.join("aside"));
+    std::fs::rename(&log, &aside).unwrap();
+    std::fs::create_dir(&log).unwrap();
+    let gone = json!({ "thumbprint": thumbprint, "kind": "link", "now": T0 });
+    let v = rb.not_done("/link/revoke", &gone);
+    assert_eq!(v["withdrawn"], json!(true), "{v}");
+    assert!(rb.bit(1) && !rb.bit(0));
+    std::fs::remove_dir(&log).unwrap();
+    std::fs::rename(&aside, &log).unwrap();
+    rb.done("/link/revoke", &gone);
+    rb.stop();
+    let rb = Daemon::start(&d);
+    assert!(rb.bit(1) && !rb.bit(0));
 }
 
 #[test]
@@ -490,6 +584,181 @@ fn a_change_of_owner_is_not_answered_before_it_is_saved() {
     rb.log_and_records_agree();
     let rec = rb.done("/ownership-complete", &complete(&id));
     assert!(rb.bit(0) && rb.bit(1) && !rb.bit(rec["status_idx"].as_u64().unwrap()));
+}
+
+/// The old owner's word against a change of owner. If it is lost, a thief gets the lineage.
+#[test]
+fn a_contest_of_a_change_of_owner_is_not_answered_before_it_is_saved() {
+    let mut rng = ChaCha20Rng::seed_from_u64(5);
+    let (old, new) = (
+        crypto::HybridKeypair::generate(&mut rng),
+        crypto::HybridKeypair::generate(&mut rng),
+    );
+    let (okey, nkey) = (wire_of(&old.public()), wire_of(&new.public()));
+    let by = |k: &crypto::HybridKeypair, m: String| sign_b64(k, &m).unwrap();
+    let of = |op: &str, key| operator_key_message("registrar-07", op, "bot", key).unwrap();
+    let sub = name("bot", "1.0.0");
+    let d = folder("contest");
+    let rb = Daemon::start(&d);
+    rb.done("/issue", &spec("bot", "1.0.0"));
+    rb.done("/operator-key", &json!({ "operator": "acme", "lineage": "bot", "key": okey, "pop": by(&old, of("acme", &okey)) }));
+    let give = ownership_message(&sub, "globex", T0, &nkey, &nkey).unwrap();
+    let id = rb.done("/ownership-open", &json!({ "now": T0, "request": {
+        "from_sub": sub, "new_operator": "globex", "requested_at": T0,
+        "new_operator_key": nkey, "new_operator_pop": by(&new, of("globex", &nkey)),
+        "new_holder_key": nkey, "new_holder_pop": by(&new, holder_pop_message("registrar-07", &nkey).unwrap()),
+        "old_operator_sig": by(&old, give),
+    }}))["id"].as_str().unwrap().to_string();
+    let contest = json!({ "id": id, "reason": "stolen", "now": T0 + 60,
+        "sig": by(&old, contest_message(&id, "operator", "stolen").unwrap()) });
+    disk_refuses(&d);
+    rb.not_done("/ownership-contest", &contest);
+    rb.stop();
+    disk_works(&d);
+    let rb = Daemon::start(&d);
+    let state =
+        |rb: &Daemon| rb.get("/ownership-changes").1["ownership_changes"][0]["state"].clone();
+    assert_eq!(state(&rb), json!("open"));
+    rb.done("/ownership-contest", &contest);
+    rb.stop();
+    assert_ne!(state(&Daemon::start(&d)), json!("open"));
+}
+
+/// The TEST roots of a directory, and the file a registrar pins them by.
+struct Roots(crypto::TestDelegate, crypto::TestRootSlh);
+impl Roots {
+    fn new() -> Self {
+        let mut rng = ChaCha20Rng::seed_from_u64(6);
+        Self(
+            crypto::TestDelegate::generate(&mut rng),
+            crypto::TestRootSlh::generate(&mut rng),
+        )
+    }
+    fn file(&self, at: &Path) -> PathBuf {
+        let p = at.with_extension("roots");
+        let v = json!({ "root_ed25519": b64::encode(&self.0.public()), "root_slh": b64::encode(&self.1.public()) });
+        std::fs::write(&p, v.to_string()).unwrap();
+        p
+    }
+    fn directory(&self, registrars: &[&Daemon]) -> Value {
+        let entries: Vec<Value> = registrars
+            .iter()
+            .map(|rb| {
+                let a = rb.get("/accreditation").1;
+                json!({ "registrar": a["registrar"], "issuer_ed25519": a["issuer_key"]["ed25519"],
+                    "issuer_mldsa65": a["issuer_key"]["mldsa65"], "log_root_slh": a["log_root_key"],
+                    "status_ed25519": a["status_key"]["ed25519"], "status_mldsa65": a["status_key"]["mldsa65"],
+                    "status_uri": a["status_uri"] })
+            })
+            .collect();
+        let mut d: ainra_core::directory::Directory = serde_json::from_value(
+            json!({ "epoch": 2, "issued_at": T0 - 3600, "entries": entries,
+                "revoked_delegates": [], "sig_root_ed25519": "", "sig_root_slh": "" }),
+        )
+        .unwrap();
+        let msg = d.signing_bytes().unwrap();
+        d.sig_root_ed25519 = b64::encode(&self.0.sign(&msg));
+        d.sig_root_slh = b64::encode(&self.1.sign(&msg).unwrap());
+        serde_json::to_value(d).unwrap()
+    }
+}
+
+/// A move between two registrars, with every door of it on a disk that refuses first: opened, signed by the operator,
+/// contested, completed, and the old passport withdrawn. Each is asked again after a restart and is done then.
+#[test]
+fn a_move_is_not_answered_before_it_is_saved() {
+    let (d7, d8) = (folder("move-07"), folder("move-08"));
+    let roots = Roots::new();
+    let file = roots.file(&d7);
+    let mut rng = ChaCha20Rng::seed_from_u64(7);
+    let (agent, operator) = (
+        crypto::HybridKeypair::generate(&mut rng),
+        crypto::HybridKeypair::generate(&mut rng),
+    );
+    let by = |k: &crypto::HybridKeypair, m: String| sign_b64(k, &m).unwrap();
+    let (akey, okey) = (wire_of(&agent.public()), wire_of(&operator.public()));
+    let seven = Daemon::start_as(&d7, "registrar-07", &file);
+    let start8 = || Daemon::start_as(&d8, "registrar-08", &file);
+    let mut eight = start8();
+    let directory = roots.directory(&[&seven, &eight]);
+    let list = |rb: &Daemon, now: u64| rb.get(&format!("/status-list?now={now}")).1;
+
+    // Two lineages at registrar-07, and for each the request to move it. The operator has signed neither yet.
+    let ask = |lineage: &str| {
+        let mut s = spec(lineage, "1.0.0");
+        s["holder_key"] = json!(akey);
+        s["holder_pop"] = json!(by(
+            &agent,
+            holder_pop_message("registrar-07", &akey).unwrap()
+        ));
+        let passport = seven.done("/issue", &s);
+        let pop = operator_key_message("registrar-07", "acme", lineage, &okey).unwrap();
+        let receipt = seven.done("/operator-key", &json!({ "operator": "acme", "lineage": lineage, "key": okey, "pop": by(&operator, pop) }));
+        let sub = name(lineage, "1.0.0");
+        let msg = request_message(&sub, "registrar-08", T0, &akey).unwrap();
+        let request = json!({ "from_sub": sub, "to_registrar": "registrar-08", "requested_at": T0,
+            "new_holder_key": akey, "new_holder_pop": by(&agent, holder_pop_message("registrar-08", &akey).unwrap()),
+            "holder_sig": by(&agent, msg.clone()), "operator_sig": null });
+        let body = json!({ "request": request, "passport": passport, "operator_key": receipt,
+            "directory": directory, "status": list(&seven, T0), "now": T0 });
+        (body, by(&operator, msg))
+    };
+    let (moved, consent) = ask("bot");
+    let (stopped, _) = ask("aide");
+
+    // Not saved, lost with a restart, asked again and done.
+    let mut twice = |path: &str, body: &Value| {
+        disk_refuses(&d8);
+        eight.not_done(path, body);
+        // What stands in for the registrar while the next one starts is never asked.
+        let old = std::mem::replace(&mut eight, spawn(&folder("nobody"), "exit 0;"));
+        old.stop();
+        disk_works(&d8);
+        eight = start8();
+        eight.log_and_records_agree();
+        eight.done(path, body)
+    };
+    let id = twice("/transfer-in", &moved)["id"].clone();
+    twice(
+        "/transfer-consent",
+        &json!({ "id": id, "operator_sig": consent, "now": T0 + 60 }),
+    );
+    let other = twice("/transfer-in", &stopped)["id"].clone();
+    let no = contest_message(other.as_str().unwrap(), "operator", "not asked for").unwrap();
+    let contest = json!({ "id": other, "by": "operator", "reason": "not asked for", "sig": by(&operator, no),
+        "directory": directory, "now": T0 + 60 });
+    let v = twice("/transfer-contest", &contest);
+    assert_ne!(v["state"], json!("open"), "{v}");
+    let at = T0 + CONTEST_WINDOW_SECS;
+    let complete = json!({ "id": id, "passport": moved["passport"], "directory": directory,
+        "status": list(&seven, at), "now": at });
+    let new = twice("/transfer-complete", &complete);
+    assert_eq!(new["sub"], json!("ainra:registrar-08:acme:bot@1.0.0"));
+
+    // Registrar-07 cannot save when it is shown the new passport. A request that it refuses is refused.
+    let mut request = moved["request"].clone();
+    request["operator_sig"] = json!(consent);
+    let out = |request: &Value| {
+        json!({ "passport": new, "request": request, "directory": directory,
+            "status": list(&eight, at + 60), "now": at + 60 })
+    };
+    disk_refuses(&d7);
+    seven.not_done("/issue", &spec("other", "1.0.0"));
+    let mut wrong = request.clone();
+    wrong["requested_at"] = json!(T0 + 1);
+    let refusal = "the request is not the one the new passport's history records";
+    seven.refused("/transfer-out", &out(&wrong), refusal);
+    seven.refused("/transfer-out", &json!({}), "passport");
+    assert!(!seven.bit(0));
+    let v = seven.not_done("/transfer-out", &out(&request));
+    assert_eq!(v["withdrawn"], json!(true), "{v}");
+    assert!(seven.bit(0));
+    seven.stop();
+    disk_works(&d7);
+    let seven = Daemon::start_as(&d7, "registrar-07", &file);
+    assert!(!seven.bit(0), "it was lost, as the 503 said it can be");
+    seven.done("/transfer-out", &out(&request));
+    assert!(seven.bit(0));
 }
 
 /// A disk that is full takes half a line. The half is cut off, so the log stays one that a start can read, and no

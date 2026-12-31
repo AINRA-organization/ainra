@@ -559,6 +559,7 @@ fn cmd_log_check(a: &[String]) -> i32 {
     }
     if open == 0 {
         println!("LOG CHECK OK: every passport and link in the log is known, withdrawn or ended");
+        println!("  It cannot see a withdrawal that was lost: compare your own list of withdrawals with the records (GET /records).");
         return 0;
     }
     if !a.iter().any(|x| x == "--withdraw") {

@@ -299,19 +299,49 @@ fn demo_room(rb: &RegistrarBox) -> Option<(u16, String)> {
 /// the passport. After the next start the registrar did not know that passport: no withdrawal reached it, and the next
 /// agent got its place in the status list. So one function, around every door, asks whether the request changed
 /// anything, saves it, and replaces the answer when the save fails. No door saves for itself, so none can forget to.
-fn keep(st: &mut State, id: &str, before: &Mark, route: &str, out: (u16, String)) -> (u16, String) {
+fn keep(
+    st: &mut State,
+    id: &str,
+    before: &Mark,
+    route: &str,
+    body: &str,
+    out: (u16, String),
+) -> (u16, String) {
     let after = st.rb.mark();
     if after == *before {
         // A withdrawal sent once more, while the first one is not on the disk: "already withdrawn" would be no answer.
-        if st.unsaved && withdraws(route) && matches!(out.0, 200 | 400) {
+        // Only when it IS withdrawn. A mistyped name is refused as ever, or its sender would believe the agent is off.
+        if st.unsaved && matches!(out.0, 200 | 400) && names_withdrawn(&st.rb, route, body) {
             return not_saved(true);
         }
         return out;
     }
+    let came_into_force = after.status_seq != before.status_seq;
     if save(st, id) {
+        // A link's bit is set first and logged afterwards (D-078). The bit is saved, and the log refused.
+        if out.0 == 503 && withdraws(route) && came_into_force {
+            return not_logged();
+        }
         return out;
     }
-    not_saved(after.status_seq != before.status_seq)
+    not_saved(came_into_force || names_withdrawn(&st.rb, route, body))
+}
+
+/// Is the passport or the link that this request asks to withdraw withdrawn now? The state is asked. The code of the
+/// answer cannot tell: "unknown subject" and "already withdrawn" are both 400.
+fn names_withdrawn(rb: &RegistrarBox, route: &str, body: &str) -> bool {
+    let v: serde_json::Value = serde_json::from_str(body).unwrap_or(serde_json::Value::Null);
+    match route {
+        "/revoke" | "/demo/revoke" => v["sub"].as_str().is_some_and(|s| rb.passport_withdrawn(s)),
+        "/transfer-out" => v["request"]["from_sub"]
+            .as_str()
+            .is_some_and(|s| rb.passport_withdrawn(s)),
+        "/link/revoke" | "/demo/link/revoke" => {
+            let kind = serde_json::from_value::<RevocationKind>(v["kind"].clone());
+            matches!((v["thumbprint"].as_str(), kind), (Some(t), Ok(k)) if rb.link_withdrawn(t, k))
+        }
+        _ => false,
+    }
 }
 
 /// Save, and say in this process's own log when that stops working and when it works again.
@@ -344,21 +374,31 @@ fn still_unsaved(st: &mut State, id: &str) -> bool {
 
 fn not_saved(withdrawn: bool) -> (u16, String) {
     let error = if withdrawn {
-        "the withdrawal is in force in the status list served now, and it is not saved. This registrar keeps trying \
-         to save it. If it stops before that, the withdrawal is lost. Make its disk writable, and send this request \
-         again until the answer is not 503"
+        "the withdrawal is in force in the status list served now, and this registrar cannot save at the moment. It \
+         keeps trying. If it stops before that, the withdrawal can be lost. Make its disk writable, and send this \
+         request again until the answer is not 503"
     } else {
         "this was done and could not be saved, so nothing of it is handed out. Make the registrar's disk writable. \
          Once GET /health says \"unsaved\":false, it counts, and a passport is there to read at GET /record. If the \
-         registrar is started again before that, the passport or link of this request is withdrawn, and the same \
-         request makes a new one"
+         registrar is started again before that, ask GET /record or GET /links. What is not there was withdrawn at \
+         the start, and the same request makes a new one"
     };
     let body = json!({ "error": error, "saved": false, "withdrawn": withdrawn });
     (503, body.to_string())
 }
 
+/// A link's withdrawal that the status list has, on the disk too, and that the log could not take.
+fn not_logged() -> (u16, String) {
+    let error = "the withdrawal is in force in the status list and is saved there, and the log could not take its \
+                 entry. Make the log writable, and send this request again until the answer is not 503";
+    let body = json!({ "error": error, "saved": false, "withdrawn": true });
+    (503, body.to_string())
+}
+
 /// The doors that withdraw something. They are open also while nothing can be saved: a withdrawal that is only in
-/// memory is in the list that gates fetch, and refusing it would leave the agent switched on.
+/// memory is in the list that gates fetch, and refusing it would leave the agent switched on. `/transfer-out` can be
+/// refused then all the same: it writes the epoch of a newer directory first ([`peer_from`]), and answers 503 when that
+/// fails.
 fn withdraws(route: &str) -> bool {
     matches!(
         route,
@@ -1395,7 +1435,7 @@ fn main() {
 
             _ => (404, r#"{"error":"not found"}"#.to_string()),
         })();
-        keep(&mut st, &id, &before, route, out)
+        keep(&mut st, &id, &before, route, &req.body, out)
     })
     .expect("serve");
 }

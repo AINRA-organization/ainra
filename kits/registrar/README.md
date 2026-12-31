@@ -91,10 +91,12 @@ AINRA_FRESH_KEYS=1 AINRA_STAGE_ISSUE_TOKEN=<a long random secret> \
 - The issue token guards the write endpoints (`/issue`, `/revoke`, `/link`, …). Keep it secret.
 - Give the service the folder, and not the single files in it: a save writes a new file beside the old one and puts it
   in its place. Watch `GET /health`. With `"unsaved": true` the disk refuses: the registrar answers 503 to everything
-  that would make something, still withdraws, and tries again by itself (D-151). A 503 with `"withdrawn": true` is a
-  withdrawal that is in force and not on the disk yet, so send it again until the answer is not 503.
+  that would make something, still withdraws through `/revoke`, and tries again by itself (D-151). A 503 with
+  `"withdrawn": true` is a withdrawal that is in force and not on the disk yet, so send it again until the answer is
+  not 503.
 - `ainra log-check <the folder>` holds the log against the records and changes nothing. At a start the registrar does
-  the same: a passport that only the log knows is withdrawn, and it says which.
+  the same: a passport that only the log knows is withdrawn, and it says which. Neither can see a withdrawal that was
+  lost, so keep a list of your own and compare it with `GET /records`.
 - Put it behind HTTPS at a stable address, for example `https://registrar.example.org`, with the read endpoints public:
   `/accreditation`, `/export`, `/status-list`, `/fresh-head`, `/deltas`, `/log/entries`, `/witness-feed`, `/links`.
 

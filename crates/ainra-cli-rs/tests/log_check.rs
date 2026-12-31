@@ -69,6 +69,8 @@ fn a_passport_only_the_log_knows_is_found_and_the_next_command_withdraws_it() {
     assert_eq!(issue(&dir, "bot", "1.0.0").0, 0);
     let (code, said) = ainra(&["log-check", d]);
     assert_eq!(code, 0, "{said}");
+    // What it cannot answer it says, or OK would be read as "nothing was lost".
+    assert!(said.contains("cannot see a withdrawal"), "{said}");
 
     // The disk refuses while 1.0.1 is made: a folder stands where the records are written.
     let records = dir.join("registrar.json");
