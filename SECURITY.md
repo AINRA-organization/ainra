@@ -633,8 +633,8 @@ owner. No gate was wrong: each one read the list that the registrar signed.
 
 **Who can use it.** Nobody can by a request alone. It takes a disk that is full, read-only or broken, and then a
 restart, before a save has worked again. Whoever happens to ask for a passport in between holds one that its registrar
-can't withdraw. A stranger can make a registrar's log grow through its open doors, by 30 entries a minute at each, so
-a small disk could be filled on purpose, slowly.
+can't withdraw. A stranger can make a registrar's log grow through its open doors, by 30 entries a minute at each group
+of doors, so a small disk could be filled on purpose, slowly.
 
 **Who is affected.** Whoever runs a registrar with `registrar-box` 0.4.0 to 0.11.2, or up to 0.10.5 on the 0.10 line,
 and the services that accept its passports. We ran it on the code of 0.11.2 and read it in the older ones. There are

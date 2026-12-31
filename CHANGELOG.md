@@ -61,9 +61,10 @@ The post-mortems are in `SECURITY.md`. The 0.10 line gets the fix of the registr
 
 ### Corrected: a fault of October was in two releases (INC-2026-005)
 
-- `SECURITY.md`, D-080 and the incident log said that no release had the registrar that forgot a withdrawal at its next
-  start. 0.4.0 and 0.4.1 had it, and 0.5.0 is the first release without it. We ran the registrar of 0.4.0 to be sure:
-  a withdrawn passport was valid again after a restart. If you still run one of the two, upgrade.
+- `SECURITY.md`, D-080, the incident log and the section of 0.5.0 below said that no release had the registrar that
+  forgot a withdrawal at its next start. 0.4.0 and 0.4.1 had it, and 0.5.0 is the first release without it. We ran the
+  registrar of 0.4.0 to be sure: a withdrawn passport was valid again after a restart. If you still run one of the two,
+  upgrade.
 
 ### Security: the reference CLI said VALID for a switched-off agent (reference CLI 0.4.1)
 
@@ -817,9 +818,10 @@ The post-mortem is in `SECURITY.md`.
 
 ### Corrected: a fault of October was in two releases (INC-2026-005)
 
-- `SECURITY.md`, D-080 and the incident log said that no release had the registrar that forgot a withdrawal at its next
-  start. 0.4.0 and 0.4.1 had it, and 0.5.0 is the first release without it. We ran the registrar of 0.4.0 to be sure:
-  a withdrawn passport was valid again after a restart. If you still run one of the two, upgrade.
+- `SECURITY.md`, D-080, the incident log and the section of 0.5.0 below said that no release had the registrar that
+  forgot a withdrawal at its next start. 0.4.0 and 0.4.1 had it, and 0.5.0 is the first release without it. We ran the
+  registrar of 0.4.0 to be sure: a withdrawn passport was valid again after a restart. If you still run one of the two,
+  upgrade.
 
 ## [0.10.5] — 2026-12-27
 
@@ -2301,8 +2303,9 @@ fresh install gets SDK 0.5.0, but an older SDK already in a project would satisf
   WebAssembly verifier is rebuilt. Found by the `cargo-audit` gate on the first push after the advisory.
 - **The registrar daemon forgot authenticated revocations on restart** (D-080). `POST /revoke` and `POST /renew`
   answered `200` without saving, so after a restart a revoked passport verified `valid` again and a renewal was gone.
-  No release is affected; checkouts of main since 2026-08-17 are. Both routes now persist, and a test runs the real
-  binary through write, kill, start, read.
+  Affected are 0.4.0 and 0.4.1 (corrected on 1 January 2027: this line said that no release was, INC-2026-005), and
+  checkouts of main since 2026-08-17. Both routes now persist, and a test runs the real binary through write, kill,
+  start, read.
 - **`ainra_verify` in `@ainra/mcp` believed the bundle — published, in 0.4.1** (D-074). The MCP tool ran
   the conformance corpus's runner over whatever it was handed: the bundle's own clock, freshness class and status
   list. A revoked presenter carrying an all-clear status list of its own was reported `valid`; so was a stale status
