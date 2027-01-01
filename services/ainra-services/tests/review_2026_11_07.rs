@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-//! Witnesses for the 2026-11-07 independent review (D-104), against the real `registrar-box` binary. Each test is an
+//! Witnesses for the 2026-11-07 AI review (D-104), against the real `registrar-box` binary. Each test is an
 //! attack the review confirmed, and it must now be refused.
 //!
 //! WITNESS: the public demo door cannot mint under, revoke or renew a name a real passport holds; one idle connection

@@ -1335,7 +1335,7 @@ fn generate() -> Vec<Vector> {
         "transfer_history[0].from twice inside a free-form object — refused there too",
     ));
 
-    // ── D-104: the 2026-11-07 independent review. Each vector holds all three implementations to one answer on a
+    // ── D-104: the 2026-11-07 AI review of our own code. Each vector holds all three implementations to one answer on a
     //    rule one of them had wrong. ──
     // The subject names the registrar that signed it. Trust is the issuer's alone, so a subject in another registrar's
     // namespace let any registrar mint names in a competitor's (and slip past a gate's deny on its own id).

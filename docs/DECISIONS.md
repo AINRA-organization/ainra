@@ -147,7 +147,9 @@ All four kit smokes re-run green after the fixes, each now including the adversa
 **M9 review — ROUND 2 (adversarial re-verification of the round-1 fixes; ultracode workflow `wckqz2man`, 6 attack lenses → per-finding refute-or-confirm). Two of the round-1 fixes were themselves defeatable — 5 confirmed findings collapsing to 2 real root causes, both now fixed with reproduced end-to-end exploits and regression tests. This round found that round-1's own framing over-claimed, and corrects it:**
 - **CRITICAL — the ceremony distinct-key check compared RAW base64 STRINGS.** Round 1 keyed the `seenKeys` dedup on `pubkey_spki_b64` verbatim. But `Buffer.from(s,"base64")` is lenient: dropping the `=` padding (or adding whitespace) yields a *different string* that decodes to the *identical* key. A verifier agent reproduced **3 physical keys certified as a full 5-of-5 quorum** by aliasing two of them — defeating the very "copied-part" defence round 1 added. **Fixed:** the distinct-key identity is now the **canonical key** (decode → re-export DER → hex), computed once and reused for the signature check, failing closed on an unparseable key. New negative test in `ceremony-dry-run.sh`: a base64-padding alias of an existing key is rejected.
 - **HIGH (×4, one root cause) — the verifier attestation proved *agreement on public data*, not *execution*; and round-1's docs falsely claimed it proved execution.** Every field `check-attestation.mjs` inspected was public (SHA-256 of the *published* corpus), a documented constant (the three verdicts), the issued nonce, or the party's own free key. A verifier agent hand-authored a passing attestation with `sdk:"i-never-imported-it"` — **accepted, exit 0, "ran the real SDK"** — without ever loading the SDK. The round-1 challenge nonce only bought freshness/non-replay, never execution; claiming otherwise (`SECURITY.md` "the cryptography enforces execution") was an overclaim of the same kind this whole review exists to catch. **Fixed properly — execution is now actually bound:** `mint-challenge.mjs` (maintainer) issues a **fresh challenge corpus** of `K` bundles with a **secret coin-flip** revocation each, records ground-truth verdicts (via the real SDK) into a **private answer key**, and publishes only the bundles; `verify-kit.mjs --challenge-dir` verifies them root-dark and signs its per-bundle verdicts into the attestation; `check-attestation.mjs --secret` (now **required**) certifies only if those verdicts match the answer key over a byte-identical corpus. A party who did not verify must guess all `K` (2^-K; smoke uses K=8). Docs corrected to the **honest** scope: this proves *actual verification was performed on un-precomputable inputs* — **not** the exact binary (a conformant reimplementation would also pass; binding the binary needs TEE/ZK, out of scope), and **not** Sybil-resistance (distinctness stays the one-challenge-per-vetted-party issuance). New `verifier-kit-smoke.sh` regressions: the exact hand-authored/conformance-only forgery, a wrong-answer guesser, a replay, and an answer-key-less call all fail closed.
-- One finding was correctly **REFUTED** by an independent verifier (a zero-padded `operator-0N.json` filename that the loop never reads — it fails *closed*, not open, so it is not a bypass; noted, no change).
+- One finding was correctly **REFUTED** by an independent verifier (another of our own AI agents)
+  (a zero-padded `operator-0N.json` filename that the loop never reads — it fails *closed*, not open, so it is not a
+  bypass; noted, no change).
 
 Both root causes were reproduced against the real code before fixing and re-proven closed after. **Deeper meta-lesson: the round-1 hardening was itself over-confident — a "challenge nonce" that only proves freshness was documented as proving execution. Adversarially re-reviewing your own fixes (not just the original code) is what caught it. The kit now binds execution to inputs the party cannot precompute, and every doc states the exact, narrow thing a pass proves.**
 
@@ -2190,12 +2192,13 @@ caps it at 2^53 − 1) and make the gate refuse every honest head for that list:
 acceptance. It lasts until the directory revokes that delegate and the gate is rebuilt from it — the memory belongs
 to one gate built from one directory, and a rebuilt gate starts empty.
 
-*Reviewed before it was committed:* an independent review (three lenses, each finding checked by a separate skeptic)
-confirmed eleven defects in the first draft, all fixed here: the edge prime path skipped currency; a malformed head
-could fail a non-currency Rust gate (now unparsed JSON); `verify-request` had no currency mode; the Python currency
-path could raise, and ordered its checks differently from Rust and TypeScript; TypeScript reported a cert time beyond
-2^53 as `schema_violation` (now `stale_status`, vector c18); the edge closure was untested; and two vectors did not
-test what their names said (c10 now runs at an F2 gate; c06 is renamed to what it pins).
+*Reviewed before it was committed:* a review by our own AI agents (three lenses, each finding checked by a separate
+skeptic; until 1 January 2027 this line called it "independent") confirmed eleven defects in the first draft, all fixed
+here: the edge prime path skipped currency; a malformed head could fail a non-currency Rust gate (now unparsed JSON);
+`verify-request` had no currency mode; the Python currency path could raise, and ordered its checks differently from
+Rust and TypeScript; TypeScript reported a cert time beyond 2^53 as `schema_violation` (now `stale_status`, vector c18);
+the edge closure was untested; and two vectors did not test what their names said (c10 now runs at an F2 gate; c06 is
+renamed to what it pins).
 
 *Found on the way:* the Python package checked neither a fresh head's nor a checkpoint's delegate-cert lifetime
 against ADR-002's 92-day ceiling, which Rust and TypeScript always enforced; no vector had such a cert. Fixed in both
@@ -2245,9 +2248,10 @@ directory; a junk first key not locking a log; a forged cosignature not counted;
 a wall-clock registrar and ignores a caller's `now`. `fork_drill.rs` pins key-never-replaced, restore, and
 revoked-delegate refusal in the library. Restoring the old overwrite turns the drill red.
 
-*Reviewed before it was committed:* an independent review (three lenses, each finding checked by a skeptic) confirmed
-thirty findings in the first draft — the read-error and fsync holes above, the first-come key claim on public witnesses,
-the ignored revoked delegates, a public `seed`, and a set of overstated or wrong sentences in these docs — all fixed.
+*Reviewed before it was committed:* a review by our own AI agents (three lenses, each finding checked by a skeptic;
+until 1 January 2027 this line called it "independent") confirmed thirty findings in the first draft — the read-error
+and fsync holes above, the first-come key claim on public witnesses, the ignored revoked delegates, a public `seed`, and
+a set of overstated or wrong sentences in these docs — all fixed.
 
 *Honest limit:* the published directory is a dated copy of the STAGING network (TEST-ROOT), and its registrars run on
 a pinned clock and bind `127.0.0.1`: there is no public, wall-clock registrar feed for an outside witness to poll
@@ -3036,13 +3040,18 @@ They require:
 
 *Status:* ACCEPTED 2026-11-07, building PLAN-M53 step 8.
 
-## D-104 — The first independent adversarial review: what it found, what is fixed, what is next (M53)
+## D-104 — Six AI reviewers on our own code: what they found, what is fixed, what is next (M53)
 
-*Problem:* every security pass so far was done by the author of the code it reviewed. The operator approved an
-independent one on 2026-11-07. Six reviewers each attacked one surface, and a separate skeptic tried to refute each
-finding against the code: the transfer door, the registrar daemon, the core verifier, the divergence between the
-three verifiers, the edge gates, and the registrar engine. 21 findings survived refutation, about 18 of them
-distinct; 3 were refuted.
+*Corrected on 1 January 2027:* this decision was called "The first independent adversarial review", and its first lines
+spoke of "an independent one". That was wrong. The six reviewers and the skeptic were AI agents, and our own AI
+assistant started them. No person from outside the project took part. What they found and what was fixed is as written
+here. It does not replace a review by somebody outside, and there has been none yet.
+
+*Problem:* every security pass so far was done by the author of the code it reviewed. The operator approved one by
+separate AI reviewers on 2026-11-07. Six of them each attacked one surface, and a separate AI skeptic tried to refute
+each finding against the code: the transfer door, the registrar daemon, the core verifier, the divergence between the
+three verifiers, the edge gates, and the registrar engine. 21 findings survived refutation, about 18 of them distinct; 3
+were refuted.
 
 *Fixed, each with a witness that fails without the fix:*
 
@@ -3557,7 +3566,7 @@ always been).
 
 ## D-111 — A distrust cutoff pins the log head at the cutoff (M53 R1)
 
-*Problem:* the first independent review (D-104) found that graduated distrust (D-044) can be walked around by the
+*Problem:* our own AI review of 7 November (D-104) found that graduated distrust (D-044) can be walked around by the
 registrar it is aimed at. A distrusted registrar still holds its log key. It can fork its log, place a new passport
 at a position below its own cutoff, sign a checkpoint of the forked tree, and present the passport against it. Every
 verifier proved inclusion under any checkpoint the registrar's log key signed, then compared the position with the
@@ -3692,7 +3701,7 @@ passes a key.
 
 ## D-113 — A delegation chain names parties that hold passports (PLAN-M53 R2)
 
-*Problem:* the first independent review (D-104) found that a delegation hop's two signatures were checked under keys
+*Problem:* our own AI review of 7 November (D-104) found that a delegation hop's two signatures were checked under keys
 the presentation itself supplied (`chain_keys`). Anyone who could write a passport could also write its chain: make
 up keys for "the owner" and "the desk", sign the hops with them, and present those keys. The chain then proved no
 more than the registrar's word. The code had said since M2 that key resolution was the caller's job, "from the

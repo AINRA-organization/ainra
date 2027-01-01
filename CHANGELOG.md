@@ -21,6 +21,11 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
 - **"Nobody learns that they checked"** left out the list. The check calls nobody, but whoever serves the fresh list
   sees your address and which registrar's list you asked for.
 - **Registrars are not independent companies yet.** There are two, and both are ours.
+- **The review of 7 November 2026 (D-104) was not independent.** We called it "the first independent adversarial
+  review" and "an outside review", here, in the news, in the roadmap and on two release boards. Six AI agents and an
+  AI skeptic did it, started by our own assistant. No person from outside the project took part. Each place says so
+  now, with a dated note where the text is a record. The news also said that 0.8.0 fixed every fault they found. Three
+  came later that month (D-107, D-111, D-113).
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of
@@ -1601,7 +1606,8 @@ Versions 0.10.0 → 0.10.1 in the five packages.
 ## [0.10.0] — 2026-11-17
 
 The release commit; its board is `docs/releases/v0.10.0-board.md`. Published to npm and PyPI from the tag, by the
-release workflow, on the operator's instruction. One change, from the first independent review (D-104):
+release workflow, on the operator's instruction. One change, from our own AI review of 7 November (D-104; called "the
+first independent review" here until 1 January 2027):
 - **a delegation chain names parties that hold passports** (D-113, PLAN-M53 R2): where the directory says a
   registrar binds its chains, every delegator presents its own passport and the keys that signed the hops must be
   theirs (`chain_party_unbound`, the 22nd reason). Every earlier vector keeps its verdict.
@@ -1613,7 +1619,7 @@ Versions 0.9.0 → 0.10.0 in the five packages.
 ### Security — a delegation chain names parties that hold passports (D-113, PLAN-M53 R2)
 
 - A delegation hop's two signatures were checked under keys the presentation supplied, so a chain proved no more than
-  the registrar's word (found by the first independent review, D-104). Where the directory says a registrar binds its
+  the registrar's word (found by our own AI review, D-104). Where the directory says a registrar binds its
   chains (`chains_bound_from_leaf`, keyed on the log position), each delegator must now present its own passport
   (`chain_parties`): same registrar, same checkpoint, in its window, and carrying the key that signed its hop; the last
   hop must be signed by the subject's own key. Otherwise `chain_party_unbound`, a new reason (21 → 22).
@@ -1663,9 +1669,9 @@ Versions 0.8.1 → 0.9.0 in the five packages. Every earlier vector is byte-iden
 
 ### Security — a distrusted registrar can no longer slip work under its own cutoff (D-111, PLAN-M53 R1)
 
-- Found by the independent review of 7 November 2026 (D-104) and published there: a registrar the root distrusts
-  still holds its log key, so it could fork its log, place a new passport below its cutoff and present it against a
-  checkpoint it signed itself. Every verifier accepted it.
+- Found by our own AI review of 7 November 2026 (D-104; "independent" here until 1 January 2027) and published there: a
+  registrar the root distrusts still holds its log key, so it could fork its log, place a new passport below its cutoff
+  and present it against a checkpoint it signed itself. Every verifier accepted it.
 - A distrust cutoff can now carry the log head at the cutoff (`distrust_root` in the signed directory). When it does,
   that registrar's passports, delegation hops, links and transfer receipts are proven against that head and no
   other (`registrar_distrusted` otherwise). The pinned head stands in for the registrar's checkpoint signature, so
@@ -1950,7 +1956,8 @@ down every place they stuck. What changed because of it:
 
 The release commit; its board is `docs/releases/v0.8.0-board.md`. Published to npm and PyPI from the tag, by the
 release workflow, on the operator's instruction. What it carries:
-- the fixes from the first independent adversarial review (D-104), in all three verifiers, the gates and the registrar;
+- the fixes from a review by six AI agents that we started ourselves (D-104), in all three verifiers, the gates and the
+  registrar;
 - a lineage can move between registrars (D-102) and change owner (D-103);
 - a gate's own policy, `denied_by_policy` (D-100);
 - the remote emergency ceremony (D-101);
@@ -1961,7 +1968,10 @@ first delegation grant exceeds its scope ceiling, is now refused everywhere. No 
 request whose body `@ainra/middleware` was not given is refused, so capture the raw body with body-parser's
 `verify` hook. `@ainra/edge` refuses bodies over `maxBodyBytes` (1 MiB by default).
 
-### Security — the first independent adversarial review (D-104)
+### Security — a review by six AI agents (D-104)
+
+*Corrected on 1 January 2027:* this section and the line above called it "the first independent adversarial review". The
+reviewers were AI agents, started by our own assistant, and no person from outside the project took part.
 
 - **Registrar:**
   - The public demo door can no longer revoke, renew or mint under a real passport's name.

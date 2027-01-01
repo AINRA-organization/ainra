@@ -7,8 +7,8 @@ AINRA is security-critical infrastructure: it is a **root of trust**. We treat i
 - **Fail closed, everywhere.** Any ambiguity, any error, any missing signature → reject. A verifier that returns
   `valid` on error, or crashes instead of rejecting, is a critical bug.
 - **Both signatures or invalid · logged-before-valid** are load-bearing invariants, not options.
-- **Adversarial review at every milestone.** Each milestone is put through a multi-agent attack→verify→synthesize
-  review that tries to break its invariants; confirmed findings are fixed before the milestone is called done, and
+- **Adversarial review at every milestone.** Our own AI agents attack each milestone and check each other's
+  findings, to break its invariants; confirmed findings are fixed before the milestone is called done, and
   recorded in `docs/DECISIONS.md` (e.g. the M5 status-list revocation-bypass, the M6 threshold-downgrade, the M7
   reproducibility orphan-laundering, the M8 identical-registrar-keys). If you can defeat an invariant, we want it.
 
