@@ -11,6 +11,8 @@
 //                      directory epoch's date, all as the record states them
 //   verdicts           vendor/ainra-sdk.js in this tab, against the published directory and roots, at the record's time
 
+import { todayWords } from "./check-day.mjs";
+
 const fromB64u = (s) => { const b = s.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(b.padEnd(Math.ceil(b.length / 4) * 4, "=")), (c) => c.charCodeAt(0)); };
 const toB64u = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
@@ -59,7 +61,9 @@ export async function loadRecord(base, step) {
   const now = registry.generated_window?.verified_at;
   if (!Number.isInteger(now)) throw new Error("the record does not state its time");
   step("verifier", null, 84, true);
-  return { index, roots, directory, epochs, registry, published, lists, verifier, now };
+  // For a check with today's clock: the longest limit the Standard has (F3, 24 hours), since the lists here are a copy.
+  let day = null; const dayVerifier = () => (day ||= sdk.Verifier.fromDirectoryB64(directory, roots.root_ed25519, roots.root_slh, "F3"));
+  return { index, roots, directory, epochs, registry, published, lists, verifier, dayVerifier, now };
 }
 
 // What the verifier is handed for one passport: its record and its registrar's signed status list, nothing else.
@@ -72,11 +76,18 @@ function bundle(rec, st) {
     ...(rec.chain_parties?.length ? { chain_parties: rec.chain_parties } : {}),           // a chain its registrar bound (D-113)
   };
 }
-// One real check. Returns the verifier's own answer and how long it took here.
-export function runCheck(R, rec, list) {
+// One real check, at the record's own time unless another is given. Returns the verifier's own answer and how long it took.
+export function runCheck(R, rec, list, { now = R.now, verifier = R.verifier } = {}) {
   const t0 = performance.now(); let v;
-  try { v = R.verifier.verify(bundle(rec, list), R.now); } catch (e) { console.warn("the verifier threw:", e); v = { verdict: "invalid", reason: "error" }; }
+  try { v = verifier.verify(bundle(rec, list), now); } catch (e) { console.warn("the verifier threw:", e); v = { verdict: "invalid", reason: "error" }; }
   return { ok: v.verdict === "valid", reason: v.verdict === "valid" ? null : (v.reason || "refused"), ms: performance.now() - t0 };
+}
+
+/** The same check with another clock, and what it answered in words. The list here is a copy, so it is held to 24 hours. */
+export function checkToday(R, rec, list, now) {
+  const res = runCheck(R, rec, list, { now, verifier: R.dayVerifier() });
+  const means = { revoked: "its registrar has switched it off", expired: "the passport has expired" }[res.reason];
+  return { res, words: todayWords({ valid: res.ok, reason: res.reason, now, issuedAt: list.issued_at, freshness: "F3", means }) };
 }
 
 // ---------- the world's parts, from the record ----------

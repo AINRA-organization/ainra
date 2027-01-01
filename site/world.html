@@ -72,7 +72,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)window.ainraCarrie
   <h2>What you see&nbsp;here</h2>
   <p><b>Everything here comes from the public record</b> of the test network. Each globe of dots is the signed status list of one registrar. It has 4,096 dots, one for each bit, counted from the top. A passport’s dot is full while the passport is in service and hollow once its registrar has switched it off. The small grey dots aren’t in use yet.</p>
   <p><b>The ring around each globe is that registrar’s log,</b> with its entries in order. Each passport is a moon next to its entry, and a hollow moon has been switched off. All the entries are hashed into one signed head. To prove that a passport is in the log, you need only a few hashes.</p>
-  <p><b>You are the verifier.</b> Your browser has loaded the directory and checked it against the root’s two keys. Each blue thread is a real check of one passport, done here in this tab without contacting anybody.</p>
+  <p><b>You are the verifier.</b> Your browser has loaded the directory and checked it against the root’s two keys. Each blue thread is a real check of one passport, done here in this tab without contacting anybody. It is a check for the moment the record was made. In a passport’s details you can run it with today’s clock too.</p>
   <p><b>The timeline replays the record</b> with the dates that are in it. Until 23 November 2026 the test network kept a fixed test date, so its early entries share two days in April.</p>
   <p><b>We made up the picture itself:</b> where things sit, how they move and the light on them. The map holds still when you choose something.</p>
   <p class="about__links"><a href="https://github.com/AINRA-organization/ainra/blob/main/kits/witness/README.md">Run a witness</a><a href="https://github.com/AINRA-organization/ainra/blob/main/kits/registrar/README.md">Become a registrar</a><a href="net/registry.json">The record itself</a></p>
@@ -82,7 +82,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)window.ainraCarrie
 
 <aside class="feed closed" id="feed" aria-label="Checks in this tab">
   <dl class="stats" id="stats">
-    <div><dt>In service</dt><dd id="stIn">…</dd></div>
+    <div><dt id="stInK">In service</dt><dd id="stIn">…</dd></div>
     <div><dt>Switched off</dt><dd id="stOff">…</dd></div>
     <div><dt>One check</dt><dd id="stMs">…</dd></div>
   </dl>
@@ -115,12 +115,14 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)window.ainraCarrie
   <div class="copyf" id="shCopy" hidden><code id="shCopyTxt"></code><button class="copyf__b" id="shCopyBtn" type="button" aria-label="Copy the passport's name"><span class="swap" id="shCopyIc"></span></button><span class="sr" id="shCopyLive" role="status" aria-live="polite"></span></div>
   <div class="sheet__b">
     <button class="act" id="shCheck" type="button" hidden data-state="idle">
-      <span class="act__s" data-s="idle"><span data-icon="shield"></span>Check this passport now</span>
+      <span class="act__s" data-s="idle"><span data-icon="shield"></span>Check this passport</span>
       <span class="act__s" data-s="busy" aria-hidden="true"><i class="spin"></i>Checking in this tab…</span>
       <span class="act__s" data-s="done" aria-hidden="true"><span id="actIc"></span><span id="actTxt"></span></span>
     </button>
+    <button class="btn" id="shToday" type="button" hidden>Check with today’s clock</button>
     <button class="btn" id="shFocus" type="button" data-icon="pin">Fly to it</button>
   </div>
+  <span class="sr" id="todayLive" role="status" aria-live="polite"></span>
   <span class="sr" id="actLive" role="status" aria-live="polite"></span>
   </div>
 </aside>

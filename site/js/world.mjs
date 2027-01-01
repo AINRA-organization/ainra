@@ -10,7 +10,8 @@
 // shows its answer at once.
 
 import { icon } from "./icons.mjs";
-import { loadRecord, buildWorld, runCheck, short } from "./world-data.mjs";
+import { loadRecord, buildWorld, runCheck, checkToday, short } from "./world-data.mjs";
+import { nowSeconds, recordDay, utc } from "./check-day.mjs";
 import { createEngine, perspective, lookAt, mul4 } from "./world-gl.mjs";
 
 const $ = (s) => document.querySelector(s);
@@ -205,6 +206,7 @@ function sayNow() {
 }
 function stats() {
   const ps = W.parts.filter((n) => n.kind === "passport" && n.shown && !W.byId[n.reg].dim);
+  $("#stInK").textContent = live() ? `In service, ${dayText(R.now, true)}` : "In service";       // which day the number is of
   $("#stIn").textContent = String(ps.filter((n) => !n.off).length); $("#stOff").textContent = String(ps.filter((n) => n.off).length);
   const s = [...times].sort((a, b) => a - b); $("#stMs").textContent = s.length ? msText(s[Math.floor(s.length / 2)]) : "…";
 }
@@ -496,7 +498,7 @@ function fillSheet(n, keepAction) {
   const V = $("#shV"); V.textContent = ""; const pp = n.kind === "passport";
   if (pp) {
     const d = document.createElement("div");
-    if (n.verdict) { const ok = n.verdict === "valid"; d.className = `verdict${ok ? "" : " no"}`; d.innerHTML = icon(ok ? "valid" : "revoked") + "<span></span>"; d.lastChild.textContent = ok ? "Valid. Checked in this tab by the shipped verifier, against the published directory." : n.verdict === "revoked" ? "Switched off. Its registrar set its status bit, so every verifier that checks refuses it." : `Refused: ${n.verdict}.`; }
+    if (n.verdict) { const ok = n.verdict === "valid"; d.className = `verdict${ok ? "" : " no"}`; d.innerHTML = icon(ok ? "valid" : "revoked") + "<span></span>"; d.lastChild.textContent = ok ? `Valid. ${recordDay(R.now, R.registry.clock === "wall", true)}` : n.verdict === "revoked" ? "Switched off. Its registrar set its status bit, so every verifier that checks refuses it." : `Refused: ${n.verdict}.`; }
     else { d.className = "verdict"; d.innerHTML = "<span></span>"; d.lastChild.textContent = live() ? "Not checked in this tab yet." : "Checks run on the record as it stands now. Move the timeline to the end."; }
     V.append(d);
     const path = W.pathOf(n), r = W.byId[n.reg], ol = $("#shSteps"); ol.textContent = "";
@@ -508,7 +510,7 @@ function fillSheet(n, keepAction) {
     li(`Bit ${n.rec.status_idx} of the signed status list`, r.bitsFinal[n.rec.status_idx] ? "set: switched off" : "clear: in service");
     $("#shCopyTxt").textContent = n.rec.sub;
   }
-  $("#shProof").hidden = !pp; $("#shCopy").hidden = !pp; act.hidden = !pp; $("#shFocus").hidden = n.kind === "bit";
+  $("#shProof").hidden = !pp; $("#shCopy").hidden = !pp; act.hidden = !pp; $("#shToday").hidden = !pp; $("#shFocus").hidden = n.kind === "bit";
   if (pp && !keepAction) setAct("idle");
 }
 function select(n) { sel = n; fillSheet(n); openSheet(); if (n.kind === "passport" && live() && !n.verdict) check(n); }
@@ -517,6 +519,14 @@ function focusOn(n) {
   flyTo(r ? r.centre : n.pos, n.kind === "root" ? 560 : n.kind === "you" ? 900 : r ? fit(r.ringR) : 560, { yaw: r ? 0.16 : undefined, pitch: 0.32 });   // a registrar and its whole ring, from the front
 }
 $("#sheetX").addEventListener("click", () => closeSheet());
+// The same check with this device's clock. It changes nothing on the map: the map shows the record.
+$("#shToday").addEventListener("click", () => {
+  if (!sel || sel.kind !== "passport") return;
+  const { res, words } = checkToday(R, sel.rec, W.byId[sel.reg].list, nowSeconds());
+  let d = $("#shDay"); if (!d) { d = document.createElement("div"); d.id = "shDay"; $("#shV").append(d); }
+  d.className = `verdict${res.ok ? "" : " no"}`; d.innerHTML = icon(res.ok ? "valid" : "revoked") + "<span></span>"; d.lastChild.textContent = words;
+  $("#todayLive").textContent = words; $("#sheetIn").scrollTo({ top: 0, behavior: RM.matches ? "auto" : "smooth" });
+});
 $("#shFocus").addEventListener("click", () => sel && focusOn(sel));
 let actT = 0;
 act.addEventListener("click", () => {
@@ -605,7 +615,7 @@ function toggleList(on) {
   if (!listOpen) return; closeSheet(); if (!live()) applyStep(W.events.length, true);
   const body = $("#listBody"); body.textContent = ""; const run = ++listRun, ps = W.parts.filter((n) => n.kind === "passport");
   const rows = ps.map((n) => { const tr = document.createElement("tr"); tr.innerHTML = eng ? "<td><button type='button'></button></td><td>checking…</td><td></td><td></td><td></td><td></td>" : "<td><span></span></td><td>checking…</td><td></td><td></td><td></td><td></td>"; const c = tr.children; c[0].firstChild.textContent = short(n.rec.sub); if (eng) c[0].firstChild.addEventListener("click", () => choose(n)); c[2].textContent = n.reg; c[3].textContent = n.rec.operator; c[4].textContent = `${n.rec.leaf_index} of ${n.rec.checkpoint_size}`; c[5].textContent = `${n.rec.status_idx}`; body.append(tr); return tr; });
-  let i = 0; const next = () => { if (run !== listRun || !listOpen || i >= ps.length) { if (i >= ps.length) $("#listNote").textContent = `${eng ? "" : NO_GL + " "}${ps.length} passports checked in this tab by the verifier the site ships: ${ps.filter((n) => n.verdict === "valid").length} valid, ${ps.filter((n) => n.verdict && n.verdict !== "valid").length} refused.`; return; }
+  let i = 0; const next = () => { if (run !== listRun || !listOpen || i >= ps.length) { if (i >= ps.length) $("#listNote").textContent = `${eng ? "" : NO_GL + " "}${ps.length} passports checked in this tab by the verifier the site ships, for ${utc(R.now)}, when this record was made: ${ps.filter((n) => n.verdict === "valid").length} valid, ${ps.filter((n) => n.verdict && n.verdict !== "valid").length} refused.`; return; }
     const n = ps[i], res = runCheck(R, n.rec, W.byId[n.reg].list); n.verdict = res.ok ? "valid" : res.reason; times.push(res.ms);
     rows[i].children[1].innerHTML = `<span class="tag${res.ok ? "" : " no"}">${icon(res.ok ? "valid" : "revoked")}<span></span></span>`; rows[i].children[1].querySelector("span span").textContent = `${res.ok ? "valid" : res.reason === "revoked" ? "switched off" : res.reason}${innerWidth < 620 ? "" : `, ${msText(res.ms)}`}`; i++; setTimeout(next, 0); };
   $("#listNote").textContent = `${eng ? "" : NO_GL + " "}Checking each passport in this tab…`; setTimeout(next, 30);

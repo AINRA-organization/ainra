@@ -521,6 +521,8 @@ site-check:
 	node tools/record-stamp.mjs --check
 	node tools/nobreak.mjs --check
 	node tools/page-dates.mjs --check
+	node tools/check-day.mjs
+	node tools/check-day.mjs --drill
 	node tools/news.mjs --check
 	node tools/news.mjs --drill
 	node tools/security-txt.mjs

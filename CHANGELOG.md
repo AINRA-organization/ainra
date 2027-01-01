@@ -14,6 +14,10 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 We read our own pages as a stranger would and checked 54 claims. These were wrong or said too much:
 
+- **The Verify page said that a passport "still counts".** It had checked for the moment the record was made. Verify,
+  Network and World name that day beside the verdict now and have a second button that checks with today's clock. It
+  refuses once the list in the record is more than 24 hours old. `node tools/check-day.mjs` holds it, and
+  `make site-check` runs it.
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of

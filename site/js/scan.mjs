@@ -6,6 +6,7 @@
 import { conformance, verdictEvent, serializeVerdictEvent, verifyDirectory } from "../vendor/ainra-sdk.js";
 const { runVector } = conformance;
 import { fetchT, why, sharedJSON } from "./net.mjs";
+import { at, nowSeconds, recordDay, todayWords } from "./check-day.mjs";
 
 const qs = new URLSearchParams(location.search);
 const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content?.trim();
@@ -15,7 +16,9 @@ const CONTRACT = (qs.get("net") || meta("ainra-contract") || (onLocal ? "http://
 const $ = (s) => document.querySelector(s);
 const enc = (u) => btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const dec = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
-let REG = null, NOW = 0, ROWS = [];
+let REG = null, NOW = 0, ROWS = [];   // NOW: the time the record was made
+// Reasons a passport of the record can be refused for by today's clock, other than an old list.
+const MEANS = { revoked: "its registrar has revoked it", expired: "the passport has expired", chain_expired: "authority was passed on for longer than its giver had it", not_yet_valid: "the passport isn’t valid yet" };
 // The registrar's whole accreditation, as the directory states it: both keys, and the distrust cutoff and the leaf
 // from which delegation chains are bound (D-113) when present. Without the last, a bound chain is not checked.
 const anchorOf = (a) => ({ issuer_key: a.issuer_key, log_root_key: a.log_root_key, ...(a.distrust_from_leaf != null ? { distrust_from_leaf: a.distrust_from_leaf } : {}), ...(a.distrust_root ? { distrust_root: a.distrust_root } : {}), ...(a.chains_bound_from_leaf != null ? { chains_bound_from_leaf: a.chains_bound_from_leaf } : {}) });
@@ -143,7 +146,7 @@ function render(rows, searching = false) {
     row.innerHTML = `<div class="s-main"><div class="s-name">${rec.sub}</div><div class="s-meta">${rec.tier}, ${rec.auth_class}, ${rec.registrar}${rec.hops?.length ? ", delegated" : ""}</div></div>
       <span class="s-chip ${rec.revoked ? "no" : "ok"}">${rec.revoked ? "REVOKED" : "ACTIVE"}</span>
       <button class="s-verify" type="button">Verify ↧</button>`;
-    const detail = document.createElement("div"); detail.className = "s-detail"; detail.hidden = true;
+    const detail = document.createElement("div"); detail.className = "s-detail"; detail.hidden = true; detail.setAttribute("aria-live", "polite");
     row.querySelector(".s-verify").addEventListener("click", () => { if (!detail.hidden) { detail.hidden = true; return; } verifyRow(rec, R, detail); });
     wrap.appendChild(row); wrap.appendChild(detail); t.appendChild(wrap);
   }
@@ -155,15 +158,18 @@ function render(rows, searching = false) {
   }
 }
 
-function verifyRow(rec, R, detail, btn) {
-  detail.hidden = false;
-  if (btn) { btn.setAttribute("aria-expanded", "true"); btn.textContent = "Hide ↥"; } detail.innerHTML = `<div class="s-verd pend">Running the verifier in your browser…</div>`;
+// today: check with this device's clock. Otherwise the check is for the time the record was made, and says so.
+function verifyRow(rec, R, detail, today = false) {
+  detail.hidden = false; const refocus = detail.contains(document.activeElement); detail.innerHTML = `<div class="s-verd pend">Running the verifier in your browser…</div>`;
   setTimeout(() => {
-    const wire = toWire(rec, R);
+    const wire = toWire(rec, R), now = today ? nowSeconds() : NOW;
+    wire.presentation = at(wire.presentation, now);
     let v; try { v = runVector(wire); } catch (e) { detail.innerHTML = `<div class="s-verd no">ERROR: ${e.message}</div>`; return; }
     const ok = v.verdict === "valid";
-    let ev = ""; try { ev = serializeVerdictEvent(verdictEvent(wire.presentation, v, NOW)); } catch {}
+    let ev = ""; try { ev = serializeVerdictEvent(verdictEvent(wire.presentation, v, now)); } catch {}
     detail.innerHTML = `<div class="s-verd ${ok ? "ok" : "no"}">${ok ? "VALID" : "INVALID: " + (v.reason || "")}</div>
+      <p class="s-day">${today ? todayWords({ valid: ok, reason: v.reason, now, issuedAt: wire.presentation.status_issued_at, freshness: wire.presentation.freshness, means: MEANS[v.reason] }) : recordDay(NOW, REG.clock === "wall", ok)}</p>
+      <div class="cta-row"><button class="btn btn-ghost s-today" type="button">${today ? "Check for the day of the record" : "Check with today’s clock"}</button></div>
       <div class="s-fields">
         <div><span>AINRA Number</span>did:ainra:${rec.sub.replace(/^ainra:/, "").replace(/@.*/, "")}</div>
         <div><span>Version</span>${rec.version}</div>
@@ -171,7 +177,10 @@ function verifyRow(rec, R, detail, btn) {
         <div><span>Checkpoint</span>height ${rec.checkpoint_size}, root ${String(rec.checkpoint_root).slice(0, 18)}…</div>
       </div>
       ${ev ? `<div class="s-event">${ev}</div>` : ""}
-      <div class="s-note">This tab worked out the proof that the passport is in the log again by itself.</div>`;
+      ${ok ? `<div class="s-note">This tab worked out the proof that the passport is in the log again by itself.</div>` : ""}`;
+    const other = detail.querySelector(".s-today");
+    other.addEventListener("click", () => verifyRow(rec, R, detail, !today));
+    if (refocus) other.focus({ preventScroll: true });   // the button that was pressed is gone: its place keeps the focus
   }, 120);
 }
 

@@ -87,6 +87,7 @@
 .verdict #big.ok::before{display:block;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 8.5l3.5 3.5 7.5-8' fill='none' stroke='%231A6B4E' stroke-width='2'/%3E%3C/svg%3E") center/16px no-repeat}
 .verdict #big.no::before{display:block;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' fill='none' stroke='%230B1220' stroke-width='2'/%3E%3C/svg%3E") center/16px no-repeat}
 .verdict #reason b{font-weight:700}
+.v-day{grid-column:1/-1;margin-top:var(--s2);font-size:var(--fs-small);line-height:1.5;color:var(--ink-soft);max-width:var(--measure)}
 .verdict #steps:empty{display:none}
 .dstep{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
 .dstep .i{display:grid;place-items:center;width:16px;height:16px;margin-top:3px;border:1px solid var(--rule-strong);border-radius:var(--r-ctl);font-family:var(--mono);font-size:10px;line-height:1;font-weight:700;color:var(--muted)}
@@ -337,6 +338,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <div class="pf" id="pfields"></div>
         <div class="cta-row run">
           <button class="btn btn-ink" id="verifyBtn" type="button"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>Verify in my browser</button>
+          <button class="btn btn-ghost" id="todayBtn" type="button">Check with today’s clock</button>
           <button class="btn btn-ghost" id="resetBtn" type="button" hidden>↺ Undo the forgery</button>
         </div>
         <details class="try-own">
@@ -362,6 +364,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <div class="verdict-top" role="status" aria-live="polite" aria-atomic="true">
           <div class="big pend" id="big">…</div>
           <div class="reason" id="reason">Choose a passport and press the button.</div>
+          <p class="v-day" id="day" hidden></p>
         </div>
         <div class="dsteps" id="steps"></div>
         <div class="provenance" id="prov"></div>
@@ -656,6 +659,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
 // whole corpus through this exact artifact in a headless browser and requires 1221/1221 agreement with the core.
 // If WebAssembly cannot load, the page falls back to the JavaScript mirror and SAYS SO in the provenance line;
 // it never quietly answers with a different implementation than the one it claims.
+import { at, nowSeconds, recordDay, todayWords } from "./js/check-day.mjs";
 let ENGINE = null;
 const $=(s)=>document.querySelector(s);
 function showLoadError(msg){ const d=$("#demo"); if(d) d.style.display="none"; const n=$("#noscript-note"); if(n){ n.style.display="block"; n.textContent=msg+" You can also download the reference CLI further up, which needs only node. It’s a separate and simpler program."; } }
@@ -677,7 +681,7 @@ const REASONS={
 const escapeHtml=(t)=>String(t).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc=(u)=>btoa(String.fromCharCode(...u)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const b64u=(s)=>{s=s.replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";const b=atob(s);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
-let REG=null, NOW=0, ROWS=[], sel=null, tamper=new Set();
+let REG=null, NOW=0, ROWS=[], sel=null, tamper=new Set();   // NOW: the time the record was made
 // The registrar's whole accreditation, as the directory states it: both keys, and the distrust cutoff and the leaf
 // from which delegation chains are bound (D-113) when present. Without the last, a bound chain is not checked.
 const anchorOf = (a) => ({ issuer_key: a.issuer_key, log_root_key: a.log_root_key, ...(a.distrust_from_leaf != null ? { distrust_from_leaf: a.distrust_from_leaf } : {}), ...(a.distrust_root ? { distrust_root: a.distrust_root } : {}), ...(a.chains_bound_from_leaf != null ? { chains_bound_from_leaf: a.chains_bound_from_leaf } : {}) });
@@ -703,6 +707,7 @@ function forge(wire){
   if(tamper.has("proof")){ p.inclusion_proof=[enc(new Uint8Array(32))]; }
   return wire;
 }
+function sayDay(t){ const d=$("#day"); d.textContent=t; d.hidden=!t; }
 async function loadEngine(){
   // Preferred: the real core. `verify` takes the bundle, the directory, and OUR clock — the verifier's time, never
   // the presenter's — and returns the one canonical verdict event every AINRA surface emits.
@@ -721,7 +726,7 @@ async function loadEngine(){
       // Both engines therefore verify for the SAME audience — this page used to hand the WASM engine nothing and
       // the JS engine whatever the pasted bundle claimed, so the two disagreed the moment an instance credential
       // was involved: one refused it, the other let the presenter name the verifier.
-      verify:(pres,anchors,now,aud)=>{ const v=s.conformance.runVector({name:"",expect:{},anchors,presentation:{...pres,audience:aud}});
+      verify:(pres,anchors,now,aud)=>{ const v=s.conformance.runVector({name:"",expect:{},anchors,presentation:{...at(pres,now),audience:aud}});
                                    return { verdict:v.verdict, reason:v.reason, event:null }; } };
   }catch(e){ return null; }
 }
@@ -741,13 +746,15 @@ const CHECKS=STEP_LABELS.reduce((n,s)=>n+s[2],0);
 const REASON_STEP={name_malformed:0,schema_violation:0,unknown_registrar:1,not_yet_valid:2,expired:2,sig_invalid:3,alg_downgrade:3,ceiling_exceeded:4,chain_widening:4,chain_expired:4,revoked:5,mandate_revoked:5,stale_status:5,not_logged:6,checkpoint_invalid:6};
 function renderFields(rec){
   const rows=[["name",rec.sub],["tier",rec.tier],["authority",rec.auth_class],["registrar",rec.registrar],
-    ["standing", rec.revoked?'<span class="chip no">REVOKED</span>':'<span class="chip ok">ACTIVE</span>'],
+    ["in the record", rec.revoked?'<span class="chip no">REVOKED</span>':'<span class="chip ok">ACTIVE</span>'],
     ["logged","leaf "+String(rec.checkpoint_root||"").slice(0,14)+"…"]];
   $("#pfields").innerHTML=rows.map(([k,v])=>`<span>${k}</span><span>${v}</span>`).join("");
 }
-async function verify(){
+// today: check with this device's clock. Otherwise the check is for the time the record was made, and says so.
+async function verify(today=false){
   if(!sel && !pasted) return;
-  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="Running the verifier…";
+  const now = today ? nowSeconds() : NOW;
+  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="Running the verifier…"; sayDay("");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); // paint the pending state, then go — no manufactured lag
   const wire = pasted ? {presentation:pasted.pres, anchors:pasted.anchors} : forge(toWire(sel.rec, sel.R));
   const rec = pasted ? {} : sel.rec;
@@ -756,7 +763,7 @@ async function verify(){
   // stays blank, and a holder-bound instance credential is refused by both engines alike, which is the correct
   // answer: a verifier that has not said who it is cannot be the audience of anything.
   const AUD = ($("#aud")?.value || "").trim();
-  try{ v=ENGINE.verify(wire.presentation, wire.anchors, NOW, AUD); }
+  try{ v=ENGINE.verify(at(wire.presentation, now), wire.anchors, now, AUD); }
   catch(e){
     $("#big").textContent="ERROR"; $("#big").className="big no";
     $("#reason").innerHTML="Something in this demo broke. That says nothing about the passport.";
@@ -767,8 +774,10 @@ async function verify(){
   const inst=!!(wire.presentation&&wire.presentation.instance);       // a running copy's credential rides along
   const at10=!ok&&String(v.reason||"").startsWith("instance_");      // refused at step 10: the nine above all passed
   $("#big").textContent=ok?"VALID":"INVALID"; $("#big").className="big "+(ok?"ok":"no");
-  $("#reason").innerHTML=ok?`All ${CHECKS} checks passed, so this passport is genuine and still counts.${inst?` The check of ${STEP10} passed too.`:""}`:
+  $("#reason").innerHTML=ok?`All ${CHECKS} checks passed, so this passport ${today?"is":"was"} genuine and in service.${inst?` The check of ${STEP10} passed too.`:""}`:
     `<b>${v.reason}</b>: ${REASONS[v.reason]||""}${at10?`. All ${CHECKS} checks before it passed, and this came from ${STEP10}`:""}`;
+  const p=wire.presentation;
+  sayDay(today ? todayWords({valid:ok, reason:v.reason, now, issuedAt:p.status_issued_at, freshness:p.freshness, means:REASONS[v.reason]}) : recordDay(NOW, REG.clock==="wall", ok));
   const failStep = ok||at10?99:(REASON_STEP[v.reason]??6);
   $("#steps").innerHTML=STEP_LABELS.map(([id,label],i)=>{
     const state = i<failStep?"ok":(i===failStep?"no":"pend");
@@ -813,7 +822,7 @@ function select(sub){
   const row=ROWS.find(r=>r.rec.sub===sub); sel=row; tamper.clear(); pasted=null; $("#pasteClear").hidden=true;
   document.querySelectorAll(".tbtn").forEach(b=>b.setAttribute("aria-pressed","false"));
   renderFields(row.rec);
-  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="Press the button to check it."; $("#steps").innerHTML=""; $("#prov").innerHTML=""; $("#resetBtn").hidden=true;
+  $("#big").textContent="…"; $("#big").className="big pend"; $("#reason").textContent="Press the button to check it."; sayDay(""); $("#steps").innerHTML=""; $("#prov").innerHTML=""; $("#resetBtn").hidden=true;
 }
 async function boot(){
   if(!$("#demo")) return;
@@ -837,6 +846,7 @@ async function boot(){
   // after a run the reader sees its verdict: on a narrow screen or a short window it can be out of view
   const seeVerdict=()=>{const v=document.querySelector(".verdict-top"); if(!v) return; const r=v.getBoundingClientRect(); if(r.top<70||r.bottom>innerHeight) v.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});};
   $("#verifyBtn").addEventListener("click",()=>{verify(); seeVerdict();});
+  $("#todayBtn").addEventListener("click",()=>{verify(true); seeVerdict();});
   $("#resetBtn").addEventListener("click",()=>{select(sel.rec.sub);});
   $("#pasteBtn").addEventListener("click",verifyPasted);
   $("#pasteClear").addEventListener("click",clearPasted);
