@@ -18,6 +18,8 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
   Network and World name that day beside the verdict now and have a second button that checks with today's clock. It
   refuses once the list in the record is more than 24 hours old. `node tools/check-day.mjs` holds it, and
   `make site-check` runs it.
+- **"Nobody learns that they checked"** left out the list. The check calls nobody, but whoever serves the fresh list
+  sees your address and which registrar's list you asked for.
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of

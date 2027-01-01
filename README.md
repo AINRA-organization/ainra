@@ -11,7 +11,7 @@ the [roadmap](ROADMAP.md) and the [governance](GOVERNANCE.md).
 
 With AINRA, an AI agent carries a passport. It says who is behind the agent and what it may do, and you can see whether it
 is still trusted. A company buys the passport from a registrar. Anyone can check it on their own machine, in about five
-lines of code and without going online, and we never learn that they did.
+lines of code and without going online, and the check reports to nobody.
 
 Registrars issue the passports. Each of them writes what it issues into a public log and can revoke it. One shared root
 stands above them and has four jobs, **accredit, anchor, revoke and log**, and no others. It issues no passports and gives
