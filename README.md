@@ -19,7 +19,8 @@ no scores. You get facts about an agent, and you decide whether to let that agen
 
 Checking is free. Registrars will be companies of their own that sell passports and keep what they earn. There are two
 today, and both are ours, because this is a test network. They will pay the root a flat
-accreditation fee and at most 10 cents per agent per year, and that fee can only stay or fall. Grants help at the start
+accreditation fee and at most 10 cents per agent per year, and that fee can only stay or fall. We have applied for
+grants to cover the start and haven't received one. The root is going to be a non-profit, and it isn't registered yet
 ([who pays, who earns](https://ainra.org/foundation.html#economics)). Nothing is charged before the real root exists.
 **Today AINRA is a test network under a test root.** The real root will be made in a public ceremony that hasn't happened
 yet.

@@ -10,8 +10,9 @@ next step. The steps are tracked in [PLAN-M54](PLAN-M54.md).
 the way the card networks are global payment networks. There, banks issue and shops accept, and the network is the
 rulebook that lets a card from any bank work at any shop; the network itself issues no cards. Here, registrars issue
 passports and any service verifies them, and the root issues none: it accredits, anchors, revokes and logs. Where the
-comparison stops is the form, which is why the form is named last: no fee on a check, no shareholders, a non-profit
-home, so that no issuer has to join a competitor's network. Today it is a test network with no outside witness yet;
+comparison stops is the form, which is why the form is named last: no fee on a check, no shareholders, and in
+time a non-profit home that isn't registered yet, so that no issuer has to join a competitor's network.
+Today it is a test network with no outside witness yet;
 the habits below are how it becomes the other kind.
 
 ## Five systems, five lessons

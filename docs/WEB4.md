@@ -8,7 +8,7 @@ documents it is written **Web 4.0**; the two spellings mean the same here.
 
 AINRA is the identity layer of the internet for AI agents: a global network for Web4, in which registrars issue
 passports and anyone checks them offline. It is the one shared root that era needs, the way the internet shares one
-root for its names. Non-profit, open standard.
+root for its names. The standard is open, and the root is going to be a non-profit; it isn't registered yet.
 
 ## Where the word stops
 
