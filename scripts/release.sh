@@ -48,7 +48,7 @@ node tools/release-attest.mjs "$DIST" "$VERSION"
 # 6. The signable checksum manifest over every artifact (incl. provenance + SBOM; the .sig + verify materials are added after).
 ( cd "$DIST" && sha256sum -- * > SHA256SUMS )
 
-# 7. Sign SHA256SUMS with the release key (SSH Ed25519, ssh-keygen -Y) when available — the private key is offline and
+# 7. Sign SHA256SUMS with the release key (SSH Ed25519, ssh-keygen -Y) when available — the private key is
 #    gitignored (.release-key/); set AINRA_RELEASE_KEY to its path. Signing SHA256SUMS transitively signs every artifact
 #    (the manifest covers their hashes). The verifier needs only release/allowed_signers (committed, published on the site).
 RELEASE_KEY="${AINRA_RELEASE_KEY:-.release-key/ainra-release}"
@@ -57,7 +57,7 @@ if [ -f "$RELEASE_KEY" ]; then
   ssh-keygen -Y sign -f "$RELEASE_KEY" -n file "$DIST/SHA256SUMS" >/dev/null 2>&1 \
     && echo "== signed: dist/SHA256SUMS.sig (SSH Ed25519 · principal release@ainra.org) =="
 else
-  echo "== SHA256SUMS.sig NOT written — release key absent (offline by policy). Sign on the airgapped host: =="
+  echo "== SHA256SUMS.sig NOT written — release key absent. Sign where the key is: =="
   echo "     ssh-keygen -Y sign -f <release-key> -n file dist/SHA256SUMS"
 fi
 
@@ -65,7 +65,7 @@ echo
 echo "== dist/ =="; ls -la "$DIST" | sed 's/^/   /'
 echo
 echo "Next (the human):"
-echo "  1. If unsigned above, sign SHA256SUMS offline with the release key (fingerprint in release/allowed_signers)."
+echo "  1. If unsigned above, sign SHA256SUMS with the release key (fingerprint in release/allowed_signers)."
 echo "  2. Tag the release:    git tag -s ${VERSION} -m \"AINRA ${VERSION}\"   (see RELEASING.md — pinned tag targets)"
 echo "  3. Publish dist/* (incl. SHA256SUMS.sig, allowed_signers, provenance.json, sbom.json) to the GitHub release."
 echo "  A downloader verifies per RELEASE-VERIFY.md: the signature, then provenance, then rebuild byte-for-byte."

@@ -24,11 +24,11 @@ prevent.
 | Static analysis | yes | CodeQL (Rust + TS + Python), clippy `-D warnings`, `make s7`, `make license` |
 | Dynamic analysis / memory safety | yes | cargo-fuzz targets + ClusterFuzzLite; Miri on the parsing paths; Rust throughout the verify path |
 | Crypto: published, standard algorithms | yes | Ed25519, ML-DSA-65, SLH-DSA-SHA2-128s, SHA-256, RFC 6962 — from established libraries, not all of them audited by an outsider; the RSA check in the TypeScript SDK is our own code (D-112) |
-| Crypto: no hard-coded credentials | yes | `make gitleaks` over full history; release key offline by policy (D-042) |
+| Crypto: no hard-coded credentials | yes | `make gitleaks` over full history; the release key is in neither the repository nor CI (D-042) |
 | Delivery against MITM | yes | signed releases, byte-reproducible vectors and samples, `make repro` / `verify-mirror` |
 | Fix vulnerabilities promptly / publicly | yes | `CHANGELOG.md` states the policy: fixed security bugs are publicly owned |
 | Two-factor for maintainers | maintainer to confirm | required for publishing |
-| Signed releases | yes | offline SSH Ed25519 signatures, key never in CI (D-042) |
+| Signed releases | yes | SSH Ed25519 signatures, key never in CI (D-042) |
 
 **Gold requires multiple unaffiliated maintainers.** AINRA has one, and saying otherwise would be a lie on a form
 about trustworthiness. Answer honestly; target Passing, and let Silver follow the second maintainer rather than

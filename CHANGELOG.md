@@ -26,6 +26,8 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
   AI skeptic did it, started by our own assistant. No person from outside the project took part. Each place says so
   now, with a dated note where the text is a record. The news also said that 0.8.0 fixed every fault they found. Three
   came later that month (D-107, D-111, D-113).
+- **The release key is not "offline".** It has never been in the repository or in CI. The Foundation page,
+  the docs, `RELEASE-VERIFY.md`, `MAINTAINERS.md`, `GOVERNANCE.md`, `docs/SUCCESSION.md` and D-042 say that now.
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of
@@ -2848,7 +2850,8 @@ custodians, ≥3 external verifiers, and a 14-day 3-region soak. The machinery f
 - **Supply-chain trust for our own releases (D-042).** `make release` writes `dist/` — the reference CLI, the CC0
   corpus, a reproducibility `MANIFEST.sha256`, a **SLSA-style `provenance.json`** (source commit, toolchain, artifact
   digests) and a **CycloneDX `sbom.json`** (every locked crate + Node dep with its `purl`) — and signs `SHA256SUMS`
-  with an **offline SSH Ed25519 key** (`ssh-keygen -Y`): tiny keys, detached signatures, verified against one pinned
+  with an **offline SSH Ed25519 key** (`ssh-keygen -Y`; corrected on 1 January
+  2027: "offline" was wrong, see D-042): tiny keys, detached signatures, verified against one pinned
   public key, no keyserver and no web-of-trust. The private key never enters the repo or CI. **`RELEASE-VERIFY.md`** is
   the stranger's four-step verify guide — check the signature, check every artifact against the signed manifest, read
   the provenance + SBOM, and (the strong check) rebuild the corpus **byte-for-byte** from the tagged source, which

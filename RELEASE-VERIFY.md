@@ -18,18 +18,18 @@ Every published release directory contains:
 | `SHA256SUMS.sig` | the SSH (Ed25519) signature over `SHA256SUMS` |
 | `allowed_signers` | the signer identity + public key, for `ssh-keygen -Y verify` |
 
-We sign releases with an **SSH Ed25519** key. AINRA uses Ed25519 anyway, and you need only one small public key to check
-a signature, so there are no key servers or certificates to deal with (D-042). The private key is kept **offline** and is
-never in the repository or in CI. The public key and its fingerprint are in the repository at
-`release/allowed_signers` / `release/ainra-release.pub` and on the Foundation page of the site.
+We sign releases with an **SSH Ed25519** key. AINRA uses Ed25519 anyway, and you need only one small public key to
+check a signature, so there are no key servers or certificates to deal with (D-042). The private key has never been in
+the repository or in CI. The public key and its fingerprint are in the repository at `release/allowed_signers` /
+`release/ainra-release.pub` and on the Foundation page of the site.
 
 > **Pinned key fingerprint:** `SHA256:V1ZbCNdPDEe5plpYq07dGCsoensF4Q+MPPQQkcj5pi4` (principal `release@ainra.org`).
 > Compare it with one you got from another place before you trust a download.
 
 ## Step 0: check the tag
 
-Release tags (`vX.Y.Z`) are signed with a second SSH Ed25519 key, the maintainer's tag key, which is a different one from the offline key above. Its
-public half is in `release/tag_signers`, and its fingerprint is
+Release tags (`vX.Y.Z`) are signed with a second SSH Ed25519 key, the maintainer's tag key, which is a different one
+from the release key above. Its public half is in `release/tag_signers`, and its fingerprint is
 `SHA256:xMs+HR4wHqKjK0JT2w+CrR/UTl5ZUK36cXqQt4mz9Us` (principal `dev@ainra.local`). From any clone, with no other setup:
 
 ```sh
@@ -93,10 +93,10 @@ you can see our own run of `make repro` in `docs/releases/v0.2.0-board.md`, unde
 
 ## Verifying a platform release (from the releases page)
 
-For each `vX.Y.Z` tag our CI drafts a release (`.github/workflows/release.yml`). It builds the files again from the tagged
-source and attaches the CLI, the CC0 corpus, `MANIFEST.sha256`,
-`provenance.json`, `sbom.json`, and the unsigned `SHA256SUMS`. The **maintainer then signs it offline and adds the signature**, so the
-release key never enters CI (D-042). A published release has a `SHA256SUMS.sig`, and you verify it as above:
+For each `vX.Y.Z` tag our CI drafts a release (`.github/workflows/release.yml`). It builds the files again from the
+tagged source and attaches the CLI, the CC0 corpus, `MANIFEST.sha256`, `provenance.json`, `sbom.json`, and the unsigned
+`SHA256SUMS`. The **maintainer then signs it by hand and adds the signature**, so the release key never enters CI
+(D-042). A published release has a `SHA256SUMS.sig`, and you verify it as above:
 
 ```sh
 # 1. fetch a release's assets
@@ -110,6 +110,6 @@ rebuild it, but don't treat it as signed.
 ## Making a signed release (for the maintainer)
 
 `make release VERSION=vX.Y.Z` runs the gates, writes `dist/` with the CLI + corpus + `MANIFEST.sha256` + `provenance.json`
-+ `sbom.json` + `SHA256SUMS`. If the offline release key is there (`AINRA_RELEASE_KEY=<path>`, default
-`.release-key/ainra-release`), it also signs `SHA256SUMS` with `ssh-keygen -Y`. If not, it prints the command for signing
-offline. The maintainer creates the tag and publishes the release by hand (see `RELEASING.md`).
++ `sbom.json` + `SHA256SUMS`. If it finds the release key (`AINRA_RELEASE_KEY` says where), it also signs `SHA256SUMS`
+with `ssh-keygen -Y`. If not, it prints the command for signing
+elsewhere. The maintainer creates the tag and publishes the release by hand (see `RELEASING.md`).

@@ -40,7 +40,8 @@ no registry has. The next release that changes a package gives all five its own 
 ## Tag pins — the exact commit each release was cut at
 
 Tagging is the maintainer's button and is never done by the agent. The pins below are the permanent record of which
-commit each version's board was proven at:
+commit each version's board was proven at. Where a row says "signed offline", the files were signed by hand with a key
+that is in neither the repository nor CI (note of 1 January 2027):
 
 | Version | Tag target (exact commit) | Board evidence | State |
 |---|---|---|---|
@@ -90,7 +91,7 @@ It then builds the reference CLI, packages the conformance corpus, and writes `d
 
 Then the maintainer:
 1. **Sign the manifest** — `ssh-keygen -Y sign -f <release-key> -n file dist/SHA256SUMS` (the release key is SSH
-   Ed25519, offline; `scripts/release.sh` does this itself when the key is present). Signing `SHA256SUMS`
+   Ed25519, never in CI; `scripts/release.sh` does this itself when the key is present). Signing `SHA256SUMS`
    transitively signs every artifact; anyone verifies with `release/allowed_signers` (`RELEASE-VERIFY.md`).
 2. **Tag** — `git tag -s vX.Y.Z -m "AINRA vX.Y.Z"`, SSH-signed with the tag key pinned in `release/tag_signers`.
    See `CHANGELOG.md`.

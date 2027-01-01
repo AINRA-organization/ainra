@@ -5,13 +5,14 @@
 
 | Role | Handle | Scope |
 |---|---|---|
-| Maintainer | [@JacobJandon](https://github.com/JacobJandon), owner of the [AINRA-organization](https://github.com/AINRA-organization) account | everything: merges, releases, the offline signing key, the roadmap |
+| Maintainer | [@JacobJandon](https://github.com/JacobJandon), owner of the [AINRA-organization](https://github.com/AINRA-organization) account | everything: merges, releases, the release signing key, the roadmap |
 
 That is the honest list: **one maintainer**, pre-institution. See [GOVERNANCE.md](GOVERNANCE.md) for what that means
 and how it changes at the genesis ceremony (custodians) and after it (member constituencies).
 
-The release signing key is **offline** and held by the maintainer; its public half is committed at
-`release/ainra-release.pub` and pinned in `RELEASE-VERIFY.md`. No CI job and no other person can sign a release.
+The release signing key is held by the maintainer. It has never been in the repository or in CI. Its public half
+is committed at `release/ainra-release.pub` and pinned in `RELEASE-VERIFY.md`. No CI job can sign a release, and nobody
+else holds the key.
 
 ## What a maintainer may not do
 

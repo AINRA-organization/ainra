@@ -24,7 +24,8 @@ That is a weakness, and the design assumes it. The mitigations are structural, n
   diff`). Anyone can run the conformance runner against their own implementation. We certify nobody — including
   ourselves.
 - **You can repeat our checks.** The test vectors and samples rebuild byte for byte from tagged source (`make repro`),
-  releases are signed with an offline key, and the full gate board runs from a cold clone (`make preflight`).
+  releases are signed with a key that is in neither the repository nor CI, and the full gate board runs from a cold
+  clone (`make preflight`).
 - **The root is forkable by construction.** All keys, rules, logs, and decisions are public. If the operator goes
   wrong, the ecosystem leaves with everything and the operator keeps nothing. The right to leave is what keeps this
   worth staying with.

@@ -449,7 +449,7 @@ $ node tools/conformance/attest.mjs   <span class="c"># sign your result with YO
     <div class="chap__body">
       <div class="sec-head"><div class="sec-head__row"><span class="earmark"><b>/09</b></span><a href="#release">↳ #release</a></div>
         <div class="split"><h2 class="split__full" id="release">Verify a release</h2></div></div>
-    <p>We sign releases with an SSH key that we keep offline. You can also rebuild the conformance corpus from the tag and compare it byte for byte, and for that you don’t need any key.</p>
+    <p>We sign releases with an SSH key that has never been in the repository or in our build service (<a href="foundation.html#release-integrity">more about the key</a>). You can also rebuild the conformance corpus from the tag and compare it byte for byte, and for that you don’t need any key.</p>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">terminal</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0">$ ssh-keygen -Y verify -f allowed_signers -I release@ainra.org \
     -n file -s SHA256SUMS.sig &lt; SHA256SUMS
 <span class="g">Good "file" signature</span>

@@ -21,7 +21,7 @@ intended audience, and nothing here assumes you ever spoke to them.
 | **The release path** | signed tags + release artifacts | `make release` → `scripts/release.sh` | git tags, GitHub releases |
 | **The reproducibility proof** | the test vectors and samples, hashed | `MANIFEST.sha256` | in-repo, `make repro` regenerates |
 | **The network** | a local, self-contained instance | `make genesis-local` | ephemeral, no external state |
-| **The release signing key** | signs tags and artifacts | offline, outside the repo (D-042) | passphrase-less by policy |
+| **The release signing key** | signs the files of a release; tags have a key of their own | in neither the repo nor CI (D-042) | SSH Ed25519 |
 | **Verifier answer keys** | private ground truth for challenges | gitignored, per-party | one file per issued challenge |
 | **The candidate tracker** | people in the outreach campaign | `campaign/tracker.local.json` | gitignored, never in git (D-036) |
 

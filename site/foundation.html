@@ -389,7 +389,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   </div>
   <div class="split">
     <div class="split__l">
-      <div class="code-panel"><div class="code-panel__body"><h3 class="code-panel__cap">Signing key</h3><pre>SHA256:V1ZbCNdPDEe5plpYq07dGCsoensF4Q+MPPQQkcj5pi4</pre><p>It’s an SSH Ed25519 key. The public half is in the repository (<code>release/ainra-release.pub</code>) and the private half is kept offline.</p></div></div>
+      <div class="code-panel"><div class="code-panel__body"><h3 class="code-panel__cap">Signing key</h3><pre>SHA256:V1ZbCNdPDEe5plpYq07dGCsoensF4Q+MPPQQkcj5pi4</pre><p>It’s an SSH Ed25519 key. The public half is in the repository (<code>release/ainra-release.pub</code>), while the private half has never been in the repository or in our build service.</p></div></div>
     </div>
     <div class="split__r f-ri__how">
       <h3>How to&nbsp;verify</h3><p>Check the signature, then rebuild the corpus with <code>make repro</code> and compare the manifest. The rebuild needs no key at all.</p><p><a class="link-hook" href="RELEASE-VERIFY.md">Read the full guide, <span class="nw">RELEASE-VERIFY.md</span> →</a></p>
