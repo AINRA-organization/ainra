@@ -17,7 +17,8 @@ Registrars issue the passports. Each of them writes what it issues into a public
 stands above them and has four jobs, **accredit, anchor, revoke and log**, and no others. It issues no passports and gives
 no scores. You get facts about an agent, and you decide whether to let that agent in.
 
-Checking is free. Registrars are companies that sell passports and keep what they earn. They pay the root a flat
+Checking is free. Registrars will be companies of their own that sell passports and keep what they earn. There are two
+today, and both are ours, because this is a test network. They will pay the root a flat
 accreditation fee and at most 10 cents per agent per year, and that fee can only stay or fall. Grants help at the start
 ([who pays, who earns](https://ainra.org/foundation.html#economics)). Nothing is charged before the real root exists.
 **Today AINRA is a test network under a test root.** The real root will be made in a public ceremony that hasn't happened

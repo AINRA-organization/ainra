@@ -20,6 +20,7 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
   `make site-check` runs it.
 - **"Nobody learns that they checked"** left out the list. The check calls nobody, but whoever serves the fresh list
   sees your address and which registrar's list you asked for.
+- **Registrars are not independent companies yet.** There are two, and both are ours.
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of
