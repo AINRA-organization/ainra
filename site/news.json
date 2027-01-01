@@ -22,6 +22,10 @@
       ],
       "proof": [
         {
+          "label": "The signed release 0.10.6",
+          "href": "https://github.com/AINRA-organization/ainra/releases/tag/v0.10.6"
+        },
+        {
           "label": "The post-mortem",
           "href": "https://github.com/AINRA-organization/ainra/blob/main/SECURITY.md"
         },

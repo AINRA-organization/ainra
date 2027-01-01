@@ -580,9 +580,10 @@ That is what the 503 says, and why the request has to be sent again. Whoever put
 backup takes its log back too, and nothing in the folder can show that. A passport that the start withdraws may
 already be in somebody's hands, if an older version gave it out. Its agent has to ask for a new one.
 
-**What you should do.** If you run a registrar, upgrade `registrar-box` and the `ainra` command to 0.11.3, or to
-0.10.6 if you stay on the 0.10 line. You build both from the source at the tag, and the command is on the release
-page as well. Then:
+**What you should do.** If you run a registrar, upgrade `registrar-box` and the `ainra` command to 0.11.3, or to 0.10.6
+if you stay on the 0.10 line (advisory
+[GHSA-fcv9-xrj7-wppm](https://github.com/AINRA-organization/ainra/security/advisories/GHSA-fcv9-xrj7-wppm)). You build
+both from the source at the tag, and the command is on the release page as well. Then:
 
 1. Stop the service and run `ainra log-check <its folder>`. "LOG CHECK OK" means that every passport and link in the
    log is known to the records, withdrawn or ended.
