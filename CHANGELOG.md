@@ -50,6 +50,8 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
 - The "Updated" dates on the Foundation and Network pages are set by the build when the words change
   (`tools/page-dates.mjs`).
 - `apps/landing`, an older page that is not part of the published site, is corrected in the same places.
+- `SECURITY-ADVISORIES.md` called two fixes unreleased that had gone out long before: `serde_json` 1.0.157 in v0.10.2
+  and `rustix` 1.1.6 in v0.8.1.
 
 ## [0.11.3] — 2027-01-01
 

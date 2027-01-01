@@ -798,8 +798,8 @@ how much input crashes the program depends on the build and on the size of the s
 crashed process is restarted.
 
 **The order, again.** D-106's and D-118's post-mortems both said a fix and its release belong in one step. This fix
-is on main before any package carries it, because the release is cut by hand and was not cut the same day. The
-incident log keeps the clock: the runbook gives a MEDIUM incident 30 days for a published fix.
+was on main before any package carried it, because the release is cut by hand and was not cut the same day. v0.10.2
+carried it. The incident log keeps the clock: the runbook gives a MEDIUM incident 30 days for a published fix.
 
 ## Post-mortem: a passport that repeated a key could be read two ways (D-118, fixed in 0.10.1 and 0.9.1)
 

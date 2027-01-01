@@ -19,7 +19,7 @@ RUSTSEC-2026-0620.
 | **Advisories** | [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650) — parsing a `Value` from untrusted input can overflow the stack · [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649) — deserializing a `RawValue` from a `Map` skips JSON validation · [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659) — a `bool` map key can produce a non-UTF-8 error message |
 | **Crate** | `serde_json`, a normal dependency of `ainra-core`, `ainra-adapter`, `ainra-wasm`, `ainra-cli-rs`, `ainra-services`, `ainra-ceremony` and the vector generator |
 | **Affected** | `1.0.150` — locked by every release up to and including v0.10.1 |
-| **Fixed in** | `1.0.157` — on main 2026-12-10; not yet in a release |
+| **Fixed in** | `1.0.157` — on main 2026-12-10; first released in **v0.10.2** |
 | **Published** | all three dated 2026-12-06 · **found by us**: the scheduled `cargo-audit` job was green on 3 December and red on 9 December; seen on 10 December |
 
 **Where it touches us: RUSTSEC-2026-0650 reaches the verify path, shown by a test; the other two do not.**
@@ -54,9 +54,8 @@ RUSTSEC-2026-0659 needs a map with `bool` keys deserialized from text; we have n
 **What we did.** `cargo update -p serde_json` (1.0.150 → 1.0.157, lockfile only), and the pinning test above.
 `cargo audit` exits 0 and the workspace tests pass. The CI gate runs `cargo audit --deny warnings`, which also
 refused a yanked `ecdsa` 0.17.0 in the same lockfile; it was moved to 0.17.1 the same day, and the strict audit
-exits 0. The site's browser verifier was rebuilt on the fixed crates. The next release carries the fix to the
-packages; until then, a relying party building from source gets it from main. Incident INC-2026-015; post-mortem
-in `SECURITY.md`.
+exits 0. The site's browser verifier was rebuilt on the fixed crates. v0.10.2 carried the fix to the
+packages. Incident INC-2026-015; post-mortem in `SECURITY.md`.
 
 ---
 
@@ -181,7 +180,7 @@ not have been made: a dependency change is audited before it is pushed, not afte
 | **Advisory** | [RUSTSEC-2026-0486](https://rustsec.org/advisories/RUSTSEC-2026-0486) — unsound: the xattr functions mark unwritten bytes as initialized when given a zero-length buffer |
 | **Crate** | `rustix`, reached as `ainra-core` (dev-dependency) → `proptest` → `tempfile` → `rustix` |
 | **Affected** | `1.1.4` — locked by every tag from v0.3.0 to v0.8.0 |
-| **Fixed in** | `1.1.6` — on main 2026-11-12; not yet in a release |
+| **Fixed in** | `1.1.6` — on main 2026-11-12; first released in **v0.8.1** |
 | **Published** | dated 2026-10-27 · **found by us**: the `cargo-audit` job was green on the push of 7 November and red on its weekly run of 11 November |
 
 **Where it touches us: the test suite, and nothing a relying party runs.** `cargo tree -i tempfile -e normal,build`
