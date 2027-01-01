@@ -920,6 +920,11 @@ Not a weekly pass: only the two documents below were read again, each at its own
 So the count of zero holds for AI agents. It would be wrong without those words, and the site's comparison page left
 them out until 1 January 2027.
 
+- **WIMSE, corrected.** The site said that agent identity on WIMSE has "no revocation". The working group's draft on
+  agents, `draft-ietf-wimse-aims-01` of 2 November 2026, says that where a change must take effect before expiry "the
+  issuer signals the status change", so that credentials derived from it "are revoked or cease to be accepted as well".
+  It requires no particular way to send that signal, and a relying party MAY subscribe to one.
+  <https://www.ietf.org/archive/id/draft-ietf-wimse-aims-01.txt>
 - **Signature agents, compared fairly.** A withdrawn key works until the verifier fetches the directory again. A
   switched-off AINRA passport works until the next status list arrives. The difference is the limit: the examples in the
   directory draft carry `Cache-Control: max-age=86400`, a day, and our verifiers refuse after five minutes by default.

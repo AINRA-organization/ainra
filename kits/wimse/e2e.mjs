@@ -4,8 +4,8 @@
 // make wimse-e2e — an AINRA running copy as a WIMSE workload, live (D-076).
 //
 // The IETF's agent-identity work (draft-ietf-wimse-aims) gives a workload a short-lived Workload Identity Token and
-// has it sign each request (draft-ietf-wimse-http-signature). It has no revocation: "a short expiration is the primary
-// mitigation". This drill runs, at the real clock, against the live registrar:
+// has it sign each request (draft-ietf-wimse-http-signature). A token can't be called back: "a short expiration is the
+// primary mitigation". This drill runs, at the real clock, against the live registrar:
 //
 //   1. the agent's own key → a passport → a WIT for one running copy, signed by the passport's key
 //   2. an origin that reads every request twice: a WIMSE-only verifier built from independent open-source libraries

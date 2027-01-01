@@ -30,6 +30,8 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
   the docs, `RELEASE-VERIFY.md`, `MAINTAINERS.md`, `GOVERNANCE.md`, `docs/SUCCESSION.md` and D-042 say that now.
 - **The comparison page counted zero non-profits** without saying "for AI agents", and left out the foundation behind
   the company identifier LEI. `docs/LANDSCAPE.md` has the sources.
+- **The comparison page said that agent identity on WIMSE has no revocation.** Since November the group's draft
+  describes a signal for it. The docs page, `docs/WIMSE.md` and `docs/LANDSCAPE.md` say so too.
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of

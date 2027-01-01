@@ -2,7 +2,7 @@
 # AINRA beneath WIMSE (D-076)
 
 The IETF's agent-identity work is built on workload identity. `draft-ietf-wimse-aims` (agent identity, Informational,
--00, September 2026) takes two WIMSE drafts as its building blocks:
+-01, November 2026) takes two WIMSE drafts as its building blocks:
 
 - **`draft-ietf-wimse-workload-creds`** (-02): a short-lived *Workload Identity Token* (WIT). It is a JWT with
   `typ: wit+jwt`. Its `sub` names the workload (`wimse://<trust domain>/<path>`) and `cnf.jwk` binds the workload's key.
@@ -14,7 +14,7 @@ Two things are left open there. AINRA supplies both.
 | WIMSE says | AINRA supplies |
 |---|---|
 | Each trust domain must be bound to its authorized issuer keys "via a secure out-of-band mechanism". It does not say which. | The passport. Its key is certified by an accredited registrar and recorded in a public log. A verifier checks both offline. |
-| No revocation. "A short expiration is the primary mitigation." | The registrar-signed status list. A revoked passport is refused within the verifier's freshness class (F1: 30 s), whatever its tokens say. |
+| A token can't be called back: "a short expiration is the primary mitigation." Since -01 the draft on agents describes how an issuer can signal a withdrawal. Who sends that signal, and who listens, is left to each deployment. | The registrar-signed status list. A revoked passport is refused within the verifier's freshness class (F1: 30 s), whatever its tokens say. |
 
 ## The mapping
 
