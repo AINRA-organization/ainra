@@ -266,10 +266,14 @@ const tRefused = Date.now();
 
 step("8 · round 3: the courier never came (the files from before the withdrawal)");
 const signedAt = t0[A.id];
+// Each issuer signs by its own clock, and now and then a second lies between the two lists. Both are too old only when
+// the younger one is. Counted from A's alone, B's list could be 30 seconds old at "31s", and it was, in CI on
+// 1 January 2027.
+const younger = Math.max(t0[A.id], t0[B.id]);
 const exposure = {};
 for (const [cls, window] of Object.entries(CLASSES)) {
   const inside = verify(`round 3 · ${cls} · old files, ${window}s old`, ["--mirror", "mirror-old", "--class", cls, "--now", String(signedAt + window), "--plan", JSON.stringify([{ agent: A.key, control: "stale-mirror" }, { agent: B.key, control: "stale-mirror" }])]);
-  const past = verify(`round 3 · ${cls} · old files, ${window + 1}s old`, ["--mirror", "mirror-old", "--class", cls, "--now", String(signedAt + window + 1), "--plan", JSON.stringify([{ agent: A.key, control: "stale-mirror" }, { agent: B.key, control: "stale-mirror" }])]);
+  const past = verify(`round 3 · ${cls} · old files, ${window + 1}s old`, ["--mirror", "mirror-old", "--class", cls, "--now", String(younger + window + 1), "--plan", JSON.stringify([{ agent: A.key, control: "stale-mirror" }, { agent: B.key, control: "stale-mirror" }])]);
   const ai = answer(inside, A.key), ap = answer(past, A.key), bp = answer(past, B.key);
   exposure[cls] = window;
   ai.verdict === "valid" && ap.reason === "stale_status" && bp.reason === "stale_status"
