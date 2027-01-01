@@ -21,7 +21,7 @@ enumerate the field either. Treat every count here as a **floor**, not a total.
 **What it is not.** This is not a comparison, a ranking, or a scorecard, and nothing here says these projects are
 bad. Most solve a real problem, well. The point is narrower and structural: nearly all of them issue identity to
 agents their own customer already controls, and none is a non-profit *operating* cross-vendor verification and
-revocation. That is an observation about the shape of the field, not a judgement on anyone in it.
+revocation for AI agents. That is an observation about the shape of the field, not a judgement on anyone in it.
 
 | Counted in August 2026 (table rows) | Value |
 |---|---|
@@ -30,7 +30,7 @@ revocation. That is an observation about the shape of the field, not a judgement
 | Standards bodies / specifications | **22** |
 | Consortia | **2** |
 | Non-profit or neutral bodies (at most 9 distinct) | **11** |
-| Non-profits **operating** cross-vendor verification and revocation | **0** |
+| Non-profits **operating** cross-vendor verification and revocation **for AI agents** (for companies there is one, see [Added 31 December](#added-31-december-2026)) | **0** |
 
 The last row is the one that matters, and it is the reason this file exists. Every non-profit below publishes a
 specification or code, convenes a working group, or hosts a project. None of them runs the thing it describes. One
@@ -909,6 +909,16 @@ Not a weekly pass: only the two documents below were read again, each at its own
   the log or a witness is up to its own policy. <https://datatracker.ietf.org/doc/draft-ihsanullah-dnsid/>
 
 ## Added 31 December 2026
+
+**The company identifier LEI.** This list left out the closest working example until now, although
+`docs/GOVERNANCE-PATH.md` describes it.
+
+| Name | What it is | What it does not do |
+|---|---|---|
+| [Global Legal Entity Identifier Foundation (GLEIF), the verifiable LEI](https://www.gleif.org/en/organizational-identity/introducing-the-verifiable-lei-vlei) | A non-profit foundation in Basel. It runs the root for the LEI, a company identifier, and since the vLEI also for digital credentials of companies and of the people who act for them. It qualifies the issuers, who follow one rulebook, and the rulebook says that these credentials must be revocable. It calls itself the "root of trust". | It issues nothing for AI agents today. Its paper "Agentic AI in Payments" (2026) describes an Agent Mandate Credential. In [its own words](https://www.gleif.org/en/lei-solutions/featuring-the-lei/artificial-intelligence-ai-meets-lei) that "remains a proposal for further research and testing" and "is not currently a credential issued within the vLEI ecosystem". |
+
+So the count of zero holds for AI agents. It would be wrong without those words, and the site's comparison page left
+them out until 1 January 2027.
 
 - **Signature agents, compared fairly.** A withdrawn key works until the verifier fetches the directory again. A
   switched-off AINRA passport works until the next status list arrives. The difference is the limit: the examples in the

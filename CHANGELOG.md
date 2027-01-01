@@ -28,6 +28,8 @@ We read our own pages as a stranger would and checked 54 claims. These were wron
   came later that month (D-107, D-111, D-113).
 - **The release key is not "offline".** It has never been in the repository or in CI. The Foundation page,
   the docs, `RELEASE-VERIFY.md`, `MAINTAINERS.md`, `GOVERNANCE.md`, `docs/SUCCESSION.md` and D-042 say that now.
+- **The comparison page counted zero non-profits** without saying "for AI agents", and left out the foundation behind
+  the company identifier LEI. `docs/LANDSCAPE.md` has the sources.
 - `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
   quickstart has a line that does.
 - `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of

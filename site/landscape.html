@@ -53,6 +53,7 @@
 .l-proof code{ font-size:var(--fs-data); color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:var(--r-ctl); padding:1px 6px; white-space:nowrap; }
 .l-count{ margin-top:var(--s7); border:1px solid var(--line); background:var(--card); padding:var(--s5); gap:var(--s3); max-width:62rem; }
 .l-count__text{ font-size:var(--fs-lead); line-height:1.45; color:var(--ink); max-width:46ch; }
+.l-count__near{ font-size:var(--fs-body); line-height:1.55; color:var(--ink-soft); max-width:52ch; }
 .l-count__text b{ font-family:var(--mono); font-weight:700; letter-spacing:.02em; }
 </style>
 <script>/* reveal only when motion is on (the same decision as js/motion.mjs), set before first paint */
@@ -178,7 +179,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div class="l-hero__l"><h2 class="statement" data-was-h1>Many people work on agent identity. One piece is still missing.</h2>
       <p class="lede">Every project we found can tell you <i>who an agent is</i> within its own system. On 12 November 2026 none of them ran a neutral place where you can check whether that agent is still trusted.</p></div>
       <div class="l-hero__r">
-        <div class="spec spec--gap l-count"><span class="glyph" data-glyph="zero"></span><p class="l-count__text">In August 2026 we counted the <span class="nw">non-profits</span> that <i>operate</i> verification and revocation across vendors, and on 12 November 2026 we looked again. Both times we found <b>zero</b>.</p><span class="spec__why"><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/LANDSCAPE.md" rel="noopener">See the list with its sources</a></span></div>
+        <div class="spec spec--gap l-count"><span class="glyph" data-glyph="zero"></span><p class="l-count__text">We looked in August 2026 and again on 12 November for a <span class="nw">non-profit</span> that <i>runs</i> such a check for AI agents, across vendors. Both times we found <b>zero</b>.</p><p class="l-count__near">The closest is the foundation behind the company identifier LEI. It runs a root with accredited issuers, and their credentials can be withdrawn. They are for companies and the people who act for them. For AI agents the foundation has published a proposal, which it says still needs research and testing.</p><span class="spec__why"><a href="https://github.com/AINRA-organization/ainra/blob/main/docs/LANDSCAPE.md" rel="noopener">See the list with its sources</a></span></div>
       </div>
     </div>
   </div>
