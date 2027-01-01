@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 OR MIT -->
 # Releasing & verifying a release
 
-A release is the **public counterpart to reproducible builds**: the conformance corpus that defines correctness rebuilds
-byte-for-byte from the committed source (`make repro` → `MANIFEST.sha256`), so a downloader can confirm that what they
-fetched matches the source they can read — trusting the bytes, not us. The per-platform CLI binary and the SDKs' build
+What you can rebuild of a release is its **conformance corpus**, which defines what is right. It rebuilds
+byte-for-byte from the committed source (`make repro` → `MANIFEST.sha256`), so a downloader can confirm that the corpus
+they fetched matches the source they can read, without trusting us. The per-platform CLI binary and the SDKs' build
 output are held to that corpus for behaviour, not rebuilt bit-for-bit (below).
 
 ## The one rule — the board runs at the release commit, or the release does not exist (M23.1)
@@ -96,8 +96,8 @@ Then the maintainer:
    See `CHANGELOG.md`.
 3. **Publish** `dist/*` + `dist/SHA256SUMS.sig` to the GitHub release for the tag.
 
-> Releases are cross-signed by reproducibility: anyone can re-run `make release` from the tagged commit and get the same
-> `MANIFEST.sha256` and vectors tarball. The per-platform CLI binary is not bit-reproducible across toolchains, but the
+> Anyone can re-run `make release` from the tagged commit and get the same `MANIFEST.sha256` and the same files in the
+> vectors tarball. The per-platform CLI binary is not bit-reproducible across toolchains, but the
 > **conformance corpus that defines correctness is** — and that's what an implementer actually needs to trust.
 
 ## Publishing the packages (maintainer) — npm + PyPI
@@ -212,5 +212,5 @@ produces — no trust in the maintainer required. (Signature verification, step 
 Two SSH Ed25519 keys, both pinned in the repository: the release key signs `SHA256SUMS` (`release/allowed_signers`,
 `release/ainra-release.pub`) and the tag key signs tags (`release/tag_signers`); `RELEASE-VERIFY.md` checks both.
 v0.5.0 and v0.6.0 carry `SHA256SUMS.sig` since 2026-11-03 (checked: a good signature from the pinned key, every
-artifact matching its hash). v0.4.0 and v0.4.1 have signed tags but no release page; for those a downloader has step 3
-— rebuild from source — which needs no key at all.
+artifact matching its hash). v0.4.0 and v0.4.1 have signed tags but no release page; for those a downloader has step 3,
+the corpus rebuilt from source, which needs no key at all.

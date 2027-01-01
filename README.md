@@ -39,7 +39,7 @@ site (`make site SERVE=1` runs it locally) uses **`ainra-core` itself**, the Rus
 
 ```sh
 npm i @ainra/sdk        # or: pip install ainra
-npm audit signatures    # Sigstore provenance: shows which workflow built it
+npm audit signatures    # checks the signed statement of where it was built
 ```
 
 **Or run it from a clone of this repository:**
@@ -81,7 +81,7 @@ This repository is the reference implementation, and we mean to run the producti
 | **[Master Technical Specification](docs/AINRA_Master_Technical_Specification_v1.md)** | the normative text; when two documents disagree, **this one is right** |
 | **[DECISIONS.md](docs/DECISIONS.md)** | every time we chose to do something differently, from D-001 on, and why |
 | **[STATUS.md](docs/STATUS.md)** | the state of each component, including what isn't built |
-| **[ARTIFACTS.md](docs/ARTIFACTS.md)** | the public files, how to mirror them and how to rebuild them |
+| **[ARTIFACTS.md](docs/ARTIFACTS.md)** | the public files, how to mirror them, and which of them you can rebuild |
 | **[SETTLERS.md](docs/SETTLERS.md)** | what went wrong for other projects, and which of those mistakes we made anyway |
 | **[PROBES.md](docs/PROBES.md)** and **[DISCLOSURE.md](docs/DISCLOSURE.md)** | two proposed terms for registrars: we measure them from outside, and they have 72 hours to disclose any incident, however small |
 | **[HISTORY.md](docs/HISTORY.md)** | how it was built, on one page, with the old plans archived under it |
@@ -107,7 +107,7 @@ to run the events (see [outreach/](outreach/), [docs/DOD.md](docs/DOD.md), [GENE
 ## Clone it and run every check
 
 ```sh
-make preflight        # builds, runs the tests and drills, and rebuilds every published artifact
+make preflight        # builds, runs the tests and drills, and rebuilds the test vectors and samples
 ```
 
 On a fresh clone the board should end up all green:
@@ -126,7 +126,7 @@ AINRA preflight — clone-and-it-works board          (68 rows; a representative
   [PASS] browser verifier       whole corpus agrees in-browser
   [PASS] status honesty         README == STATUS claim
   [PASS] doc freeze             normative docs unchanged
-  [PASS] reproducibility        artifacts rebuild byte-exact
+  [PASS] reproducibility        vectors, samples rebuild exact
   ALL GREEN — a stranger can clone this repo and every gate passes.
 ```
 
@@ -144,7 +144,7 @@ make drill            # 5 test witnesses refuse a planted fork of the log (3 are
 make drill-networked  # the same over HTTP, with 5 separate processes on your machine (kits/witness)
 make ceremony-dry-run # rehearse the 5-of-9 ceremony; a witness computes the transcript hash again
 make soak-smoke       # three verifiers on your machine measure how fast a revocation reaches them (p50/95/99), in a signed report
-make repro            # rebuild every published artifact byte-for-byte from source (1,266 files)
+make repro            # rebuild the test vectors and samples byte for byte from source (1,266 files)
 make verify-mirror MIRROR=<dir>   # check a mirror byte for byte, without contacting the root
 make probe-drill      # measure a registrar from outside, holding nothing it issued; five dishonest ones are caught
 make miri             # undefined behaviour in the byte-handling code (needs nightly + miri)
@@ -205,7 +205,7 @@ https://ainra.org/. A maintainer runs it. Pushing this repository does not chang
         │
         ▼
   make genesis-local                 runs all of it on one laptop
-  make repro, make verify-mirror     rebuild it and check a mirror
+  make repro, make verify-mirror     rebuild the vectors and samples, check a mirror
 ```
 
 The verify path uses **only RFCs, FIPS standards and dependencies with an OSI licence**. Its cryptography comes from
@@ -230,8 +230,8 @@ at once, without a grace period.
 ## Rules we don't break
 
 - Nothing here is faked. If something is simulated, it says so.
-- We use no real company names. Registrars are `registrar-NN`, operators are `acme`, `globex` or `operator-NN`, and the S7
-  linter checks it.
+- In examples and test data we use no real company names. Registrars are `registrar-NN`, operators are `acme`, `globex`
+  or `operator-NN`, and the S7 linter checks it.
 - What we ship has **no telemetry**. `ainra-core` makes no network calls. A kit may count its own use, but only if you turn
   that on, and then it only counts.
 - What we ship takes its cryptography from established libraries, with one exception: the RSA check in the TypeScript

@@ -1,5 +1,5 @@
 {
-  "about": "AINRA's news: releases, rules, security and the network. Written by hand, few on purpose; each entry links to its proof. This file is the only place an entry is written. tools/news.mjs draws news.html and news.xml from it, and holds it to the record: every release and every incident since the page began has an entry.",
+  "about": "AINRA's news: releases, rules, security and the network. Written by hand, few on purpose; each entry links to its proof. This file is the only place an entry is written. tools/news.mjs draws news.html and news.xml from it, and holds it to the record: every release and every serious incident since 29 October 2026 has an entry.",
   "since": "2026-10-29",
   "kinds": {
     "release": "Release",
@@ -775,7 +775,7 @@
       ],
       "proof": [
         {
-          "label": "The signed release",
+          "label": "The signed tag",
           "href": "https://github.com/JacobJandon/ainra/releases/tag/v0.10.0"
         },
         {

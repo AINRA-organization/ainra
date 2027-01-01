@@ -166,7 +166,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <hr class="art__rule">
     <h2 id="answers">Our own answers</h2>
     <p>AINRA is an open standard, and we built it around these five questions. A registrar ties the key an agent already has to an owner with a name. When that owner wants the agent switched off, the registrar changes one bit in a signed public list. Your server runs nine checks on its own copy, offline. If the copy is older than the limit you set, which can be 30 seconds, five minutes or a day, it refuses. Every passport is written into a public log before it’s valid. Registrars are companies that sell passports and keep what they earn. We want a <span class="nw">non-profit</span> to hold the root, paid by a small capped fee from the registrars. Checking a passport is free and stays free.</p>
-    <p>We tried 214 times to get a fake through, for example with forged signatures or with an old list that had a new date on it. All 214 were refused. The command is public, so you can run the same tests on your machine.</p>
+    <p>We made 230 fakes of our own, for example with forged signatures or with an old list that had a new date on it, and all of them were refused. You can run the same test with <code>make counterfeit-drill</code>, and add a fake that we didn’t think of.</p>
     <p class="art__limits">Some things are still missing. AINRA runs on a test root, and nobody outside the project runs it yet. We can only half answer the fourth question, because a <span class="nw">switch-off</span> is in the signed list but isn’t written into the log yet, and no outside witness watches the logs. There has been no outside audit either.</p>
     <div class="art__go"><a class="btn btn-ink" href="verify.html#try">Check a passport in your browser →</a><a class="btn btn-ghost" href="request-demo.html">Book a demo →</a></div>
   </div></div>
@@ -246,7 +246,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <div class="status g-foot__status">
     <span class="live">This is a test network. The key ceremony for the real root hasn’t happened yet.</span>
     <span>No independent witness signs the log yet, so a registrar could show two people two different logs and nothing would catch it. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">We’re looking for witnesses.</a></span>
-    <span>The root issues no passports, scores no agents and never sees personal data.</span>
+    <span>The root issues no passports, scores no agents and gets none of the papers a registrar checks.</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">Record published</span> <span data-stamp="published-iso"><span class="nw">2026-12-27T12:56:56Z</span></span></span><span class="rclock__s"><span class="rclock__k">Record from</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span></span><span data-rc-more hidden><span class="rclock__l">(<span data-rc-age></span> ago)</span> <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard that anyone may use</span>
   </div>

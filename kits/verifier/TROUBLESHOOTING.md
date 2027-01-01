@@ -2,8 +2,9 @@
 # Verifier kit: troubleshooting
 
 > **`@ainra/sdk` is published.** `npm i @ainra/sdk` installs the latest release from the public registry, with a
-> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` shows you where it was built. If you'd
-> rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no registry.
+> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` checks that statement. If
+> you'd rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no
+> registry.
 
 These are the problems people run into, and what to do about each. When something is wrong the kit exits nonzero and
 writes no result. That is meant so.

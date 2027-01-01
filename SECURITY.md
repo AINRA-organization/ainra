@@ -71,10 +71,10 @@ updated then, not before (see `GOVERNANCE.md`).
 
 ### What a fix looks like here (the promise that matters)
 
-Every fixed security bug in this project has received the same treatment, and yours will too:
+What you can expect for every fixed security bug, yours too:
 
-1. **A pinning vector.** The bug becomes a permanent entry in the CC0 conformance corpus, so all four
-   implementations are tested against it forever and no future refactor can silently reintroduce it.
+1. **A test that failed before the fix.** Where the bug is about a verdict, it also becomes a public vector in the CC0
+   conformance corpus, for the Rust, TypeScript and Python verifiers.
 2. **A public post-mortem.** The finding, the root cause, and the fix are written into `docs/DECISIONS.md` as a
    numbered decision, and into `CHANGELOG.md` under the release that fixed it — by name, in the open.
 3. **No quiet patches.** We publicly own fixed security bugs; hiding them would be the opposite of a trust root.
@@ -83,9 +83,8 @@ Every fixed security bug in this project has received the same treatment, and yo
    [`deploy/runbooks/root-incident.md`](deploy/runbooks/root-incident.md). `make incident-check` refuses a
    post-mortem in this file that has no entry there.
 
-The historical examples in "Our posture" above are exactly that record: each one is a vector in the corpus and a
-decision in the log. That is the standard your report will be held to — and the reason a good report here is
-permanent, not just patched.
+The historical examples in "Our posture" above are that record: each one is a decision in the log. That is the standard
+your report will be held to — and the reason a good report here is permanent, not just patched.
 
 ## Post-mortem: the Python gates did not check WebSockets (INC-2026-016, D-129, fixed in 0.11.0 and 0.10.3)
 
@@ -1156,5 +1155,5 @@ SDK already in your project would stay.)
 
 ## Verifying what you run
 You do not have to trust us: the SDK is byte-differential-tested against the Rust core over the public CC0 vectors
-(`make diff`), every published artifact is byte-reproducible from source (`make repro`), and any mirror is
+(`make diff`), the test vectors and samples are byte-reproducible from source (`make repro`), and any mirror is
 byte-verifiable root-dark (`make verify-mirror`). If your build disagrees with the vectors, that itself is a report.

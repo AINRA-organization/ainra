@@ -908,6 +908,13 @@ Not a weekly pass: only the two documents below were read again, each at its own
   to a future revision". Unchanged: "DNSid does not enforce revocation", and whether a verifier compares the status with
   the log or a witness is up to its own policy. <https://datatracker.ietf.org/doc/draft-ihsanullah-dnsid/>
 
+## Added 31 December 2026
+
+- **Signature agents, compared fairly.** A withdrawn key works until the verifier fetches the directory again. A
+  switched-off AINRA passport works until the next status list arrives. The difference is the limit: the examples in the
+  directory draft carry `Cache-Control: max-age=86400`, a day, and our verifiers refuse after five minutes by default.
+  <https://datatracker.ietf.org/doc/html/draft-meunier-http-message-signatures-directory>
+
 ## Corrections applied before publishing
 
 An adversarial pass re-checked every claim against primary sources. Claims that did not survive were removed, not

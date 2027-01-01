@@ -733,7 +733,7 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
     </div>
     <div class="gloss">
       <div class="g-cell rv"><b>HTTP MESSAGE SIGNATURES</b><p>Every request an agent sends is cryptographically signed, and the signature names the key in its passport. The passport rides inside ordinary web traffic.</p><div class="role">ROLE · HOW THE PASSPORT TRAVELS</div></div>
-      <div class="g-cell rv"><b>HYBRID-SIGNED CREDENTIALS</b><p>The passport's file format: canonical JSON signed with both Ed25519 and ML-DSA-65, so it stays valid if either scheme falls. Every field is shown, and none of them is personal data.</p><div class="role">ROLE · THE DOCUMENT ITSELF</div></div>
+      <div class="g-cell rv"><b>HYBRID-SIGNED CREDENTIALS</b><p>The passport's file format: canonical JSON signed with both Ed25519 and ML-DSA-65, so it stays valid if either scheme falls. Every field is shown, and the format refuses fields such as a person’s name or birthday.</p><div class="role">ROLE · THE DOCUMENT ITSELF</div></div>
       <div class="g-cell rv"><b>DECENTRALIZED IDENTIFIERS (DID)</b><p>A standard name format any system can resolve. Every <span style="font-family:var(--mono);font-size:11px">ainra:</span> name is a DID underneath, so existing tooling understands it out of the box.</p><div class="role">ROLE · UNIVERSAL ADDRESSING</div></div>
       <div class="g-cell rv"><b>MTLS + SHORT-LIVED CREDENTIALS</b><p>Running copies carry minutes-long credentials minted locally under the passport, bound to the connection. A stolen token expires before it matters.</p><div class="role">ROLE · THEFT CONTAINMENT AT SCALE</div></div>
       <div class="g-cell rv"><b>CHECKED PRINCIPAL PROOFS</b><p>The registrar checks that a verified human authorized this agent and keeps the evidence; the root and every verifier see only a digest. Accountability, with the person kept private.</p><div class="role">ROLE · HUMAN BACKING WITH PRIVACY INTACT</div></div>
@@ -998,7 +998,7 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
     <div class="status">
       <span class="live"><i aria-hidden="true"></i> ROOT STATUS: PRE-CEREMONY</span>
       <span>LOGS SEALED: 0 · WITNESSES: RECRUITING · SPEC PUBLIC · CLI v0.3.0</span>
-      <span>ISSUES NOTHING · SCORES NOTHING · SEES NO PII · FAVORS NO ONE</span>
+      <span>ISSUES NOTHING · SCORES NOTHING · GETS NO ID PAPERS · FAVORS NO ONE</span>
     </div>
   </div>
 </footer>
@@ -1144,7 +1144,7 @@ footer{padding:52px 0 40px;border-top:1px solid var(--line);margin-top:92px}
   const authData=[
     ['A1 · HUMAN-DELEGATED','A verified person stands behind the agent — checked by the registrar, which keeps the evidence; the root and every verifier see only a digest, so accountability exists while the person stays private. The passport lists what the agent may do and when it ends. It has no field for how much the agent may spend. A mandate in it is only an id and the id of the mandate above it, and it can’t be withdrawn by itself yet.'],
     ['A2 · ORGANIZATION-DELEGATED','A verified legal entity is the principal. The mandate is an organizational authorization whose accountability resolves to responsible officers through the registrar of record.'],
-    ['A3 · AGENT-DELEGATED','Another passported agent is the principal. Every hop is dual-signed, scopes can only narrow, depth is capped — and the whole chain stays provable back to its ultimate anchor from the credential alone.'],
+    ['A3 · AGENT-DELEGATED','Another passported agent is the principal. Every hop is dual-signed, scopes can only narrow, and the credential lists the whole chain. Where the registrar binds its chains, each party shows its own passport.'],
     ['A4 · AUTONOMOUS','Fully self-directed — and declared truthfully as such. Requirements: a reachable governance endpoint, a dead-man renewal timer, and a bond, insurance, or steward of record to climb the tiers. Verifiers choose how much A4 to accept; honest existence is always guaranteed.']
   ];
   const authBtns=[...document.querySelectorAll('[data-a]')];

@@ -8,13 +8,13 @@ If you are an AI agent, this file is your map. Everything linked here is free, a
 
 ## What works today (read this first)
 
-There is a public reference implementation (twenty-five signed, board-proven releases; current: v0.11.3) and a STAGING network on a TEST-ROOT. This site carries the published record of that network at [/net/](net/registry.json). The cryptography (Ed25519 and ML-DSA-65 together), the transparency log and the revocation are real. The production root does NOT exist yet. It will be made in a recorded public ceremony that has not happened, and production log entries sealed: 0. Nothing signed by the test root will count under the real one, so read every verdict here as STAGING, TEST-ROOT.
+There is a public reference implementation (twenty-five versions, each with a signed tag; current: v0.11.3) and a STAGING network on a TEST-ROOT. This site carries the published record of that network at [/net/](net/registry.json). The cryptography (Ed25519 and ML-DSA-65 together), the transparency log and the revocation are real. The production root does NOT exist yet. It will be made in a recorded public ceremony that has not happened, and production log entries sealed: 0. Nothing signed by the test root will count under the real one, so read every verdict here as STAGING, TEST-ROOT.
 
 ## Start here
 
 - [/docs.html](docs.html): the documentation. It shows how to verify in five lines, issue a passport locally, put a gate in front of a route, test your own implementation and check a release.
 - [/docs.html#plan](docs.html#plan): the plan for the organization, the key ceremony, who pays, and what is still missing.
-- Install the verifier with `npm i @ainra/sdk` (`npm audit signatures` shows which workflow built it) or `pip install ainra` (with PEP 740 attestations). `@ainra/middleware` puts the check in front of a web service. Verification runs locally, so there is no REST API for it.
+- Install the verifier with `npm i @ainra/sdk` (`npm audit signatures` checks the signed statement of which workflow built it) or `pip install ainra` (with PEP 740 attestations). `@ainra/middleware` puts the check in front of a web service. Verification runs locally, so there is no REST API for it.
 - [Source repository](https://github.com/AINRA-organization/ainra): the Rust core, the TypeScript and Python SDKs, the CC0 conformance corpus and its runner. Clone it and run `make preflight` to run every check yourself.
 - [/skills.md](skills.md): step-by-step instructions for an agent that wants to verify, get, present and renew a passport.
 - [/.well-known/skills/index.json](.well-known/skills/index.json): the skill index for machines. Install with `skills add https://ainra.org/.well-known/skills/index.json`.
@@ -27,8 +27,8 @@ It has four jobs and no others.
 
 - Names: each agent has one name, written `ainra:registrar:operator:lineage@version`.
 - Keys and rules: the passport format, the authority classes (A1–A4), the tiers (L0–L4) and the rulebook every registrar follows.
-- Revocation: a signed status feed. Every verifier refuses a revoked agent within its freshness window (30 s strict, 5 min default, a day offline), and refuses when its copy is too old.
-- The public record: a transparency log that anyone can verify. A passport that is not in the log is not valid.
+- Revocation: the rules for it. Each registrar signs its own status list, and the root signs the directory that says which registrars count. Every verifier refuses a revoked agent within its freshness window (30 s strict, 5 min default, a day offline), and refuses when its copy is too old.
+- The public record: the rules for it. Each registrar keeps and signs a transparency log that anyone can verify. A passport that is not in the log is not valid. No independent witness signs those logs yet, so nothing stops a registrar from showing you one history of its log and somebody else another.
 
 ## Verify (on your machine, about 5 lines)
 

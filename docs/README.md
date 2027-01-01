@@ -97,7 +97,7 @@ Every document in this folder, grouped by what you would open it for. Where two 
 
 | Document | What it is |
 |---|---|
-| [../RELEASING.md](../RELEASING.md) · [../RELEASE-VERIFY.md](../RELEASE-VERIFY.md) | Cutting a release; verifying one without trusting us |
+| [../RELEASING.md](../RELEASING.md) · [../RELEASE-VERIFY.md](../RELEASE-VERIFY.md) | Cutting a release; verifying one |
 | [releases/](releases/) | The board at every release commit |
 | [PUBLISHING.md](PUBLISHING.md) | Publishing to npm and PyPI with provenance |
 | [conformance/PROGRAMME.md](conformance/PROGRAMME.md) | The conformance programme |

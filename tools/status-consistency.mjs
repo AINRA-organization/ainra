@@ -105,7 +105,7 @@ try {
       // Every word the map has, longest first: until 16 Dec 2026 this listed one to nine only, so "sixteen signed
       // releases" never matched and the count above nine went unchecked.
       const said = words.slice(1).sort((a, b) => b.length - a.length).join("|");
-      const claim = new RegExp(String.raw`\b(${said})\s+signed(?:,\s*board-proven)?\s+releases?\b`, "gi");
+      const claim = new RegExp(String.raw`\b(${said})\s+(?:signed(?:,\s*board-proven)?\s+releases?\b|signed\s+tags\b|versions(?=(?:\s+so\s+far)?,\s+each\s+with\s+a\s+signed\s+tag))`, "gi");
       // TRACKED files only. site/status.md and the other markdown mirrors are GENERATED from the HTML and are
       // gitignored, so their content is derived — checking them gates on an artifact instead of a source. Worse,
       // it is unreliable in both directions: in a reused build directory a stale mirror fails the board for a
@@ -119,6 +119,10 @@ try {
         surfaces = readdirSync(ROOT + "site").filter((f) => /\.(html|txt|md)$/i.test(f)).map((f) => "site/" + f);
       }
       let claims = 0;
+      // WITNESS: the words the site uses must be words this pattern sees. "Twenty-three versions, each with a signed tag"
+      // took the place of "twenty-three signed releases" in January 2027, and would have gone unchecked.
+      for (const t of ["two signed releases", "two signed, board-proven releases", "TWO SIGNED TAGS", "two versions, each with a signed tag", "two versions so far, each with a signed tag"])
+        if (![...t.matchAll(claim)].length) fail(`the release-count pattern no longer sees "${t}"`);
       for (const f of surfaces) {
         // Inline tags removed first: "sixteen signed, <span class="nw">board-proven</span> releases" is one claim to a
         // reader, and the pattern never saw it while the tags sat inside it. Only inline tags: removing every tag

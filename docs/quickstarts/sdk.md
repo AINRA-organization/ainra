@@ -7,7 +7,18 @@ against them at your own clock.
 
 ```sh
 npm i @ainra/sdk            # published with Sigstore provenance
-npm audit signatures        # optional: verify where it was built before you trust it
+npm audit signatures        # optional: check the signed statement of where it was built
+```
+
+That command says only whether the statements are good. To read the repository, the tag and the workflow in them:
+
+```sh
+npm audit signatures --json --include-attestations | node -e '
+  const all = JSON.parse(require("fs").readFileSync(0, "utf8")).verified;
+  for (const p of all) for (const a of p.attestationBundles || []) {
+    const s = JSON.parse(Buffer.from(a.bundle.dsseEnvelope.payload, "base64")), w = s.predicate?.buildDefinition;
+    if (w) console.log(p.name, p.version, w.externalParameters.workflow);
+  }'
 ```
 
 From this repository the sample files are in `kits/verifier/sample-artifacts/`. From an empty folder, fetch them

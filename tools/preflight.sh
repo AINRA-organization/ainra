@@ -143,7 +143,7 @@ run "MCP fidelity"       "ainra_verify ≡ SDK on vectors" make mcp-test
 run "presentation shape" "CLI≡middleware≡MCP event"     make presentation-diff
 run "skills replay"      "skills.md runs as written"    make skills-replay
 if [ "$QUICK" != "1" ]; then
-  run "reproducibility"  "artifacts rebuild byte-exact" make repro
+  run "reproducibility"  "vectors, samples rebuild exact" make repro
 fi
 
 echo "────────────────────────────────────────────────────────────────"

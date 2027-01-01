@@ -19,7 +19,7 @@ intended audience, and nothing here assumes you ever spoke to them.
 | **The published record** | the site and the agent-readable surface | `ainra.org` | static, rebuilt from the repo |
 | **The site deploy path** | a *second* repo the host watches | `github.com/AINRA-organization/ainra-website` | push-to-deploy |
 | **The release path** | signed tags + release artifacts | `make release` → `scripts/release.sh` | git tags, GitHub releases |
-| **The reproducibility proof** | every published artifact, hashed | `MANIFEST.sha256` | in-repo, `make repro` regenerates |
+| **The reproducibility proof** | the test vectors and samples, hashed | `MANIFEST.sha256` | in-repo, `make repro` regenerates |
 | **The network** | a local, self-contained instance | `make genesis-local` | ephemeral, no external state |
 | **The release signing key** | signs tags and artifacts | offline, outside the repo (D-042) | passphrase-less by policy |
 | **Verifier answer keys** | private ground truth for challenges | gitignored, per-party | one file per issued challenge |
@@ -37,7 +37,7 @@ Do these in order. Each is a command, and each either works or tells you why not
 1. **Prove the repository is intact without trusting anyone.** `make preflight` from a *cold clone*. Every gate
    runs. If it is green, everything below is standing on something real.
 2. **Prove the artifacts are what they claim.** `make repro && make mirror && make verify-mirror`. This rebuilds
-   every published artifact, assembles the mirror, and byte-compares it against `MANIFEST.sha256`.
+   the test vectors and samples, assembles the mirror, and byte-compares it against `MANIFEST.sha256`.
    (`make mirror` is not optional — `verify-mirror` has nothing to verify without it. The first run of
    `make succession-drill` failed on exactly this, because this document said otherwise.)
 3. **Bring the network up locally.** `make genesis-local`. This needs nothing external — no keys you do not have,

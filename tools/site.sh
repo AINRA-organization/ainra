@@ -57,6 +57,7 @@ echo "  the download CLI == apps/cli-node (canonical); the Standard == docs/AINR
 # same renderer the browser uses), so every number reads with JavaScript off. Before the include sync, so the synced
 # nav/footer carry the stamped values.
 node tools/record-stamp.mjs
+node tools/page-dates.mjs     # an "Updated" date moves when the words it stands over do
 node tools/news.mjs           # the news page's entries and its feed, from site/news.json (hand-written, few);
                               # before the search index, which reads the page as a visitor will
 node tools/search-index.mjs   # the search box reads this one static file

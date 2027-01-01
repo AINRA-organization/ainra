@@ -34,8 +34,8 @@ So the page funds **the events, not the author**, and says what is genuinely unc
 > lines, with the root switched off.
 >
 > The engineering is done and public: four implementations, written separately by us, exist, the three in
-> Rust, TypeScript and Python agree on 1221 CC0 conformance vectors on verdict and reason, every artifact rebuilds
-> byte-for-byte from tagged source, and a stranger's cold clone passes the full board.
+> Rust, TypeScript and Python agree on 1221 CC0 conformance vectors on verdict and reason, the vectors and
+> samples rebuild byte for byte from tagged source, and a cold clone passes the full board.
 > **Verification is free forever and always will be — that is in the charter, enforced in code.**
 >
 > What is *not* done is the part money helps with. A neutral root is born in a recorded ceremony across independent

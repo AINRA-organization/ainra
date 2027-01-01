@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
 # Intake pre-checks (L2) — validate submitted evidence on the PR that carries it. This runs the PUBLIC half only
 # (signature, shape, corpus hashes, endpoint probe). It NEVER flips a Definition-of-Done row: the decisive
-# execution check needs a private answer key the maintainer holds offline. A green run means "well-formed".
+# execution check needs a private answer key that only the maintainer holds. A green run means "well-formed".
 name: Intake
 on:
   pull_request:

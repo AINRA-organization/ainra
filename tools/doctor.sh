@@ -39,7 +39,7 @@ if command -v sha256sum >/dev/null; then ok sha256sum "present"; elif command -v
 echo "── optional ──"
 command -v rustup   >/dev/null && ok rustup   "makes the 1.96 pin automatic"                 || warn rustup   "not found — without it the pin isn't enforced (any recent stable is usually fine)"
 command -v gitleaks >/dev/null && ok gitleaks "$(gitleaks version 2>/dev/null | head -1)"    || warn gitleaks "not found — 'make audit'/'make gitleaks' need it (CI installs it automatically)"
-command -v gpg      >/dev/null && ok gpg      "present (release signing)"                     || warn gpg      "not found — only needed to SIGN a release (unsigned releases still verify by rebuild)"
+command -v gpg      >/dev/null && ok gpg      "present (release signing)"                     || warn gpg      "not found — only needed to SIGN a release (the test vectors can be checked by a rebuild)"
 
 echo "──────────────────────────────────────────────────"
 if [ "$MISS" = "0" ]; then

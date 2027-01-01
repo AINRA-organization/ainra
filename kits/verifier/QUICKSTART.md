@@ -2,8 +2,9 @@
 # Check AINRA from outside: the 10-minute quickstart
 
 > **`@ainra/sdk` is published.** `npm i @ainra/sdk` installs the latest release from the public registry, with a
-> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` shows you where it was built. If you'd
-> rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no registry.
+> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` checks that statement. If
+> you'd rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no
+> registry.
 
 You check three things about AINRA on your own machine: a genuine passport is valid while the **root is offline**, a
 revoked one is refused, and a revoked one whose status list was edited is refused too. Then you answer a **challenge**

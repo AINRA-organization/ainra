@@ -420,7 +420,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <p>An agent can act for someone who acts for someone else: an owner delegates to a support desk, the desk to a bot. Each step is signed by both sides. Until now a verifier checked those signatures under keys the presentation itself supplied, so whoever wrote the passport could also write the chain. The first independent review of AINRA found this, and it is fixed in this release.</p>
       <p>Where a registrar binds its chains, every party in a chain now shows its own passport, and the key that signed each step must be the one in that passport. The registrar holds none of those keys. A chain that does not hold together is refused by name, chain_party_unbound.</p>
       <p>The test network's <span class="nw">registrar-07</span> now binds its chains, and its support bot is issued again through a bound chain. The earlier one stays valid: it was written into the log before the rule began, and the rule follows the log, not the calendar.</p>
-      <p class="nw-proof"><a href="https://github.com/JacobJandon/ainra/releases/tag/v0.10.0">The signed release</a><a href="https://github.com/JacobJandon/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-113</span></a><a href="https://github.com/JacobJandon/ainra/blob/main/CHANGELOG.md">Everything in it</a></p>
+      <p class="nw-proof"><a href="https://github.com/JacobJandon/ainra/releases/tag/v0.10.0">The signed tag</a><a href="https://github.com/JacobJandon/ainra/blob/main/docs/DECISIONS.md">Decision <span class="nw">D-113</span></a><a href="https://github.com/JacobJandon/ainra/blob/main/CHANGELOG.md">Everything in it</a></p>
     </article>
     <article class="nw-item nw-item--major" id="n-v0.9.0" data-kind="release" data-major>
       <p class="nw-when"><time datetime="2026-11-17">17 November 2026</time><span class="nw-kind nw-kind--release">Release</span><span class="nw-flag">Major</span></p>
@@ -551,7 +551,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <!--news:end-->
     </div>
     <p class="nw-none" data-news-none hidden>Nothing of that kind yet.</p>
-    <p class="nw-how">Every release and every serious incident must have an entry here. A program checks that, so we can’t quietly leave one out. For everything else, see the <a href="https://github.com/AINRA-organization/ainra/blob/main/CHANGELOG.md">changelog</a>, the <a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">decision log</a> and the <a href="incidents.json">incident log</a>.</p>
+    <p class="nw-how">Since 29 October 2026 every release and every serious incident has an entry here. A program checks that, so we can’t quietly leave one out. For older ones and everything else, see the <a href="https://github.com/AINRA-organization/ainra/blob/main/CHANGELOG.md">changelog</a>, the <a href="https://github.com/AINRA-organization/ainra/blob/main/docs/DECISIONS.md">decision log</a> and the <a href="incidents.json">incident log</a>.</p>
   </div>
 </section>
 </main>
@@ -629,7 +629,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <div class="status g-foot__status">
     <span class="live">This is a test network. The key ceremony for the real root hasn’t happened yet.</span>
     <span>No independent witness signs the log yet, so a registrar could show two people two different logs and nothing would catch it. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">We’re looking for witnesses.</a></span>
-    <span>The root issues no passports, scores no agents and never sees personal data.</span>
+    <span>The root issues no passports, scores no agents and gets none of the papers a registrar checks.</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">Record published</span> <span data-stamp="published-iso"><span class="nw">2026-12-27T12:56:56Z</span></span></span><span class="rclock__s"><span class="rclock__k">Record from</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span></span><span data-rc-more hidden><span class="rclock__l">(<span data-rc-age></span> ago)</span> <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard that anyone may use</span>
   </div>

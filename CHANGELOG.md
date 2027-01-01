@@ -10,6 +10,27 @@ We **publicly own fixed security bugs** — hiding them would be the opposite of
 
 ## [Unreleased]
 
+### Corrected: what we say about ourselves
+
+We read our own pages as a stranger would and checked 54 claims. These were wrong or said too much:
+
+- `npm audit signatures` says whether a package's signed statements are good. It does not print the workflow; the SDK
+  quickstart has a line that does.
+- `make repro` rebuilds the test vectors and samples. The README, `SECURITY.md` and nine other documents said it of
+  "every published artifact" or of a whole release. For the program on the releases page we can't promise the same
+  bytes yet.
+- `SECURITY.md` promised a vector for every fixed fault and said that four implementations run it. A fault gets a test
+  that failed before the fix, and a vector for three verifiers where it is about a verdict.
+- **Signature agents.** The comparison page says now that a switched-off passport also works until the next list
+  arrives. The difference is the limit.
+- Smaller ones: not every version has signed files to download; some servers stop at 8 KB of headers; a registrar, and
+  not the root, could show two histories of its log; the IETF draft is written and not sent; the names you type to get
+  a passport go to the registrar and its public log; the record begins on 13 November 2026; a chain can be followed to
+  its start where the registrar binds it; the news covers everything since 29 October 2026.
+- The "Updated" dates on the Foundation and Network pages are set by the build when the words change
+  (`tools/page-dates.mjs`).
+- `apps/landing`, an older page that is not part of the published site, is corrected in the same places.
+
 ## [0.11.3] — 2027-01-01
 
 The release commit; its board is `docs/releases/v0.11.3-board.md`. A security release for whoever runs a registrar

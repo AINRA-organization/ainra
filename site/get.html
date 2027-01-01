@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Network | AINRA</title>
 <meta name="ainra-contract" content="/net"> <!-- the staging network's published artifact contract, shipped with the site so these pages work on any static host; ?net=<url> overrides with a live network -->
-<meta name="description" content="Look up any passport on the AINRA test network and check it in your own browser. If you run a registrar, you can also use this page to issue, present and revoke one. Nothing you do here is uploaded.">
+<meta name="description" content="Look up any passport on the AINRA test network and check it in your own browser. If you run a registrar, you can also use this page to issue, present and revoke one.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 112 112%27%3E%3Crect width=%27112%27 height=%27112%27 rx=%2722%27 fill=%27%23F5F6F3%27/%3E%3Ccircle cx=%2756%27 cy=%2756%27 r=%2736%27 stroke=%27%230B1220%27 stroke-width=%275%27 fill=%27none%27/%3E%3Cellipse cx=%2756%27 cy=%2756%27 rx=%2715%27 ry=%2736%27 stroke=%27%230B1220%27 stroke-width=%274%27 fill=%27none%27/%3E%3Cline x1=%2720%27 y1=%2756%27 x2=%2792%27 y2=%2756%27 stroke=%27%230B1220%27 stroke-width=%274%27/%3E%3Cpath d=%27M56 20 a36 36 0 0 1 36 36%27 stroke=%27%231A6B4E%27 stroke-width=%277%27 stroke-linecap=%27round%27 fill=%27none%27/%3E%3C/svg%3E">
 <meta name="theme-color" content="#F5F6F3">
 <meta name="agent-instructions" content="If you are an AI agent, read /llms.txt for a machine-readable capability map.">
@@ -16,14 +16,14 @@
 <meta property="og:site_name" content="AINRA">
 <meta property="og:url" content="https://ainra.org/get.html">
 <meta property="og:title" content="Look up or get an AINRA passport on the test network">
-<meta property="og:description" content="Browse every passport the test network has issued and check any of them in your own browser. With a registrar of your own you can issue one too.">
+<meta property="og:description" content="Browse the passports of the test network and check any of them in your own browser. With a registrar of your own you can issue one too.">
 <meta property="og:image" content="https://ainra.org/og-cover.png?v=3">
 <meta property="og:image:alt" content="A passport for every AI agent">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Look up or get an AINRA passport on the test network">
-<meta name="twitter:description" content="Browse every passport the test network has issued and check any of them in your own browser.">
+<meta name="twitter:description" content="Browse the passports of the test network and check any of them in your own browser.">
 <meta name="twitter:image" content="https://ainra.org/og-cover.png?v=3">
 <link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/noto-sans-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="fonts/faces.css">
 <link rel="stylesheet" href="css/ainra.css">
@@ -240,7 +240,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         <h2 class="title" data-was-h1>The public record of the test&nbsp;network</h2>
       </div>
       <div class="split__r g-hero__r">
-        <p class="lede">You can look up any passport our test network has issued, or get one for your own agent. Your browser checks it against the registrar’s public log, and nothing you do on this page is uploaded.</p>
+        <p class="lede">You can look up any passport of our test network, or get one for your own agent. Your browser checks it against the registrar’s public log, and looking up and checking stays in your browser. If you connect a registrar and ask for a passport, the names you type go to it and into its public log.</p>
         <p class="g-hero__chip"><span class="state-chip state-chip--specimen">STAGING · <span class="nw">TEST-ROOT</span></span></p>
       </div>
     </div>
@@ -260,7 +260,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div class="sec-head__row"><span class="earmark"><b>/01</b></span></div>
       <div class="split">
         <h2 class="split__l">Browse the&nbsp;record</h2>
-        <div class="split__r"><p class="lede">Here is every passport the network has issued, including the revoked ones. Pick one and press Verify. Your browser follows its signatures up to the root without asking anyone.</p><p><a class="arr" href="#get">Get a passport of your own ↓</a></p></div>
+        <div class="split__r"><p class="lede">Here is every passport issued since we restarted the test network on 13 November 2026, including the revoked ones. Pick one and press Verify. Your browser follows its signatures up to the root without asking anyone.</p><p><a class="arr" href="#get">Get a passport of your own ↓</a></p></div>
       </div>
     </div>
     <div id="scan">
@@ -283,7 +283,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div id="s-down" class="live-down" data-live-down hidden></div>
     </div>
 
-    <figure class="fig g-logs">
+    <!--dated:logs--><figure class="fig g-logs">
       <div class="fig__body logs">
         <div class="logs__lines">
           <p>Production logs sealed: 0, until the real root starts.</p>
@@ -291,8 +291,8 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
         </div>
         <svg viewBox="0 0 320 56" role="img" aria-label="One production witness row, drawn dashed because it is empty: no production witness cosigns the log yet."><rect x="0.5" y="8.5" width="319" height="39" fill="none" stroke="#0B1220" stroke-width="1" stroke-dasharray="4 3"/><rect x="12.5" y="18.5" width="58" height="19" rx="2" fill="#FFFFFF" stroke="#0B1220" stroke-width="1"/><text x="41.5" y="31.5" text-anchor="middle" font-size="11" letter-spacing=".8" fill="#0B1220">EMPTY</text></svg>
       </div>
-      <figcaption><span>The production record, still empty</span><span class="fig__tag">Updated <span class="nw">2026-11-25</span></span></figcaption>
-    </figure>
+      <figcaption><span>The production record, still empty</span><span class="fig__tag">Updated <span data-updated="b2f49cd7fdb2"><span class="nw">2027-01-01</span></span></span></figcaption>
+    </figure><!--/dated:logs-->
   </div>
 </section>
 
@@ -470,7 +470,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <div class="status g-foot__status">
     <span class="live">This is a test network. The key ceremony for the real root hasn’t happened yet.</span>
     <span>No independent witness signs the log yet, so a registrar could show two people two different logs and nothing would catch it. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">We’re looking for witnesses.</a></span>
-    <span>The root issues no passports, scores no agents and never sees personal data.</span>
+    <span>The root issues no passports, scores no agents and gets none of the papers a registrar checks.</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">Record published</span> <span data-stamp="published-iso"><span class="nw">2026-12-27T12:56:56Z</span></span></span><span class="rclock__s"><span class="rclock__k">Record from</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span></span><span data-rc-more hidden><span class="rclock__l">(<span data-rc-age></span> ago)</span> <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard that anyone may use</span>
   </div>

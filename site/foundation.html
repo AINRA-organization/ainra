@@ -11,7 +11,7 @@
 <meta property="og:site_name" content="AINRA">
 <meta property="og:url" content="https://ainra.org/foundation.html">
 <meta property="og:title" content="Foundation | AINRA">
-<meta property="og:description" content="What exists at AINRA today and what doesn’t. The Standard v5.1 is public, there is a reference CLI and we have made twenty-five signed releases. No production log is sealed until the first public ceremony.">
+<meta property="og:description" content="What exists at AINRA today and what doesn’t. The Standard v5.1 is public, there is a reference CLI and we have made twenty-five versions, each with a signed tag. No production log is sealed until the first public ceremony.">
 <meta property="og:image" content="https://ainra.org/og-cover.png?v=3">
 <meta property="og:image:alt" content="A passport for every AI agent">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta name="twitter:title" content="Foundation | AINRA">
 <meta name="twitter:description" content="What exists at AINRA today and what doesn’t yet. The public key ceremony for the root is still to come.">
 <meta name="twitter:image" content="https://ainra.org/og-cover.png?v=3">
-<meta name="description" content="What exists at AINRA today and what doesn’t. The Standard v5.1 is public, there is a reference CLI and we have made twenty-five signed releases. No production log is sealed until the first public ceremony.">
+<meta name="description" content="What exists at AINRA today and what doesn’t. The Standard v5.1 is public, there is a reference CLI and we have made twenty-five versions, each with a signed tag. No production log is sealed until the first public ceremony.">
 <link rel="preload" href="fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="fonts/noto-sans-mono-latin-400.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="fonts/faces.css">
 <link rel="stylesheet" href="css/ainra.css">
 <link rel="stylesheet" href="css/living.css">
@@ -85,6 +85,7 @@
 .glyph-key .src{margin-top:var(--s3)}
 .register__row > h3 .glyph{margin-right:2px}
 @media (max-width:600px){.glyph-key ul{grid-template-columns:1fr}}
+.f-pay{margin-top:var(--s4)}
 </style><script>/* reveal only when motion is on (the same decision as js/motion.mjs), set before first paint */
 try{var m=localStorage.getItem("ainra-motion");if(m!=="off"&&(m==="on"||!matchMedia("(prefers-reduced-motion: reduce)").matches))document.documentElement.classList.add("rv")}catch(e){if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("rv")}
 /* fail safe: if js/reveal.mjs never starts, show everything rather than leave the page hidden */
@@ -244,18 +245,18 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   </div>
 
   <div class="f-register">
-    <p class="register__date">Updated <span class="nw">2026-11-25</span>. The numbers under this list come from <span data-record-clock><span class="rclock__k">the record published</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span> <span data-rc-more hidden>(<span data-rc-days></span> ago)</span></span></p>
+    <!--dated:register--><p class="register__date">Updated <span data-updated="6398c4b24a82"><span class="nw">2027-01-01</span></span>. The numbers under this list come from <span data-record-clock><span class="rclock__k">the record published</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span> <span data-rc-more hidden>(<span data-rc-days></span> ago)</span></span></p>
     <div class="register">
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>STANDARD <span class="state-chip state-chip--done">v5.1, PUBLIC ✓</span></h3><p>This is the whole specification. <a href="standard.html">Read it here</a> or download the <a href="AINRA_I_The_Standard.md">canonical file</a>.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>REFERENCE CLI <span class="state-chip state-chip--done">v0.4.2, WORKING ✓</span></h3><p>A small <span class="nw">command-line</span> tool with real signatures and a <span class="nw">hash-chained</span> log. It needs nothing but Node, and you can watch it catch a forged tier or a rewritten history. <a href="ainra-cli-v0.4.2.zip">Download it</a>.</p></div>
-<div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>REFERENCE IMPLEMENTATION <span class="state-chip state-chip--done">PUBLIC, <span class="nw">TWENTY-FIVE</span> SIGNED RELEASES</span></h3><p>All of our code is public, from issuing and logging a passport to revoking and checking it. We’ve made <span class="nw">twenty-five</span> signed releases so far, and v0.11.3 is the current one. If you clone <a href="https://github.com/AINRA-organization/ainra">the repository</a> on a fresh machine, every check in it passes there too.</p></div>
+<div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>REFERENCE IMPLEMENTATION <span class="state-chip state-chip--done">PUBLIC, <span class="nw">TWENTY-FIVE</span> SIGNED TAGS</span></h3><p>The code is <a href="https://github.com/AINRA-organization/ainra">public</a>, from issuing and logging a passport to revoking and checking it. We’ve made <span class="nw">twenty-five</span> versions so far, each with a signed tag, and v0.11.3 is the current one. Most of them also have signed files to download. Before a release, every check has to pass on a fresh clone.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="blinker"></span>THE ROOT <span class="state-chip state-chip--pending">MADE BY ONE OPERATOR</span></h3><p>We have made a root with two keys, one split among nine shares of which any five can sign (FROST) and one <span class="nw">post-quantum</span> (<span class="nw">SLH-DSA</span>). The test network runs under it, and you can check a passport against the root alone, with our servers switched off (<span class="nw"><code>make genesis-verify</code></span>). What’s missing is the public ceremony, where independent custodians each hold a share, together with the outside verifiers and the <span class="nw">14-day</span> soak.</p></div>
-<div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="zero"></span>WITNESSES <span class="state-chip state-chip--gap">0 OPERATORS TODAY</span></h3><p><b>The witnesses have no operators, so the guarantee they give is not in force today.</b> A witness signs our log as well, and that is what would stop the root from showing you one history and somebody else another. We’ve built this part and we test it on every release: when we plant a forked log, a quorum of witnesses refuses it. But without real witnesses you have to trust us not to do that, because you can’t check it. You can be the first with one command, <code>bash kits/witness/be-a-witness.sh</code>. <a href="foundation.html#access">Tell us you’re interested</a>.</p></div>
+<div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="zero"></span>WITNESSES <span class="state-chip state-chip--gap">0 OPERATORS TODAY</span></h3><p><b>The witnesses have no operators, so the guarantee they give is not in force today.</b> A witness signs a registrar’s log as well, and that is what would stop the registrar from showing you one history of its log and somebody else another. We’ve built this part and we test it on every release: when we plant a forked log, a quorum of witnesses refuses it. But without real witnesses you have to trust the registrar not to do that, because you can’t check it. You can be the first with one command, <code>bash kits/witness/be-a-witness.sh</code>. <a href="foundation.html#access">Tell us you’re interested</a>.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="blinker"></span>EXTERNAL VERIFIERS <span class="state-chip state-chip--gap">INVITED</span></h3><p>The verifier kit and the conformance tests are published, so anyone can check our work on their own machines and sign what they found. We need 3 such statements and have 0 so far. <a href="foundation.html#access">Would you do one?</a></p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="block"></span>CONFORMANCE <span class="state-chip state-chip--done">1221/1221 ✓</span></h3><p>We wrote the verifier three times, in Rust, TypeScript and Python. All three give the same verdict and the same reason on all 1221 CC0 conformance vectors, byte for byte. A fourth program, the reference CLI, agrees with them on the canonical encoding. You can repeat this with <code>make diff</code> in the repository, where the vectors are published too.</p></div>
 <div class="register__row"><h3><span class="glyph glyph--sm" data-glyph="glider"></span>REVOCATION <span class="state-chip state-chip--done">MEASURED ON ONE MACHINE</span></h3><p>In our soak drill (<span class="nw"><code>make soak-smoke</code></span>) three verifiers on one machine, each fetching a fresh status list for every check, refused a revoked passport in under 60 seconds. At the strictest setting a verifier may use a list up to 30 seconds old, and by default up to five minutes old. The long test, 14 days in several regions, runs when the real root starts.</p></div>
     </div>
-  </div>
+  </div><!--/dated:register-->
 
   <div class="f-live" data-live-panel hidden>
     <div class="spec-row spec-row--5">
@@ -283,7 +284,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <div class="f-cols">
     <div><span class="earmark">Members</span><h3>Who the members&nbsp;are</h3><p>Issuers, attestors, verifiers, witnesses, companies that provide data and name resolution, and members who speak for the public interest. Each group has its own part in the assembly. The assembly elects the board, and the charter limits what the board can do.</p></div>
     <div><span class="earmark">Separation</span><h3>Who holds the&nbsp;keys</h3><p>Custodians hold shares of the root’s key and witnesses sign the log. Neither of them sits on the board or in the assembly, so no person and no institution can act alone.</p></div>
-    <div><span class="earmark">Transparency</span><h3>What gets published</h3><p>The statutes, minutes, budgets, audits, fee schedules and ceremonies will all be public. The root keeps a record of facts. It doesn’t handle money or personal data, and it doesn’t judge anyone.</p></div>
+    <div><span class="earmark">Transparency</span><h3>What gets published</h3><p>The statutes, minutes, budgets, audits, fee schedules and ceremonies will all be public. The root keeps a record of facts. Its charter forbids it to handle payments, hold personal data or judge anyone.</p></div>
   </div>
   <p class="f-close">For now AINRA is a <b>proposal</b> for that neutral root, written as an open standard that anyone can run or fork. Mihail Georgiev founded it with Eric, the <span class="nw">co-founder</span>. You don’t have to take their word for any of this, because the code and the record are public.</p>
 </section>
@@ -310,7 +311,9 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <div class="sec-head__row"><span class="earmark"><b>/04</b></span></div>
     <div class="split">
       <h2 class="split__l">Who pays and who&nbsp;earns</h2>
-      <div class="split__r"><p class="lede">Companies buy passports for their agents from registrars. Registrars are independent companies that set their own prices and keep what they earn. They pay the root a flat accreditation fee, the same for every registrar, and at most 10 cents per agent per year. Grants help at the start, and checking a passport is always free. The root is <span class="nw">non-profit</span>, so its income runs the network and doesn’t go to owners. The registrars are the ones who earn. The fee can fall but never rise, because we want the root to be so cheap that replacing it would cost more than keeping it. As the network grows, the fee should come down towards what it costs to keep the records. We charge nothing yet, and the first fee schedule will be signed on the day the real root is founded.</p></div>
+      <div class="split__r"><p class="lede">Companies buy passports for their agents from registrars, and the registrars keep what they earn. Checking a passport is always free.</p>
+      <p class="f-pay">Registrars are independent companies that set their own prices. Each registrar will pay the root the same flat accreditation fee, and at most 10 cents per agent per year. That fee may fall but never rise, because we want the root to be so cheap that replacing it would cost more than keeping it. As the network grows, it should come down towards what it costs to keep the records.</p>
+      <p class="f-pay">The root is <span class="nw">non-profit</span>, so its income runs the network and doesn’t go to owners. Grants help at the start. We charge nothing yet, and the first fee schedule will be signed on the day the real root is founded.</p></div>
     </div>
   </div>
 </section>
@@ -323,7 +326,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     </div>
   </div>
   <ol class="steps-rail">
-    <li class="is-current"><span class="steps-rail__label">Now</span><h3 class="steps-rail__name">Let others check&nbsp;it</h3><p class="steps-rail__text">We’re asking outside people to verify our work, against criteria we wrote down beforehand, and we’re filing the standard in the open with our code as its test suite. Three implementations already agree on all 1221 vectors on verdict and reason, and a fourth agrees on the canonical encoding. Anyone can clone the repository and run every check.</p></li>
+    <li class="is-current"><span class="steps-rail__label">Now</span><h3 class="steps-rail__name">Let others check&nbsp;it</h3><p class="steps-rail__text">We’re asking outside people to verify our work, against criteria we wrote down beforehand, and we’ve written a draft for the IETF. It’s in the repository, and we haven’t sent it yet. Three implementations already agree on all 1221 vectors on verdict and reason, and a fourth agrees on the canonical encoding. Anyone can clone the repository and run every check.</p></li>
     <li><span class="steps-rail__label">Next</span><h3 class="steps-rail__name">Start the real&nbsp;root</h3><p class="steps-rail__text">For this we need institutions that host the root together with us, and a charter they have agreed to. Then comes the public ceremony that seals the first log. After it we want two kinds of registrars issuing passports, and one revocation that you can watch spread around the world.</p></li>
     <li><span class="steps-rail__label">Later</span><h3 class="steps-rail__name">Keep going</h3><p class="steps-rail__text">There will be years when growth stalls or somebody puts pressure on the root. We’re deciding now how to respond, so that nobody has to invent an answer on a bad day.</p></li>
     <li><span class="steps-rail__label">In the end</span><h3 class="steps-rail__name">No longer need&nbsp;us</h3><p class="steps-rail__text">We’d like the network to run without its founders, and checking an agent to be as ordinary as looking at a clock. Keys will have to pass from one generation of custodians to the next, and we’ll practise what happens if the network splits. If people one day choose a better successor, the root’s last job is to help everybody move there in good order.</p></li>
@@ -381,7 +384,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <div class="sec-head__row"><span class="earmark"><b>/08</b></span></div>
     <div class="split">
       <h2 class="split__l">Check what you download</h2>
-      <div class="split__r"><p class="lede">We sign every release. You can go further and rebuild the conformance corpus from the tagged source, and it comes out the same to the last byte. After that you don’t need to trust our signature.</p></div>
+      <div class="split__r"><p class="lede">The files on our releases page are signed. You can go further and rebuild the conformance corpus from the tagged source, and it comes out the same to the last byte. For the corpus you then don’t need our signature. For the program you still do, because we can’t promise yet that your own build of it comes out the&nbsp;same.</p></div>
     </div>
   </div>
   <div class="split">
@@ -389,7 +392,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div class="code-panel"><div class="code-panel__body"><h3 class="code-panel__cap">Signing key</h3><pre>SHA256:V1ZbCNdPDEe5plpYq07dGCsoensF4Q+MPPQQkcj5pi4</pre><p>It’s an SSH Ed25519 key. The public half is in the repository (<code>release/ainra-release.pub</code>) and the private half is kept offline.</p></div></div>
     </div>
     <div class="split__r f-ri__how">
-      <h3>How to&nbsp;verify</h3><p>Check the signature, then rebuild from source with <code>make repro</code> and compare the manifest. The rebuild needs no key at all.</p><p><a class="link-hook" href="RELEASE-VERIFY.md">Read the full guide, <span class="nw">RELEASE-VERIFY.md</span> →</a></p>
+      <h3>How to&nbsp;verify</h3><p>Check the signature, then rebuild the corpus with <code>make repro</code> and compare the manifest. The rebuild needs no key at all.</p><p><a class="link-hook" href="RELEASE-VERIFY.md">Read the full guide, <span class="nw">RELEASE-VERIFY.md</span> →</a></p>
     </div>
   </div>
 </section>
@@ -468,7 +471,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
   <div class="status g-foot__status">
     <span class="live">This is a test network. The key ceremony for the real root hasn’t happened yet.</span>
     <span>No independent witness signs the log yet, so a registrar could show two people two different logs and nothing would catch it. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">We’re looking for witnesses.</a></span>
-    <span>The root issues no passports, scores no agents and never sees personal data.</span>
+    <span>The root issues no passports, scores no agents and gets none of the papers a registrar checks.</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">Record published</span> <span data-stamp="published-iso"><span class="nw">2026-12-27T12:56:56Z</span></span></span><span class="rclock__s"><span class="rclock__k">Record from</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span></span><span data-rc-more hidden><span class="rclock__l">(<span data-rc-age></span> ago)</span> <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard that anyone may use</span>
   </div>

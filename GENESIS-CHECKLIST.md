@@ -18,7 +18,8 @@ Nothing here is faked. A step is ✅ only when its artifact exists and independe
 ### 0. Pre-flight (done — CI-gated)
 - [x] Repo public, CI green on every push (`.github/workflows/ci.yml`): test · diff · wedge · drill · testbed ·
   genesis-local · repro · verify-mirror · check-freeze · fuzz · S7 · license · N7.
-- [x] Every published artifact byte-reproducible (`make repro`) and mirror-verifiable root-dark (`make verify-mirror`).
+- [x] The test vectors and samples byte-reproducible (`make repro`) and mirror-verifiable root-dark
+  (`make verify-mirror`).
 - **Proof:** the green CI run + `MANIFEST.sha256`.
 
 ### 1. Rehearse (done — smoke-proven)

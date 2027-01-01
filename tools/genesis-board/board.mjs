@@ -203,7 +203,7 @@ const rows = [
   ["laptop",   "Offline / external verify (root dark)", "✅", "genesis-local stage 3; kits/verifier"],
   ["laptop",   "Revocation fails closed (local)", "✅", "genesis-local stage 4"],
   ["laptop",   "Injected fork caught in-proc + networked", "✅", "make drill · drill-networked"],
-  ["laptop",   "Artifacts rebuild byte-for-byte", "✅", "make repro · verify-mirror"],
+  ["laptop",   "Vectors and samples rebuild byte-for-byte", "✅", "make repro · verify-mirror"],
   ["external", `≥${VERIFIERS_REQUIRED} external verifiers`,
     distinctKeys >= VERIFIERS_REQUIRED ? "✅" : "⏳",
     `${distinctKeys}/${VERIFIERS_REQUIRED} distinct valid attestations (${verifiers.length - validVerifiers.length} invalid rejected)`],
@@ -221,7 +221,7 @@ const rows = [
       ? (cosigs.unverifiable ? `cosignatures present but unverifiable: ${cosigs.unverifiable}`
         : `${cosigs.best}/${WITNESSES_REQUIRED} independent cosignatures observed over one log-signed checkpoint (${cosigs.project} under project keys not counted, ${cosigs.rejected} rejected)`)
       : "no cosignatures yet · machinery: kits/witness (make drill-networked proves the mechanism)"],
-  ["external", "An outsider rebuilds a release from public artifacts",
+  ["external", "An outsider rebuilds the vectors and samples of a release",
     rebuildKeys >= 1 ? "✅" : "⏳",
     rebuilds.length
       ? `${rebuildKeys} outside rebuilder(s) whose signed manifest digest matches the tag (${rebuilds.length - validRebuilds.length} rejected)`

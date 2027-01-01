@@ -26,7 +26,7 @@ an hour on a cryptic error. This is the supported set — CI runs on the pinned 
 |---|---|
 | **rustup** | makes the Rust 1.96 pin automatic (recommended). |
 | **gitleaks** | `make audit` / `make gitleaks` (the secret scan). CI installs it; locally, install from your package manager or the GitHub releases. |
-| **gpg** / cosign / minisign | signing a release manifest (`make release` → `RELEASING.md`). Unsigned releases still verify by rebuild-from-source. |
+| **gpg** / cosign / minisign | signing a release manifest (`make release` → `RELEASING.md`). Without a signature you can still check the test vectors, by rebuilding them from source. |
 
 ## The one trap worth knowing
 

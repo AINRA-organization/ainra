@@ -2,8 +2,9 @@
 # Verifier kit: check AINRA yourself
 
 > **`@ainra/sdk` is published.** `npm i @ainra/sdk` installs the latest release from the public registry, with a
-> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` shows you where it was built. If you'd
-> rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no registry.
+> Sigstore attestation from the GitHub-hosted runner that built it. `npm audit signatures` checks that statement. If
+> you'd rather read the source that you run, clone the repository and use `make verifier-kit-smoke`. That needs no
+> registry.
 
 We need people from outside who check our work, and this kit is for them. It takes less than 10 minutes on your own machine and
 uses **only the published `@ainra/sdk`**. First you see that a real passport is valid while the **root is offline**, that a

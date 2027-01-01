@@ -341,7 +341,8 @@ Quantum:
 
 # Privacy Considerations
 
-A link names a key, an operator and, for an issuer link, an issuer name; it holds no personal data. Relying parties
+A link names a key, an operator and, for an issuer link, an issuer name. An operator can be one person,
+and then its name can be personal data. Relying parties
 fetch whole indexes and whole status lists, so no request reveals which agent is being checked. Registrars hold
 whatever evidence they used to establish the operator's identity; none of it appears in the link.
 

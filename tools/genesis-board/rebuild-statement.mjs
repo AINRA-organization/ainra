@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
-// A REBUILD STATEMENT (PLAN-M50 step 5) — what an outsider signs after rebuilding a release from public artifacts, so
-// the genesis board's "an outsider rebuilds a release" row can move on evidence instead of on our word.
+// A REBUILD STATEMENT (PLAN-M50 step 5) — what an outsider signs after rebuilding a release's vectors, so
+// the genesis board's "an outsider rebuilds" row can move on evidence instead of on our word.
 //
 //   git checkout v0.6.0 && make repro       # on YOUR machine; writes MANIFEST.sha256 from what you rebuilt
 //   node tools/genesis-board/rebuild-statement.mjs --tag v0.6.0 --key my-rebuild.pem --builder "<who you are>" \
@@ -10,7 +10,7 @@
 // ran under cannot change it — and is signed with YOUR Ed25519 key (--keygen makes one, 0600). The board counts it
 // only if the digest equals the one it computes from MANIFEST.sha256 at that tag and the key is not one the project
 // signs with (witnesses/project-keys.json). Submit it as evidence/rebuild/<you>.json. It proves your rebuild produced
-// the published artifacts byte for byte; it does not prove your toolchain was independent of ours.
+// the test vectors and samples byte for byte; it does not prove your toolchain was independent of ours.
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from "node:crypto";

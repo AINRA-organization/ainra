@@ -3,14 +3,14 @@
 
 Everything AINRA publishes is **static files**. That single fact is what makes the rest of this document possible:
 verification is local and offline, so N agents add ~zero load to the root; a mirror is a plain CDN edge; and anyone
-can rebuild the whole set from source and check any mirror against it without trusting the mirror or us.
+can rebuild the test vectors and samples from source and check any mirror of them without trusting the mirror or us.
 
 Three things used to be three documents. They are one topic, read in this order:
 
 1. **[The contract](#the-contract)** — what is served, at which paths, with which HTTP behaviour.
 2. **[Mirroring](#mirroring)** — how to serve a copy, and how to point any verifier at it.
-3. **[Reproducibility](#reproducibility)** — how to rebuild every published byte from source, and what is
-   deliberately excluded from byte-identity.
+3. **[Reproducibility](#reproducibility)** — how to rebuild the test vectors and samples from source, and what is
+   excluded from byte-identity.
 
 ---
 
@@ -122,8 +122,9 @@ pending DoD rows.
 
 ## Reproducibility
 
-The trust root of the AINRA conformance corpus is the **source**, not our word: anyone can rebuild every published
-artifact from a clean checkout and get byte-identical output, then verify any mirror against the resulting manifest.
+The trust root of the AINRA conformance corpus is the **source**, not our word: anyone can rebuild every file in
+`MANIFEST.sha256` from a clean checkout and get byte-identical output, then verify any mirror against the
+resulting manifest.
 This document is the toolchain lock an external builder needs.
 
 ## What is reproducible (the published artifact set)
@@ -164,6 +165,13 @@ Given the same source tree + this toolchain, `make repro` on a stranger's laptop
   compiler version. It is verified for **behaviour**, not byte-hash: the four-way differential (`make diff`)
   proves `dist` agrees with `ainra-core` on all 1221 + 17 + 9 vectors. Byte-pinning a compiler output would couple the
   spec corpus to a compiler release; the differential is the stronger, version-independent guarantee.
+- **The program on the releases page** (`ainra-<version>-<host-target>`): nobody has shown yet that a second build gives
+  the same bytes. Its signature says who published it.
+- **The smaller vector families** (gate, link, decision, presentation, currency, directory epochs) are not in the
+  manifest. `make vectors-check` runs the committed files through the Rust core and compares the verdicts. It doesn't
+  rebuild them.
+- **The published record** under `/net/`: a registrar's signed files, which no source can make again. You check their
+  signatures.
 - **`docs/BENCHMARKS.md`** — timing-derived (`Instant::now()`), intentionally not an artifact.
 
 ## Mirrors

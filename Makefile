@@ -443,7 +443,7 @@ drill-networked:
 	bash tools/drill-networked.sh $(or $(N),5) $(or $(K),3)
 
 # M7 — reproducibility + mirrors + docs freeze.
-# Prove the published artifact set rebuilds byte-for-byte (twice, and == committed); emit MANIFEST.sha256.
+# Prove the test vectors and samples rebuild byte-for-byte (twice, and == committed); emit MANIFEST.sha256.
 repro:
 	bash tools/repro.sh
 
@@ -520,6 +520,7 @@ site-check:
 	node tools/site-includes.mjs --check
 	node tools/record-stamp.mjs --check
 	node tools/nobreak.mjs --check
+	node tools/page-dates.mjs --check
 	node tools/news.mjs --check
 	node tools/news.mjs --drill
 	node tools/security-txt.mjs

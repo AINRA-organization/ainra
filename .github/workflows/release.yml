@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-# Tag-triggered release (L2). On a vX.Y.Z tag: enforce the one release rule, rebuild the artifacts reproducibly,
+# Tag-triggered release (L2). On a vX.Y.Z tag: enforce the one release rule, rebuild the test vectors from source, build the CLI,
 # generate provenance + SBOM + the signable manifest, and attach everything to a DRAFT release with the board link.
 #
 # WHY A DRAFT, AND WHY NO SIGNATURE HERE: D-042 — the release signing key is OFFLINE and never enters the repo or
 # CI. So CI produces everything a downloader needs EXCEPT the detached signature; the maintainer attaches the
 # offline-produced SHA256SUMS.sig and publishes. Signatures prove *who* (maintainer, offline); this workflow
-# proves *what* (reproducible bytes from the tagged source). The one release rule is sovereign: no board evidence
+# proves *what* (built here, from the tagged source). The one release rule is sovereign: no board evidence
 # for this version ⇒ the job fails before building anything.
 name: Release
 on:
@@ -87,7 +87,7 @@ jobs:
           echo "::error::rule (D-040): no full board from a clean clone at the release commit ⇒ no release."
           exit 1
 
-      - name: reproducible build — artifacts + provenance + SBOM + manifest
+      - name: build — artifacts + provenance + SBOM + manifest
         run: |
           set -euo pipefail
           apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-venv nodejs npm zip >/dev/null
@@ -104,7 +104,7 @@ jobs:
           V="${{ steps.v.outputs.version }}"
           NOTES="$(mktemp)"
           {
-            echo "Reproducible artifacts built by CI from the tagged source. **This is a draft.**"
+            echo "Artifacts built by CI from the tagged source. **This is a draft.**"
             echo
             echo "The detached signature (\`SHA256SUMS.sig\`) is **added by the maintainer offline** — the release key never"
             echo "enters CI (D-042). Verify per \`RELEASE-VERIFY.md\`: check the signature, check every artifact against the"

@@ -9,7 +9,7 @@ their artifacts arrive: **as a pull request that verifies itself in CI.**
 | Prove you verified AINRA independently | `evidence/verifier/<your-id>.json` | public checks (signature, shape, corpus hashes, nonce) | **≥3 distinct valid attestations**, each confirmed against the maintainer's private answer key |
 | Run a witness | `evidence/witness/<candidate-id>.json` | shape check + a probe of your declared endpoint | never automatically — candidacies are candidacies |
 | Show what your witness signed | `evidence/cosignatures/<name>.json` | nothing; `make genesis-status` verifies it | **≥3 distinct outside keys** cosigning one checkpoint the log signed |
-| Rebuild a release yourself | `evidence/rebuild/<your-id>.json` | nothing; `make genesis-status` verifies it | one signed statement whose manifest digest matches the tag |
+| Rebuild the vectors and samples of a release yourself | `evidence/rebuild/<your-id>.json` | nothing; `make genesis-status` verifies it | one signed statement whose manifest digest matches the tag |
 | Hold a custodian share | (no file) — the ceremony packet | nothing; it is a conversation | at the recorded ceremony |
 
 **Nothing here flips a DoD row.** CI validates the *public* half of a submission. The check that decides is the
@@ -85,7 +85,7 @@ merged as part of a submission.
 
 ## 2b. An outside rebuild (`evidence/rebuild/`)
 
-Rebuild a tagged release on your own machine and sign what you got:
+Rebuild the vectors and samples of a tagged release on your own machine and sign what you got:
 
 ```sh
 git checkout v0.6.0 && make repro
@@ -94,7 +94,7 @@ node tools/genesis-board/rebuild-statement.mjs --tag v0.6.0 --key my-rebuild.pem
 
 Submit `rebuild-statement.json` as `evidence/rebuild/<your-id>.json`. It counts when its signature verifies, your key
 is not one the project signs with, and its manifest digest equals the one computed from `MANIFEST.sha256` at that tag
-(lines sorted bytewise, so your locale cannot change it). It proves your rebuild reproduced the published artifacts
+(lines sorted bytewise, so your locale cannot change it). It proves your rebuild reproduced the test vectors and samples
 byte for byte; it does not prove your toolchain is independent of ours.
 
 ## 3. Custodian interest

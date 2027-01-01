@@ -183,7 +183,8 @@ registrar (P1–P6), and it has no console and no self-serve surface (D-034).
 - *Compliance.* Everything public from the first notice (ICANN keeps the first stage confidential). Notices state
   facts and never scores. The suspension rung already exists and is stronger than ICANN's: distrust from a log leaf
   (D-044), which cannot be backdated.
-- *Escrow.* AINRA's logs are public and hold no personal data, so the log and its mirrored exports are the escrow.
+- *Escrow.* AINRA's logs are public and have no field for personal data, so the log and its mirrored exports are the
+  escrow.
 - *Portability.* Driven by the holder, with the operator's key (not only the agent's) as the transfer proof, a
   public pending record, a contest window and a lock after transfer.
 

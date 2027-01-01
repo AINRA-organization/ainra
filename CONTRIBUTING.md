@@ -15,7 +15,8 @@ These are fixed. If one of them seems to conflict with the Master Technical Spec
 - **No new cryptography of our own.** Use the libraries we already have. In what we ship, the one exception so far is
   the RSA check in the TypeScript SDK (D-112); the test vector generator also signs with RSA by hand, with public test
   keys. To change an algorithm you need an ADR and an entry in DECISIONS.
-- **No third-party names anywhere** in code, fixtures or docs. Registrars are `registrar-NN`, and operators are
+- **No third-party names as examples** in code, fixtures or docs, and none in prose unless the text is about them, as in
+  `docs/LANDSCAPE.md`. Registrars are `registrar-NN`, and operators are
   `acme`, `globex` or `operator-NN`. The S7 linter checks it.
 - **No telemetry in what we ship** (`ainra-core`, the SDKs). A kit or tutorial may count its use if the user turns that on,
   and then it only counts (see the READMEs of the kits).

@@ -85,8 +85,11 @@ make repro                                     # rebuilds MANIFEST.sha256 from s
 tar -xzf /path/to/ainra-vectors-<version>.tar.gz   # the released corpus
 diff <(sort MANIFEST.sha256) <(sort ./MANIFEST.sha256)   # released manifest == rebuilt-from-source manifest
 ```
-If the last `diff` prints nothing, the released conformance corpus is exactly what the source produces. For v0.2.0 you can
-see our own run of `make repro` in `docs/releases/v0.2.0-board.md`, under "reproducibility → artifacts rebuild byte-exact".
+If the last `diff` prints nothing, the released conformance corpus is exactly what the source produces. The manifest
+holds the passport, delta and directory vectors and the samples. For our other vectors `make vectors-check` only
+compares the verdicts of the committed files. The program `ainra-<version>-<host-target>`
+is not in the manifest, and we can't promise yet that your own build of it comes out the same to the byte. For v0.2.0
+you can see our own run of `make repro` in `docs/releases/v0.2.0-board.md`, under "reproducibility → artifacts rebuild byte-exact".
 
 ## Verifying a platform release (from the releases page)
 

@@ -395,7 +395,7 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
       <div class="sec-head__row"><span class="earmark"><b>/02</b></span></div>
       <div class="split">
         <h2 class="split__l">Who stands behind<br>an&nbsp;agent</h2>
-        <p class="lede split__r">Every passport says what kind of authority the agent has. When authority is passed on, it can only get smaller, and you can always follow it back to where it started. Agents that act entirely on their own have a class too. Pick one to read about&nbsp;it.</p>
+        <p class="lede split__r">Every passport says what kind of authority the agent has. When authority is passed on, it can only get smaller. Some registrars bind their chains, and there each party shows its own passport, so you can follow the authority back to where it started. Elsewhere you have the registrar’s word for it. Agents that act entirely on their own have a class too. Pick one to read about&nbsp;it.</p>
       </div>
     </div>
     <div class="split pick">
@@ -573,7 +573,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
   <div class="status g-foot__status">
     <span class="live">This is a test network. The key ceremony for the real root hasn’t happened yet.</span>
     <span>No independent witness signs the log yet, so a registrar could show two people two different logs and nothing would catch it. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">We’re looking for witnesses.</a></span>
-    <span>The root issues no passports, scores no agents and never sees personal data.</span>
+    <span>The root issues no passports, scores no agents and gets none of the papers a registrar checks.</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">Record published</span> <span data-stamp="published-iso"><span class="nw">2026-12-27T12:56:56Z</span></span></span><span class="rclock__s"><span class="rclock__k">Record from</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span></span><span data-rc-more hidden><span class="rclock__l">(<span data-rc-age></span> ago)</span> <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard that anyone may use</span>
   </div>
@@ -607,7 +607,7 @@ $ ainra verify ./reg ainra:registrar-07:acme:invoicing@1.0.0
   const authData=[
     ['A1 HUMAN-DELEGATED','A real person stands behind the agent. The registrar checked who they are and keeps the evidence, while the root and everyone who checks the passport see only a digest of it, so the person stays private. The passport lists what the agent may do and says when it ends. It has no field for how much the agent may spend. A limit is one more word in that list, for example “pay:max-50-eur”, and the shop has to read it and hold the agent to it. The Standard has mandates for such limits. In a passport today a mandate is only an id and the id of the one above it, and you can’t withdraw it by itself yet, because we haven’t built that.'],
     ['A2 ORGANIZATION-DELEGATED','A company or another legal entity stands behind the agent, and the registrar has verified it. The registrar also knows which officers of that company are responsible.'],
-    ['A3 AGENT-DELEGATED','Another agent with a passport gave this one its authority. Both sides sign each hand-over, and permissions can only get smaller. From the passport alone you can follow the whole chain back to where it started.'],
+    ['A3 AGENT-DELEGATED','Another agent with a passport gave this one its authority. Both sides sign each hand-over, and permissions can only get smaller. The passport lists the whole chain, back to where it started.'],
     ['A4 AUTONOMOUS','The agent acts on its own, and its passport says so. It needs an address where somebody can be reached and a timer that must be renewed, or the passport lapses. To climb the tiers it also needs a bond, an insurance or a named steward. You decide whether you accept such agents.']
   ];
   const authBtns=[...document.querySelectorAll('[data-a]')];

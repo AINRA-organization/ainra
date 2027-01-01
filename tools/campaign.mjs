@@ -420,7 +420,7 @@ function cmdCheck() {
   else pass(`ROADMAP witness-candidacy count matches the registry (${w})`);
 
   // M28 Task 4b — the PUBLIC pages must state the witness gap while the gap exists. Witness cosigning is what
-  // stops the root showing one history to one party and another to another; with zero operators that guarantee is
+  // stops a registrar showing one history to one party and another to another; with zero operators that guarantee is
   // not in force, and a site that describes it in the present tense is claiming a control it does not have. This
   // is the one place where prose drifting back is a correctness problem, not a tidiness one, so it is gated.
   //

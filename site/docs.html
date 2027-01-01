@@ -328,16 +328,16 @@ addEventListener("pagereveal",function(e){if(e.viewTransition)document.documentE
     <div class="chap__body">
       <div class="sec-head"><div class="sec-head__row"><span class="earmark"><b>/02</b></span><a href="#install">↳ #install</a></div>
         <div class="split"><h2 class="split__full" id="install">Install</h2></div></div>
-    <p>Clone the public repository. All our checks have to pass on a fresh clone. CI tries that every night, and for each release you’ll find the results in <code>docs/releases/</code>.</p>
+    <p>Clone the public repository. Before each release all our checks have to pass on a fresh clone, and you’ll find the results in <code>docs/releases/</code>. CI runs most of them every night.</p>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">terminal</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0">$ git clone https://github.com/AINRA-organization/ainra && cd ainra
 $ make verify        <span class="c"># the real verifier checks a valid and a revoked passport</span>
 $ make issue-first   <span class="c"># starts a local registrar and issues your first passport</span></pre></div></div>
-    <p><b>You can also install only the verifier.</b> The npm and PyPI packages come with signed statements that say which workflow built them, so you can check where a package came from before you use it.</p>
+    <p><b>You can also install only the verifier.</b> The npm and PyPI packages come with signed statements that name the workflow that built them, so you can check where a package came from before you use it. The npm command below only tells you whether the statements are good. <a href="https://github.com/AINRA-organization/ainra/blob/main/docs/quickstarts/sdk.md">The SDK quickstart</a> has a line that prints the workflow.</p>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">terminal</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0">$ npm i @ainra/sdk        <span class="c"># Sigstore provenance</span>
-$ npm audit signatures    <span class="c"># shows which workflow built it</span>
+$ npm audit signatures    <span class="c"># checks those signed statements</span>
 
 $ pip install ainra       <span class="c"># PEP 740 attestations, published token-free</span></pre></div></div>
-    <p>If you don’t want to clone anything, download <a href="ainra-cli-v0.4.2.zip">the reference CLI (zip)</a>. It runs wherever you have <code>node</code> and needs nothing else. The <a href="https://github.com/AINRA-organization/ainra/releases" rel="noopener">releases page</a> has the signed files of each release: a Linux x86_64 binary, the CC0 vectors, provenance and an SBOM.</p>
+    <p>If you don’t want to clone anything, download <a href="ainra-cli-v0.4.2.zip">the reference CLI (zip)</a>. It runs wherever you have <code>node</code> and needs nothing else. The <a href="https://github.com/AINRA-organization/ainra/releases" rel="noopener">releases page</a> has signed files for most versions: a Linux x86_64 binary, the CC0 vectors, provenance and an SBOM.</p>
     </div>
   </section>
 
@@ -379,7 +379,7 @@ app.use(<span class="g">"/agent"</span>, ainraGate(verifier));</pre></div></div>
     <p>A valid passport tells you the agent is real, but somebody could have copied it from another request. That’s why a running copy signs each request with its own <span class="nw">short-lived</span> key (RFC 9421). The signature is good for one method, one host and one path, and only for five minutes.</p>
     <ol>
       <li><b>Send the passport once.</b> The agent sends the bundle with <code>POST /.well-known/ainra-presentation</code>. The gate checks all of it, and if it’s valid the gate keeps it and answers <code>201</code> with a digest, <span class="nw"><code>sha-256=:…:</code></span>.</li>
-      <li><b>Then sign each request.</b> It carries the digest in <span class="nw"><code>x-ainra-passport</code></span>, a fresh proof of possession in <span class="nw"><code>x-ainra-pop</code></span>, and the <span class="nw"><code>signature-input</code></span> / <code>signature</code> pair, which covers the method, host, path, body digest and that header. That comes to about 11 KB of headers, well under common server limits. The whole passport in one header would not fit.</li>
+      <li><b>Then sign each request.</b> It carries the digest in <span class="nw"><code>x-ainra-passport</code></span>, a fresh proof of possession in <span class="nw"><code>x-ainra-pop</code></span>, and the <span class="nw"><code>signature-input</code></span> / <code>signature</code> pair, which covers the method, host, path, body digest and that header. That comes to about 11 KB of headers. Node takes that as it comes. Some other servers stop at 8 KB unless you raise the limit. The whole passport in one header would not fit.</li>
       <li><b>The gate says why when it refuses.</b> You’ll see <code>presentation_unsigned</code>, <code>presentation_sig_invalid</code> (the request was moved or changed, or the key is wrong), <code>presentation_stale</code> or <code>presentation_replayed</code>. <code>428 presentation_unknown</code> means the gate doesn’t have the bundle yet, so send it and try again.</li>
     </ol>
     <div class="code-panel"><div class="code-panel__body"><span class="code-panel__cap">Node, @ainra/middleware</span><button class="code-panel__copy" type="button" aria-live="polite">COPY</button><pre tabindex="0"><span class="w">const</span> store = createPresentationStore();
@@ -399,7 +399,7 @@ app.use(<span class="g">"/agent"</span>, ainraGate(verifier, { store, requireSig
 <h3 id="integrate-instance">Verifying a running copy</h3>
 <p>An agent has one <b>passport</b>, but it may run in many containers or workers at once. You wouldn’t want the passport’s main key in each of them, because whoever gets into one container could then use the passport anywhere for a year. So each running copy carries an <b>instance credential</b> instead. The main key signs it outside the container. It allows less than the passport does, lasts an hour at most, is meant for one service and works only with a key that this copy alone holds.</p>
 <p>To accept such a copy you have to do one more thing: <b>tell the verifier who you are</b>. It never takes that from what the agent sends, and if you leave it empty, every instance credential is refused. There are four reasons of their own for these refusals. If the passport itself is revoked, you still see <code>revoked</code>. You can run the whole thing with <code>node examples/instance-deployment.mjs</code>.</p>
-<div class="note amber"><b>What isn’t there yet.</b> Independent witnesses are meant to sign the log’s checkpoints as well. We’ve built and tested that, but <b>there are zero witness operators today</b>. So nothing yet stops the root from showing one history to you and another to somebody else. The rest works: every implementation refuses a passport that isn’t in the log, anyone can mirror the logs, and anyone can fork the system from its public files. You can run a witness with one command (<code>bash kits/witness/be-a-witness.sh</code>), and you don’t need our permission.</div>
+<div class="note amber"><b>What isn’t there yet.</b> Independent witnesses are meant to sign the log’s checkpoints as well. We’ve built and tested that, but <b>there are zero witness operators today</b>. So nothing yet stops a registrar from showing you one history of its log and somebody else another. The rest works: every implementation refuses a passport that isn’t in the log, anyone can mirror the logs, and anyone can fork the system from its public files. You can run a witness with one command (<code>bash kits/witness/be-a-witness.sh</code>), and you don’t need our permission.</div>
 </div>
     </div>
   </section>
@@ -454,7 +454,7 @@ $ node tools/conformance/attest.mjs   <span class="c"># sign your result with YO
     -n file -s SHA256SUMS.sig &lt; SHA256SUMS
 <span class="g">Good "file" signature</span>
 $ sha256sum -c SHA256SUMS
-$ make repro                          <span class="c"># rebuilds it to the last byte</span></pre></div></div>
+$ make repro                          <span class="c"># rebuilds the corpus to the last byte</span></pre></div></div>
     <p><span class="nw"><code>RELEASE-VERIFY.md</code></span> has the four steps with real output.</p>
     </div>
   </section>
@@ -585,7 +585,7 @@ $ make repro                          <span class="c"># rebuilds it to the last 
       <li><b>The soak</b> <span class="state-chip state-chip--pending">PENDING</span> The network runs for fourteen days in three regions and writes signed reports. Without them the founding declaration can’t be produced.</li>
     </ul>
     <p><b>Who pays.</b> Companies that run agents buy passports from registrars, and the registrars keep what they earn. The registrars pay the root a flat accreditation fee and at most 10 cents per agent per year. Grants help at the start. Checking is always free. As the network grows, the 10 cents should come down towards what it costs to keep the records.</p>
-    <p><b>What comes next.</b> Right now we want others to check our work. The implementations agree with each other, and a stranger’s clone passes every check. Then come the agreed charter, the first public ceremony and registrars that issue real passports. In the end the network should run without us. If people one day choose a better successor, the root’s last job is to help everybody move there in good order.</p>
+    <p><b>What comes next.</b> Right now we want others to check our work. The implementations agree with each other, and every check passes on a fresh clone. Then come the agreed charter, the first public ceremony and registrars that issue real passports. In the end the network should run without us. If people one day choose a better successor, the root’s last job is to help everybody move there in good order.</p>
     <div class="note amber">Production logs sealed today: <b>0</b>. The last three things on the list have to happen in the real world, and we won’t call them done before they have.</div>
     </div>
   </section>
@@ -692,7 +692,7 @@ $ make repro                          <span class="c"># rebuilds it to the last 
   <div class="status g-foot__status">
     <span class="live">This is a test network. The key ceremony for the real root hasn’t happened yet.</span>
     <span>No independent witness signs the log yet, so a registrar could show two people two different logs and nothing would catch it. <a href="https://github.com/AINRA-organization/ainra/blob/main/outreach/WITNESS-CALL.md">We’re looking for witnesses.</a></span>
-    <span>The root issues no passports, scores no agents and never sees personal data.</span>
+    <span>The root issues no passports, scores no agents and gets none of the papers a registrar checks.</span>
     <span class="rclock" data-record-clock><span class="rclock__l"><span class="rclock__k">Record published</span> <span data-stamp="published-iso"><span class="nw">2026-12-27T12:56:56Z</span></span></span><span class="rclock__s"><span class="rclock__k">Record from</span> <span data-stamp="published-date"><span class="nw">2026-12-27</span></span></span><span data-rc-more hidden><span class="rclock__l">(<span data-rc-age></span> ago)</span> <b data-rc-state></b></span></span>
     <span class="openbadge"><svg viewBox="0 0 160 160" aria-hidden="true" style="color:#8A93A0"><use href="#ainra-crest"/></svg>An open standard that anyone may use</span>
   </div>

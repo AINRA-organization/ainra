@@ -72,11 +72,12 @@ Put no body parser behind it, for there is nothing left to read: the route that 
 **What is signed** is the method, the host, the path with its query, the passport header, the time and the body. Other
 headers are not. Somebody on the way can change a cookie and the request still passes, so do not decide by one.
 
-Each request then carries `x-ainra-passport: <ref>`, `x-ainra-pop` and the RFC 9421 signature. That is about 11 KB in total,
-with no line over 8 KB. If the gate doesn't have the bundle, it answers **428** `presentation_unknown`, and the agent sends it
-again. The gate keeps only bundles that are VALID, and it checks the bundle again for every request that names it.
-When it refuses, it answers **403** with `{ error, reason }`. Every response, allowed or refused, has the verdict in
-`x-ainra-verdict`.
+Each request then carries `x-ainra-passport: <ref>`, `x-ainra-pop` and the RFC 9421 signature. That is about 11 KB in
+total, with no line over 8 KB. Node takes that as it comes. Some other servers stop at 8 KB for all headers together,
+and there you raise the limit. If the gate doesn't have the bundle, it answers **428** `presentation_unknown`, and the
+agent sends it again. The gate keeps only bundles that are VALID, and it checks the bundle again for every request that
+names it. When it refuses, it answers **403** with `{ error, reason }`. Every response, allowed or refused, has the
+verdict in `x-ainra-verdict`.
 
 Options: `header` (default `x-ainra-passport`), `now` (your clock, for tests and demos), and `onDeny` for
 logging, which never receives secrets.

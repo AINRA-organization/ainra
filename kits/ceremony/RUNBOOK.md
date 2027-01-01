@@ -69,8 +69,9 @@ Three roles run the ceremony. Find yours; each list is self-contained and points
 
 ## 3. On-camera opening
 - Each custodian, on camera, states their identity, shows the sealed hardware, and boots the ephemeral OS.
-- The coordinator reads the **software provenance**: the exact `ainra-ceremony` commit hash (from this repo, itself
-  reproducible — `make repro`) and the pinned toolchain (`rust-toolchain.toml`). Custodians confirm they run the same.
+- The coordinator reads the **software provenance**: the exact `ainra-ceremony` commit hash (from this repo) and the
+  pinned toolchain (`rust-toolchain.toml`). Custodians confirm they run the same. `make repro` doesn't cover this
+  program: nobody has shown yet that two builds of it are the same to the byte.
 
 ## 4. Commit (choreography — the dry-run rehearses this exactly)
 - Each custodian generates a per-ceremony contribution and publishes a **commitment** `commit = SHA-256(contribution)`

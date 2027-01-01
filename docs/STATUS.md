@@ -192,8 +192,8 @@ world, all real, and writes a transcript: a **dual-root ceremony** (FROST 5-of-9
 cryptographically-distinct registrar classes** → each issues a passport **logged-before-valid** → a stranger's
 **5-line SDK verifies with the root DARK** (only directory + roots) → **VALID** → revoke → **INVALID**, forged
 all-clear → **INVALID** (fail closed) → an injected log fork **caught by the witness quorum 5/5, not us** →
-`transcript.json` (roots, registrars, every verdict, a SHA-256 of every artifact — all reproducible via `make repro`
-/ `make verify-mirror`). Every verdict is the real tool's exit code; any wrong outcome exits nonzero. `docs/DOD.md`
+`transcript.json` (roots, registrars, every verdict, a SHA-256 of every artifact). Every verdict is the real tool's exit
+code; any wrong outcome exits nonzero. `docs/DOD.md`
 opens the §29 Definition-of-Done, marking each criterion **✓ laptop-provable** or **external/pending** (≥3 independent
 operators, the p95 < 60 s ×3-region ×14-day soak, the recorded ceremony — real-world items, unfaked). **M8 adversarial
 review** found **3 real issues, all fixed**: the two registrar-box daemons seeded from a *constant* → **identical
@@ -289,7 +289,7 @@ all fixed and gate-tested before this status:
 | Dynamic (AP2) mandates | needs the AP2 mandate-object model; still fail-closed rejected | D-013 |
 | Tessera-backed production log; FROST **witness** thresholding + witness-network onboarding | storage swap / external ceremony work; M2's single-witness fork drill stands | D-005/D-011 |
 | Directory distribution + persisting the rollback floor across restarts | refusing an older directory is built (D-083: a holder in every verifier, `--min-epoch` on the hosted verifier, `minEpoch` on the edge gate); distributing directories and keeping the floor across restarts is deployment work | D-019 (M5/M7), D-083 |
-| Verifier middleware + TS SDK GA + live testbed · reproducible-build proof · `make genesis-local` | M5 / M7 / M8 | MTS §27 |
+| Verifier middleware + TS SDK GA + live testbed · vectors and samples rebuilt from source · `make genesis-local` | M5 / M7 / M8 | MTS §27 |
 | registrar-box hardening (auth, TLS, origin allow-list, real key mgmt/HSM); real cargo-fuzz soak | daemons are local reference tools (documented); fuzz smoke ships now | D-017 |
 
 ## M12 — validity & renewal (ADR-017), shipped

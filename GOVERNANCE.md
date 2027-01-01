@@ -23,8 +23,8 @@ That is a weakness, and the design assumes it. The mitigations are structural, n
   the public CC0 corpus, on the verdict and the reason, and the reference CLI must match their canonical encoding (`make
   diff`). Anyone can run the conformance runner against their own implementation. We certify nobody — including
   ourselves.
-- **Everything is reproducible.** Artifacts rebuild byte-for-byte from tagged source (`make repro`), releases are
-  signed with an offline key, and the full gate board runs from a cold clone (`make preflight`).
+- **You can repeat our checks.** The test vectors and samples rebuild byte for byte from tagged source (`make repro`),
+  releases are signed with an offline key, and the full gate board runs from a cold clone (`make preflight`).
 - **The root is forkable by construction.** All keys, rules, logs, and decisions are public. If the operator goes
   wrong, the ecosystem leaves with everything and the operator keeps nothing. The right to leave is what keeps this
   worth staying with.
@@ -71,7 +71,7 @@ None of these bodies exist yet. They are constituted after genesis, in the order
 | Verify-logic change | the conformance-first rule in [CONTRIBUTING.md](CONTRIBUTING.md) — four-way differential green, corpus delta explained |
 | Specification change | spec-question issue → numbered decision in `docs/DECISIONS.md` → freeze re-recorded (`make freeze`) → code + vectors |
 | Release | the one release rule in `RELEASING.md`: no full board at the release commit ⇒ no release. Tagging and publishing are the maintainer's manual buttons |
-| Security finding | private advisory → fix → pinning vector + public post-mortem, per [SECURITY.md](SECURITY.md) |
+| Security finding | private advisory → fix with a test that failed before it, and a public vector where it is about a verdict → public post-mortem, per [SECURITY.md](SECURITY.md) |
 | Anything about the root's *authority* | not ours to make yet — it waits for custodians |
 
 ## Amending this document

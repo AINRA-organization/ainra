@@ -131,8 +131,8 @@ governance problem this project has in code.
 >
 > **Where it stands.** Four implementations, written separately by us, exist; the three written in Rust,
 > TypeScript and Python agree on all 1221 conformance vectors, on the verdict *and* the named reason, and the
-> fourth — a Node reference CLI — agrees byte-for-byte on canonical encoding. Every artifact rebuilds
-> byte-for-byte from tagged source; a stranger's cold clone passes the full board. What has *not* happened is
+> fourth — a Node reference CLI — agrees byte-for-byte on canonical encoding. The vectors and samples
+> rebuild byte for byte from tagged source; a cold clone passes the full board. What has *not* happened is
 > stated just as plainly on the roadmap — no ceremony yet, no independent verifiers yet.
 >
 > **The ask.** A conversation. I would like to understand what you learned constituting a trust framework, and

@@ -9,15 +9,16 @@ things — the **conformance corpus** (`vectors/`, CC0) and a
 **language-agnostic runner** (`tools/conformance/`) — and certifies no one. Anyone points the runner at their own
 implementation and proves conformance *themselves*; anyone else re-runs it and checks. Trust the re-run, not a badge.
 
-This is the same shape as the rest of AINRA: verification is offline and re-derivable, never an appeal to our
-authority. A release is trusted because it rebuilds byte-for-byte from source, not because we signed it. An
-implementation is conformant because the corpus says so on *your* machine, not because we blessed it.
+This is the same shape as the rest of AINRA: verification is offline, and you can repeat it without us. You can
+rebuild the test vectors from source and compare them byte for byte, so for them you don't need our signature. (For the
+program on the releases page you still do.) An implementation is conformant because the corpus says so on *your*
+machine.
 
 ## The three roles
 
 | role | what they do | what they trust |
 |---|---|---|
-| **the root** (us) | publish the corpus + the runner; run it on our own reference impls in CI | nothing — it's all re-derivable |
+| **the root** (us) | publish the corpus + the runner; run it on our own reference impls in CI | nothing: anyone can rebuild the vectors and run them again |
 | **an implementer** | run the runner against their impl; **self-attest** their result with **their own** key | their own signature + the runner |
 | **anyone else** | re-run the runner against that impl; check the signature + that the result reproduces | the re-run, not the implementer, not us |
 

@@ -26,7 +26,8 @@ That rule is why a country, a bank or a car maker can build on it for decades.
 *AINRA today:*
 - The wire formats are frozen, and the conformance corpus is the contract: every
   implementation must answer every vector in it identically.
-- Releases are signed and reproducible.
+- Releases are signed, and their test vectors can be rebuilt from source. For the program itself we
+  can't promise that yet.
 
 *Missing:* long-term-support lines, a written no-break rule with deprecation windows, and maintainers per subsystem.
 
@@ -64,7 +65,7 @@ A specification is published openly, anyone may implement it without permission 
 only once independent implementations interoperate.
 
 *AINRA today:*
-- An Internet-Draft.
+- A draft for the IETF, written and not sent yet.
 - Three verifiers, written separately by the same project (Rust, TypeScript, Python), and a reference CLI, held to one
   answer. We know of none written outside the project.
 
