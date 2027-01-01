@@ -23,7 +23,7 @@ classifiers = [
 # (stdlib), so no extra dependency is needed for it. SHA-256 / zlib are stdlib.
 # The floor is 48, measured (D-071): 46 has no `mldsa` module, so `import ainra` fails; 47 has the module but its
 # wheels' backend refuses ML-DSA-65, so every valid passport would read sig_invalid; 48.0.1 passes the whole suite.
-dependencies = ["cryptography>=48"]
+dependencies = ["cryptography>=51.0.1"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
